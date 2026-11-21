@@ -1,0 +1,20 @@
+package com.redtrejo.server.dto;
+
+import java.util.List;
+
+public record ClasificadoDto(
+        Integer id,
+        String categoriaSlug,
+        String categoria,
+        String titulo,
+        Integer precio,
+        String estado,
+        String barrio,
+        String descripcion,
+        String whatsapp,
+        boolean activo,
+        String fecha,
+        String vendedor,
+        String imagen,
+        List<String> fotos
+) {}

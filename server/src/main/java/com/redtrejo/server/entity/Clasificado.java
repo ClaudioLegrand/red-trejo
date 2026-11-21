@@ -1,0 +1,50 @@
+package com.redtrejo.server.entity;
+
+import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "clasificados")
+@Getter @Setter
+@NoArgsConstructor 
+public class Clasificado {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Integer id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "usuario_id", nullable = false)
+    private Usuario usuario;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "categoria_id", nullable = false)
+    private Categoria categoria;
+
+    @Column(nullable = false, length = 120)
+    private String titulo;
+
+    private Integer precio;
+
+    @Column(nullable = false)
+    private String estado; // "nuevo" o "usado"
+
+    @Column(length = 80)
+    private String barrio;
+
+    @Column(columnDefinition = "TEXT")
+    private String descripcion;
+
+    @Column(length = 20)
+    private String whatsapp;
+
+    @Column(nullable = false)
+    private Boolean activo = true;
+
+    @Column(name = "creado_en", insertable = false, updatable = false)
+    private LocalDateTime creadoEn;
+}
