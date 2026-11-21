@@ -1,0 +1,20 @@
+# Secretos y variables de entorno
+.env
+application-local.properties
+application-local.yml
+
+# Java / Maven
+target/
+*.jar
+*.war
+*.class
+
+# Node / React (para la Fase 3)
+node_modules/
+dist/
+
+# Editores / Sistema operativo
+.idea/
+.vscode/
+*.iml
+.DS_Store
