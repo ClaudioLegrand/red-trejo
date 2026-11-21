@@ -1,0 +1,28 @@
+package com.redtrejo.server.repository;
+
+import com.redtrejo.server.entity.Profesional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.List;
+import java.util.Optional;
+
+public interface ProfesionalRepository extends JpaRepository<Profesional, Integer> {
+
+    @Query("""
+        SELECT p FROM Profesional p
+        JOIN FETCH p.categoria
+        LEFT JOIN FETCH p.usuario u
+        WHERE p.activo = true AND (u IS NULL OR u.suspendido = false)
+        ORDER BY CASE WHEN p.plan = 'premium' THEN 0 ELSE 1 END, p.promedioEstrellas DESC, p.id ASC
+    """)
+    List<Profesional> findActivosOrdenados();
+
+    @Query("""
+        SELECT p FROM Profesional p
+        JOIN FETCH p.categoria
+        LEFT JOIN FETCH p.usuario
+        WHERE p.id = :id
+    """)
+    Optional<Profesional> findByIdConRelaciones(@Param("id") Integer id);
+}

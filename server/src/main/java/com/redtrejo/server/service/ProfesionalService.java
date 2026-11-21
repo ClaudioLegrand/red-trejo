@@ -1,0 +1,205 @@
+package com.redtrejo.server.service;
+
+import com.redtrejo.server.dto.ProfesionalDto;
+import com.redtrejo.server.dto.ProfesionalRequest;
+import com.redtrejo.server.dto.ResenaRequest;
+import com.redtrejo.server.entity.*;
+import com.redtrejo.server.repository.*;
+import jakarta.persistence.EntityManager;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+public class ProfesionalService {
+
+    private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+    private final ProfesionalRepository profesionalRepository;
+    private final ProfesionalFotoRepository fotoRepository;
+    private final CalificacionRepository calificacionRepository;
+    private final CategoriaRepository categoriaRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final EntityManager entityManager;
+
+    public ProfesionalService(
+            ProfesionalRepository profesionalRepository,
+            ProfesionalFotoRepository fotoRepository,
+            CalificacionRepository calificacionRepository,
+            CategoriaRepository categoriaRepository,
+            UsuarioRepository usuarioRepository,
+            EntityManager entityManager
+    ) {
+        this.profesionalRepository = profesionalRepository;
+        this.fotoRepository = fotoRepository;
+        this.calificacionRepository = calificacionRepository;
+        this.categoriaRepository = categoriaRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.entityManager = entityManager;
+    }
+
+    public List<ProfesionalDto> listarActivos() {
+        List<Profesional> lista = profesionalRepository.findActivosOrdenados();
+
+        Map<Integer, List<String>> fotosPorProf = fotoRepository.findAllByOrderByPosicionAsc()
+                .stream()
+                .collect(Collectors.groupingBy(
+                        f -> f.getProfesional().getId(),
+                        Collectors.mapping(ProfesionalFoto::getUrl, Collectors.toList())
+                ));
+
+        return lista.stream()
+                .map(p -> mapearDto(p, fotosPorProf.getOrDefault(p.getId(), List.of()), null))
+                .toList();
+    }
+
+    public ProfesionalDto obtenerPorId(Integer id) {
+        Profesional p = profesionalRepository.findByIdConRelaciones(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+
+        List<String> fotos = fotoRepository.findByProfesionalIdOrderByPosicionAsc(id)
+                .stream().map(ProfesionalFoto::getUrl).toList();
+
+        List<ProfesionalDto.ResenaDto> comentarios = calificacionRepository
+                .findByProfesionalIdAndEstadoOrderByCreadoEnDesc(id, "aprobada")
+                .stream()
+                .map(c -> new ProfesionalDto.ResenaDto(
+                        c.getId(),
+                        c.getNombreAutor(),
+                        c.getEstrellas(),
+                        c.getComentario(),
+                        c.getCreadoEn() != null ? c.getCreadoEn().format(FECHA_FMT) : null
+                ))
+                .toList();
+
+        return mapearDto(p, fotos, comentarios);
+    }
+
+    @Transactional
+    public ProfesionalDto crear(ProfesionalRequest req) {
+        Categoria cat = categoriaRepository.findByTipoAndSlug("servicio", req.categoriaSlug())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de servicio no válida"));
+
+        Integer uid = req.usuarioId() != null ? req.usuarioId() : 1; // Usuario de prueba hasta sumar Google
+        Usuario usuario = usuarioRepository.findById(uid)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuario no encontrado"));
+
+        Profesional p = new Profesional();
+        p.setUsuario(usuario);
+        p.setCategoria(cat);
+        aplicarDatos(p, req);
+
+        Profesional guardado = profesionalRepository.saveAndFlush(p);
+        entityManager.refresh(guardado);
+        return mapearDto(guardado, List.of(), null);
+    }
+
+    @Transactional
+    public ProfesionalDto editar(Integer id, ProfesionalRequest req) {
+        Profesional p = profesionalRepository.findByIdConRelaciones(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+
+        Categoria cat = categoriaRepository.findByTipoAndSlug("servicio", req.categoriaSlug())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de servicio no válida"));
+
+        p.setCategoria(cat);
+        aplicarDatos(p, req);
+
+        Profesional guardado = profesionalRepository.save(p);
+        List<String> fotos = fotoRepository.findByProfesionalIdOrderByPosicionAsc(id)
+                .stream().map(ProfesionalFoto::getUrl).toList();
+        return mapearDto(guardado, fotos, null);
+    }
+
+    @Transactional
+    public Map<String, Object> cambiarActivo(Integer id, Boolean activo) {
+        Profesional p = profesionalRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+
+        boolean nuevoEstado = activo != null ? activo : !Boolean.TRUE.equals(p.getActivo());
+        p.setActivo(nuevoEstado);
+        profesionalRepository.save(p);
+
+        return Map.of("id", id, "activo", nuevoEstado);
+    }
+
+    @Transactional
+    public void eliminar(Integer id) {
+        if (!profesionalRepository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado");
+        }
+        profesionalRepository.deleteById(id);
+    }
+
+    @Transactional
+    public Map<String, Object> agregarResena(Integer profesionalId, ResenaRequest req) {
+        Profesional p = profesionalRepository.findById(profesionalId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+
+        Calificacion c = new Calificacion();
+        c.setProfesional(p);
+        if (req.usuarioId() != null) {
+            usuarioRepository.findById(req.usuarioId()).ifPresent(c::setUsuario);
+        }
+        String autor = (req.nombre() != null && !req.nombre().isBlank()) ? req.nombre().trim() : "Vecino anónimo";
+        c.setNombreAutor(autor);
+        c.setEstrellas(req.calificacion());
+        c.setComentario(req.texto() != null ? req.texto().trim() : "");
+        c.setEstado("aprobada");
+
+        Calificacion guardada = calificacionRepository.saveAndFlush(c);
+
+        // Recarga el profesional desde MySQL para leer el promedio actualizado por el trigger
+        entityManager.refresh(p);
+
+        return Map.of(
+                "id", guardada.getId(),
+                "promedio", p.getPromedioEstrellas() != null ? p.getPromedioEstrellas().doubleValue() : 0.0,
+                "totalVotos", p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0
+        );
+    }
+
+    private void aplicarDatos(Profesional p, ProfesionalRequest req) {
+        p.setNombre(req.nombre().trim());
+        p.setTelefono(req.telefono().trim());
+        p.setWhatsapp(req.whatsapp());
+        p.setDescripcion(req.descripcion());
+        p.setDireccion(req.direccion());
+        p.setHorarios(req.horarios());
+        p.setDisponibilidad(req.disponibilidad());
+        p.setUrgencias24(Boolean.TRUE.equals(req.urgencias24()));
+        p.setInteresPremium(Boolean.TRUE.equals(req.interesPremium()));
+        if (req.activo() != null) {
+            p.setActivo(req.activo());
+        }
+    }
+
+    private ProfesionalDto mapearDto(Profesional p, List<String> fotos, List<ProfesionalDto.ResenaDto> comentarios) {
+        return new ProfesionalDto(
+                p.getId(),
+                p.getCategoria().getSlug(),
+                p.getCategoria().getNombre(),
+                p.getNombre(),
+                p.getTelefono(),
+                p.getWhatsapp(),
+                p.getDescripcion(),
+                p.getDireccion(),
+                p.getHorarios(),
+                p.getDisponibilidad(),
+                Boolean.TRUE.equals(p.getUrgencias24()),
+                p.getPlan(),
+                Boolean.TRUE.equals(p.getVerificado()),
+                p.getPromedioEstrellas() != null ? p.getPromedioEstrellas().doubleValue() : 0.0,
+                p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0,
+                Boolean.TRUE.equals(p.getActivo()),
+                p.getUsuario() != null ? p.getUsuario().getNombre() : null,
+                fotos,
+                comentarios
+        );
+    }
+}
