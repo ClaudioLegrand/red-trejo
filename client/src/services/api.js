@@ -1,10 +1,18 @@
 const API_URL = 'http://localhost:8080/api';
 
 async function request(ruta, opciones = {}) {
+  const token = localStorage.getItem('redtrejo_token');
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...opciones.headers,
+  };
+
   const res = await fetch(`${API_URL}${ruta}`, {
-    headers: { 'Content-Type': 'application/json', ...opciones.headers },
     ...opciones,
+    headers,
   });
+
   if (!res.ok) {
     throw new Error(`Error ${res.status} en ${ruta}`);
   }
@@ -13,6 +21,10 @@ async function request(ruta, opciones = {}) {
 }
 
 export const api = {
+  // Autenticación
+  loginGoogle: (credential) =>
+  request('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
+
   // Lectura pública
   obtenerPueblo: () => request('/pueblo'),
   obtenerBanners: () => request('/banners'),

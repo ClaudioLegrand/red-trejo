@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../services/api';
 import { subirImagen } from '../services/cloudinary';
+import { GoogleLogin } from '@react-oauth/google';
 
 // src/components/ui/Interruptor.jsx
 // Requiere: Tailwind. Toggle switch accesible (role="switch"), con zona táctil de 56 x 32 px.
@@ -838,12 +839,16 @@ function VistaPerfil({ usuario, aviso, servicios, productos, onLogin, onLogout, 
           <p role="status" className="mt-4 rounded-lg bg-amber-100 px-3 py-2 text-sm font-semibold text-amber-900">{aviso}</p>
         )}
 
-        <button type="button" onClick={onLogin}
-                className="mt-6 flex w-full max-w-xs items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-4 text-lg font-semibold text-slate-900 shadow-sm active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
-          <IconoGoogle />
-          Continuar con Google
-        </button>
-        <p className="mt-3 text-xs text-slate-500">Inicio de sesión simulado: todavía no se conecta con Google.</p>
+        <div className="mt-6 flex justify-center">
+          <GoogleLogin
+            onSuccess={(res) => onLogin(res.credential)}
+            onError={() => console.error('Error al iniciar sesión con Google')}
+            theme="outline"
+            size="large"
+            shape="pill"
+            text="continue_with"
+          />
+        </div>
       </section>
     );
   }
@@ -2461,7 +2466,14 @@ function HojaPublicar({ onElegir, onCerrar }) {
 
 /* ═════════ HOME ═════════ */
 export default function Home() {
-  const [usuario, setUsuario] = useState(null);
+  const [usuario, setUsuario] = useState(() => {
+    try {
+      const guardado = localStorage.getItem('redtrejo_usuario');
+      return guardado ? JSON.parse(guardado) : null;
+    } catch {
+      return null;
+    }
+  });
   const [tabActivo, setTabActivo] = useState('servicios');
   const [vistaActual, setVistaActual] = useState(null);
   const [panel, setPanel] = useState(null);
@@ -2637,13 +2649,30 @@ export default function Home() {
     window.scrollTo(0, 0);
   };
 
-  /* ── Autenticación simulada ── */
-  const iniciarSesion = () => {
-    setUsuario({ nombre: 'Usuario de Prueba', email: 'usuario@gmail.com', esAdmin: true });
-    setAvisoPerfil('');
-    cargarDatosAdmin(); // Trae también tus publicaciones pausadas para "Mi Perfil"
+  /* ── Autenticación real con Google + JWT ── */
+  const iniciarSesion = async (credential) => {
+    try {
+      const data = await api.loginGoogle(credential);
+      localStorage.setItem('redtrejo_token', data.token);
+      localStorage.setItem('redtrejo_usuario', JSON.stringify(data.usuario));
+      setUsuario(data.usuario);
+      setAvisoPerfil('');
+      setToast(`¡Hola, ${data.usuario.nombre}!`);
+      if (data.usuario.esAdmin) {
+        cargarDatosAdmin();
+      }
+    } catch (err) {
+      console.error(err);
+      setToast('No se pudo iniciar sesión con Google');
+    }
   };
-  const cerrarSesion = () => { setUsuario(null); setPublicarAbierto(false); };
+
+  const cerrarSesion = () => {
+    localStorage.removeItem('redtrejo_token');
+    localStorage.removeItem('redtrejo_usuario');
+    setUsuario(null);
+    setPublicarAbierto(false);
+  };
 
   const alPublicar = () => {
     if (!usuario) { irAPerfil('Para publicar necesitás iniciar sesión.'); return; }
@@ -2657,7 +2686,7 @@ export default function Home() {
   /* ── Guardar en Java (Spring Boot -> Aiven) ── */
   const guardarServicio = async (v, id) => {
     const payload = {
-      usuarioId: 1,
+      usuarioId: usuario?.id ?? 1,
       categoriaSlug: v.categoriaSlug,
       nombre: v.nombre,
       telefono: v.telefono,
@@ -2695,7 +2724,7 @@ export default function Home() {
 
   const guardarProducto = async (v, id) => {
     const payload = {
-      usuarioId: 1,
+      usuarioId: usuario?.id ?? 1,
       categoriaSlug: v.categoriaSlug,
       titulo: v.titulo,
       precio: v.precio,
@@ -2839,7 +2868,7 @@ export default function Home() {
 
   /* ── Reseñas reales en Spring Boot ── */
   const agregarResena = async (id, { nombre, calificacion, texto }) => {
-    const res = await api.agregarResena(id, { usuarioId: 1, nombre, calificacion, texto });
+    const res = await api.agregarResena(id, { usuarioId: usuario?.id ?? 1, nombre, calificacion, texto });
     registrar(`Nueva reseña en ${profesionales.find((p) => p.id === id)?.nombre ?? 'un servicio'} (${calificacion}★)`);
     setProfesionales((lista) =>
       lista.map((p) => {
