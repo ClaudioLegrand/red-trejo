@@ -1,4 +1,4 @@
-// RedTrejo.jsx — Home + Tarjetas + Detalle + Categorías + Perfil + Formularios + Panel Admin en un solo archivo (para probar en un artefacto).
+// src/pages/Home.jsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Armchair, ArrowLeft, BadgeCheck, Bike, BookOpen, Briefcase,
@@ -16,12 +16,7 @@ import { api } from '../services/api';
 import { subirImagen } from '../services/cloudinary';
 import { GoogleLogin } from '@react-oauth/google';
 
-// src/components/ui/Interruptor.jsx
-// Requiere: Tailwind. Toggle switch accesible (role="switch"), con zona táctil de 56 x 32 px.
-//   activo:   boolean (azul = encendido, gris = apagado)
-//   onCambio: (nuevoValor) => void
-//   etiqueta: texto para lectores de pantalla (ej. "Mostrar en Red Trejo")
-
+/* ───────── Interruptor ───────── */
 function Interruptor({ activo, onCambio, etiqueta }) {
   return (
     <button type="button" role="switch" aria-checked={Boolean(activo)} aria-label={etiqueta}
@@ -34,19 +29,7 @@ function Interruptor({ activo, onCambio, etiqueta }) {
   );
 }
 
-// src/components/directorio/TarjetaProfesional.jsx
-// Requiere: lucide-react y Tailwind (paleta por defecto).
-//
-// Exporta:
-//   default  TarjetaProfesional({ profesional, onAbrir })  -> resumen fijo (gratis o premium)
-//   Estrellas, linkWhatsApp                                 -> los usa también DetalleVista
-//
-// Las tarjetas NUNCA se expanden: al tocarlas llaman a onAbrir(profesional) y el padre cambia de vista.
-
-
 /* ───────── Utilidades ───────── */
-
-// WhatsApp Argentina: 549 + área sin 0 + número sin 15 (ej. 3525412233). Devuelve null si no es válido.
 function linkWhatsApp(numero = '', mensaje = '') {
   let d = String(numero).replace(/\D/g, '');
   if (d.startsWith('549')) d = d.slice(3);
@@ -59,9 +42,7 @@ function linkWhatsApp(numero = '', mensaje = '') {
 const fotosDe = (p) => (Array.isArray(p?.fotos) ? p.fotos.filter(Boolean).slice(0, 3) : []);
 const mensajeWa = (nombre) => `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`;
 
-/* ───────── Estrellas ─────────
-   Sin onVotar: solo lectura (<span>, para poder estar dentro de una tarjeta clickeable).
-   Con onVotar: botones para calificar. */
+/* ───────── Estrellas ───────── */
 function Estrellas({ promedio = 0, total = 0, onVotar, votado = false, size = 16 }) {
   const [hover, setHover] = useState(0);
   const activas = hover || Math.round(promedio);
@@ -96,7 +77,7 @@ function Estrellas({ promedio = 0, total = 0, onVotar, votado = false, size = 16
   );
 }
 
-/* ───────── Gratis: una sola línea ───────── */
+/* ───────── Tarjetas de Profesionales ───────── */
 function TarjetaGratis({ profesional, onAbrir }) {
   const { nombre = 'Sin nombre', categoria = '' } = profesional;
   return (
@@ -111,9 +92,6 @@ function TarjetaGratis({ profesional, onAbrir }) {
   );
 }
 
-/* ───────── Premium: miniatura, nombre, estrellas y contacto ─────────
-   El área de resumen es un <button>; el botón de contacto queda afuera
-   (no se anidan elementos interactivos). */
 function TarjetaPremium({ profesional, onAbrir }) {
   const { nombre = 'Sin nombre', categoria = '', telefono = '', whatsapp, verificado, promedio = 0, totalVotos = 0 } = profesional;
   const miniatura = fotosDe(profesional)[0];
@@ -152,7 +130,6 @@ function TarjetaPremium({ profesional, onAbrir }) {
   );
 }
 
-/* ───────── Export por defecto: elige el diseño según el plan ───────── */
 function TarjetaProfesional({ profesional, onAbrir }) {
   if (!profesional || typeof profesional !== 'object') return null;
   return profesional.plan === 'premium'
@@ -160,17 +137,7 @@ function TarjetaProfesional({ profesional, onAbrir }) {
     : <TarjetaGratis profesional={profesional} onAbrir={onAbrir} />;
 }
 
-// src/components/clasificados/TarjetaClasificado.jsx
-// Requiere: lucide-react y Tailwind.
-//
-// Tarjeta estilo Marketplace: foto grande cuadrada, precio en negrita, título y barrio.
-// Se muestra en una grilla de 2 columnas. Nunca se expande: al tocarla llama a onAbrir(clasificado).
-//
-// clasificado: { id, titulo, precio, estado: 'usado'|'nuevo', barrio, imagen, categoria }
-// Todos los campos salvo el título son opcionales (sin foto se muestra un bloque gris con un ícono).
-
-
-// 8900000 -> "$ 8.900.000". Sin precio válido: "Consultar". Precio 0: "Gratis".
+/* ───────── Tarjeta de Clasificados ───────── */
 function formatearPrecio(precio) {
   if (precio === null || precio === undefined || precio === '' || !Number.isFinite(Number(precio))) return 'Consultar';
   if (Number(precio) === 0) return 'Gratis';
@@ -213,23 +180,7 @@ function TarjetaClasificado({ clasificado, onAbrir }) {
   );
 }
 
-// src/components/directorio/DetalleVista.jsx
-// Requiere: lucide-react, Tailwind y ./TarjetaProfesional.jsx
-//
-// Vista de detalle (no es un modal): el Home deja de renderizar todo lo demás y muestra solo esto.
-//
-//   tipo:  'profesional' | 'publicidad' | 'clasificado'
-//   datos: profesional -> { id, nombre, categoria, telefono, plan, promedio, totalVotos, whatsapp,
-//                           descripcion, horarios, verificado, fotos, imagen,
-//                           comentarios: [{ id, nombre, calificacion, texto, fecha }] }
-//          clasificado -> { id, titulo, precio, estado: 'usado'|'nuevo', barrio, categoria, imagen, fotos,
-//                           descripcion, vendedor, fecha, whatsapp }
-//          publicidad  -> { id, anunciante, titulo, descripcion, condiciones, imagen, etiqueta, sub, whatsapp }
-//   onResena(idProfesional, { nombre, calificacion, texto })  -> el padre guarda la reseña
-//   usuario / onIniciarSesion -> solo los usuarios con sesión pueden dejar reseñas; el resto es llevado a 'Perfil'
-//   Todos los campos salvo el nombre son opcionales: cada bloque se dibuja solo si el dato existe.
-
-
+/* ───────── Vista de Detalle ───────── */
 const COLORES = ['bg-slate-700', 'bg-emerald-700', 'bg-blue-700', 'bg-amber-700', 'bg-rose-700', 'bg-indigo-700'];
 
 const iniciales = (nombre = '') =>
@@ -238,14 +189,12 @@ const iniciales = (nombre = '') =>
 const colorDe = (clave) =>
   COLORES[[...String(clave ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORES.length];
 
-// '2026-10-14' -> '14 oct 2026' (se arma con el calendario local para que no corra un día por la zona horaria)
 const fechaCorta = (f) => {
   const [y, m, d] = String(f ?? '').slice(0, 10).split('-').map(Number);
   if (!y) return '';
   return new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-/* Solo estrellas, sin texto ni botones */
 function EstrellasFijas({ valor = 0, size = 16 }) {
   const v = Math.round(Number(valor) || 0);
   return (
@@ -257,7 +206,6 @@ function EstrellasFijas({ valor = 0, size = 16 }) {
   );
 }
 
-/* Imagen(es) si existen; si no, bloque de color sólido con las iniciales. */
 function Portada({ imagenes, nombre, clave }) {
   if (imagenes.length > 0) {
     return (
@@ -276,7 +224,6 @@ function Portada({ imagenes, nombre, clave }) {
   );
 }
 
-/* ───────── Reseñas de vecinos: lista <-> formulario ───────── */
 function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onIniciarSesion }) {
   const [escribiendo, setEscribiendo] = useState(false);
   const [autor, setAutor] = useState('');
@@ -292,7 +239,6 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
   const abrir = () => { setAviso(''); setAutor((a) => a || usuario?.nombre || ''); setEscribiendo(true); };
   const cancelar = () => { limpiar(); setEscribiendo(false); };
 
-  // Sin <form>: se usa onClick para que también funcione en entornos que no admiten formularios.
   const enviar = async () => {
     if (puntaje < 1) { setError('Elegí una puntuación de 1 a 5 estrellas.'); return; }
     try {
@@ -389,7 +335,6 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
   );
 }
 
-/* ───────── Vista de detalle ───────── */
 function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesion }) {
   if (!datos || typeof datos !== 'object') return null;
 
@@ -514,7 +459,7 @@ function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesio
 
           {esProfesional && (
             <ResenasVecinos profesionalId={datos.id} comentarios={datos.comentarios} onResena={onResena}
-                             usuario={usuario} onIniciarSesion={onIniciarSesion} />
+                            usuario={usuario} onIniciarSesion={onIniciarSesion} />
           )}
         </div>
       </main>
@@ -545,19 +490,9 @@ function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesio
   );
 }
 
-// src/components/directorio/VistaCategorias.jsx
-// Requiere: lucide-react y Tailwind.
-//
-// Vista completa (reemplaza al Home mientras está abierta, igual que DetalleVista).
-//   grupos:       [{ nombre: 'Hogar', categorias: [{ slug, nombre, Icono }] }]
-//   conteos:      { [slug]: cantidad de profesionales }   (opcional)
-//   seleccionada: slug activo o null
-//   unidad:       { singular, plural } para el contador ('servicio' / 'artículo')
-//   onElegir(slug) / onVolver()
-
-
+/* ───────── Vista Categorías ───────── */
 function VistaCategorias({ grupos, conteos = {}, seleccionada = null, onElegir, onVolver,
-                                         unidad = { singular: 'servicio', plural: 'servicios' } }) {
+                           unidad = { singular: 'servicio', plural: 'servicios' } }) {
   const lista = Array.isArray(grupos) ? grupos.filter((g) => g && Array.isArray(g.categorias)) : [];
 
   return (
@@ -604,33 +539,10 @@ function VistaCategorias({ grupos, conteos = {}, seleccionada = null, onElegir, 
   );
 }
 
-// src/components/perfil/VistaPerfil.jsx
-// Requiere: lucide-react y Tailwind. Se dibuja dentro del Home cuando la pestaña activa es 'perfil'
-// (la cabecera y la barra inferior siguen visibles).
-//
-//   usuario:   null (visitante) | { nombre, email? }
-//   aviso:     texto opcional para el visitante (ej. "Para publicar necesitás iniciar sesión.")
-//   servicios / productos: [{ id, titulo, detalle, imagen?, Icono?, esGratis?, activo }]  -> lo que el usuario tiene publicado
-//   onLogin() · onLogout() · onEditar(clase, id) · onEliminar(clase, id) · onAlternar(clase, id) · onMejorarPremium() · onAbrirAdmin() (solo si el usuario es administrador)
-//   (clase: 'servicio' | 'producto')
-
-
+/* ───────── Vista Perfil ───────── */
 const inicialesDe = (nombre = '') =>
   String(nombre).trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 
-/* Logo de Google (colores oficiales) */
-function IconoGoogle() {
-  return (
-    <svg viewBox="0 0 48 48" className="h-6 w-6 shrink-0" aria-hidden>
-      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-    </svg>
-  );
-}
-
-/* ───────── Bloque de resumen (cantidad de publicaciones) ───────── */
 function Resumen({ Icono, numero, etiqueta }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-gray-50 p-3">
@@ -645,8 +557,6 @@ function Resumen({ Icono, numero, etiqueta }) {
   );
 }
 
-/* ───────── Tarjeta de una publicación ─────────
-   La eliminación pide confirmación en una segunda línea de la misma tarjeta. */
 function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar }) {
   const [confirmando, setConfirmando] = useState(false);
   if (!item || typeof item !== 'object') return null;
@@ -660,7 +570,6 @@ function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar }) {
   return (
     <li className={`rounded-2xl border border-gray-200 bg-white p-3 ${activo ? '' : 'opacity-75'}`}>
       <div className="flex items-center gap-3">
-        {/* Miniatura (o ícono de la categoría si no tiene foto) */}
         <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-gray-100 text-slate-500">
           {item.imagen
             ? <img src={item.imagen} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -710,7 +619,6 @@ function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar }) {
           </div>
         </div>
       ) : (
-        /* Visibilidad: un toque activa o pausa la publicación */
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
           <p className="text-sm text-slate-600">{activo ? 'Visible en Red Trejo' : 'Pausado: nadie lo ve'}</p>
           <Interruptor activo={activo} onCambio={() => onAlternar?.(clase, item.id)}
@@ -721,14 +629,12 @@ function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar }) {
   );
 }
 
-/* ───────── Usuario logueado ───────── */
 function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin }) {
-  const [pestana, setPestana] = useState('servicios');   // 'servicios' | 'productos'
+  const [pestana, setPestana] = useState('servicios');
   const lista = (v) => (Array.isArray(v) ? v : []);
   const misServicios = lista(servicios);
   const misProductos = lista(productos);
 
-  // El resumen cuenta lo activo y avisa cuántos están pausados.
   const resumen = (items, nombre) => {
     const activos = items.filter((x) => x?.activo !== false).length;
     const pausados = items.length - activos;
@@ -755,7 +661,6 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
 
   return (
     <section className="space-y-4 px-4 pb-4 pt-4">
-      {/* Tarjeta del usuario */}
       <div className="flex items-center justify-between rounded-2xl bg-gray-50 p-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-blue-600 text-lg font-bold text-white" aria-hidden>
@@ -773,7 +678,6 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
         </button>
       </div>
 
-      {/* Acceso discreto al panel de administración */}
       {onAbrirAdmin && (
         <button type="button" onClick={onAbrirAdmin}
                 className="flex w-full items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 active:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
@@ -781,13 +685,11 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
         </button>
       )}
 
-      {/* Resumen */}
       <div className="grid grid-cols-2 gap-3">
         <Resumen Icono={Briefcase} numero={resServicios.numero} etiqueta={resServicios.etiqueta} />
         <Resumen Icono={Tag} numero={resProductos.numero} etiqueta={resProductos.etiqueta} />
       </div>
 
-      {/* Pestañas internas (segmented control) */}
       <div role="tablist" aria-label="Mis publicaciones" className="flex rounded-xl bg-gray-100 p-1">
         {boton('servicios', 'Mis Servicios', misServicios.length)}
         {boton('productos', 'Mis Productos', misProductos.length)}
@@ -808,7 +710,6 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
           </ul>
         )}
 
-        {/* Upsell discreto, al final de la lista de servicios */}
         {esServicios && items.length > 0 && (
           <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
             <p className="text-sm font-medium text-slate-900">¿Querés aparecer primero y sumar botón de WhatsApp?</p>
@@ -823,9 +724,7 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
   );
 }
 
-/* ───────── Vista de Perfil ───────── */
 function VistaPerfil({ usuario, aviso, servicios, productos, onLogin, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin }) {
-  /* ── Visitante ── */
   if (!usuario) {
     return (
       <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
@@ -853,34 +752,15 @@ function VistaPerfil({ usuario, aviso, servicios, productos, onLogin, onLogout, 
     );
   }
 
-  /* ── Usuario logueado ── */
   return (
     <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} onLogout={onLogout}
                     onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} onMejorarPremium={onMejorarPremium} onAbrirAdmin={onAbrirAdmin} />
   );
 }
 
-// src/components/publicar/FormulariosPublicacion.jsx
-// Requiere: lucide-react y Tailwind.
-//
-// Formularios simulados a pantalla completa (fondo blanco sólido, z-[80], scroll vertical propio).
-// El Home deja de renderizarse mientras están abiertos (renderizado condicional): no hay capas debajo
-// que compitan ni doble barra de scroll. Sin <form>: se usan onClick/onChange.
-//
-//   grupos:   [{ nombre, categorias: [{ slug, nombre }] }]   (opciones del <select>)
-//   inicial:  item existente si se está editando, o null si es una publicación nueva
-//   onCancelar()  ·  onGuardar(valores)
-//
-// Al final de cada formulario hay un interruptor "Mostrar en Red Trejo" (activo por defecto al crear):
-// si se apaga, la publicación se guarda como borrador pausado y el botón principal dice "Guardar pausado".
-//
-// El botón principal del encabezado queda deshabilitado hasta completar los datos obligatorios (*),
-// y una línea debajo dice qué falta.
-
-
+/* ───────── Formularios de Publicación ───────── */
 const entrada = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600';
 
-/* Teléfono argentino: código de área + número = 10 dígitos (sin 0 ni 15). Acepta 54 / 549, espacios y guiones. */
 function telefonoValido(t) {
   let d = String(t ?? '').replace(/\D/g, '');
   if (d.startsWith('549')) d = d.slice(3);
@@ -889,7 +769,6 @@ function telefonoValido(t) {
   return d.length === 10;
 }
 
-/* ───────── Piezas compartidas ───────── */
 function Marco({ titulo, textoGuardar, puedeGuardar, faltantes, onCancelar, onGuardar, children }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={titulo}
@@ -952,7 +831,6 @@ function SelectorCategoria({ id, grupos, valor, onCambio }) {
   );
 }
 
-/* Fotos simuladas: se eligen archivos reales y se muestra la vista previa (no se suben a ningún servidor). */
 function ZonaFotos({ fotos, onCambio, max, textoSubir }) {
   const ref = useRef(null);
   const [subiendo, setSubiendo] = useState(false);
@@ -1013,7 +891,6 @@ function ZonaFotos({ fotos, onCambio, max, textoSubir }) {
   );
 }
 
-/* ───────── Visibilidad: "Mostrar en Red Trejo" ───────── */
 const etiquetaGuardar = (activo, edicion) => (!activo ? 'Guardar pausado' : edicion ? 'Guardar' : 'Publicar');
 
 function SeccionVisibilidad({ activo, onCambio }) {
@@ -1028,11 +905,9 @@ function SeccionVisibilidad({ activo, onCambio }) {
   );
 }
 
-/* ───────── Horarios ───────── */
 const DIAS = [['lun', 'Lun'], ['mar', 'Mar'], ['mie', 'Mié'], ['jue', 'Jue'], ['vie', 'Vie'], ['sab', 'Sáb'], ['dom', 'Dom']];
 const hora = (h) => (h ? `${Number(h.split(':')[0])}:${h.split(':')[1] ?? '00'}` : '');
 
-// ['lun','mar','mie','jue','vie'] + 08:00 a 18:00 -> "Lun a Vie 8:00 a 18:00 · Urgencias 24hs"
 function armarHorarios({ dias, desde, hasta, urgencias24 }) {
   const idx = DIAS.map(([k], i) => (dias.includes(k) ? i : -1)).filter((i) => i >= 0);
   const tramos = [];
@@ -1046,7 +921,6 @@ function armarHorarios({ dias, desde, hasta, urgencias24 }) {
   return [[tramos.join(', '), rango].filter(Boolean).join(' '), urgencias24 ? 'Urgencias 24hs' : ''].filter(Boolean).join(' · ');
 }
 
-/* ───────── Nuevo Servicio ───────── */
 function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   const disp = inicial?.disponibilidad ?? {};
   const [nombre, setNombre] = useState(inicial?.nombre ?? '');
@@ -1061,7 +935,7 @@ function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   const [fotos, setFotos] = useState(Array.isArray(inicial?.fotos) ? inicial.fotos.slice(0, 1) : []);
   const [verPlanes, setVerPlanes] = useState(false);
   const [interesPremium, setInteresPremium] = useState(Boolean(inicial?.interesPremium));
-  const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);   // activo por defecto al crear
+  const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
 
   const telOk = telefonoValido(telefono);
   const faltantes = [
@@ -1078,7 +952,6 @@ function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
     onGuardar({
       nombre: nombre.trim(), categoriaSlug: categoria, descripcion: descripcion.trim(),
       telefono: telefono.trim(), direccion: direccion.trim(),
-      // Si no se tocó nada del horario al editar, se conserva el texto que ya tenía.
       horarios: hayDisponibilidad ? armarHorarios({ dias, desde, hasta, urgencias24 }) : (inicial?.horarios ?? ''),
       disponibilidad: { dias, desde, hasta, urgencias24 }, urgencias24,
       foto: fotos[0] ?? '', interesPremium, activo,
@@ -1154,7 +1027,6 @@ function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
         <ZonaFotos fotos={fotos} onCambio={setFotos} max={1} textoSubir="Subir foto principal (Atrae más clientes)" />
       </SeccionForm>
 
-      {/* Opción Premium (simulada) */}
       <section aria-label="Opciones Premium" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400 text-slate-900">
@@ -1185,7 +1057,6 @@ function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   );
 }
 
-/* ───────── Nuevo Producto ───────── */
 function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const fotosIniciales = Array.isArray(inicial?.fotos) && inicial.fotos.length
     ? inicial.fotos : [inicial?.imagen].filter(Boolean);
@@ -1196,7 +1067,7 @@ function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? '');
   const [telefono, setTelefono] = useState(inicial?.whatsapp ?? '');
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 3));
-  const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);   // activo por defecto al crear
+  const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
 
   const faltantes = [
     !titulo.trim() && 'título',
@@ -1266,14 +1137,7 @@ function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   );
 }
 
-// src/components/admin/AdminPublicidadPueblo.jsx
-// Requiere: lucide-react, Tailwind y ../ui/Interruptor
-// Secciones "Publicidad" y "Pueblo" del PanelAdmin. Todo vive dentro de la página (sin capas flotantes).
-//
-// Los formularios trabajan sobre un borrador local y recién al tocar "Guardar" actualizan la app principal
-// (que lee el mismo estado del Home, así que el cambio se ve al instante).
-
-
+/* ───────── Admin: Publicidad y Pueblo ───────── */
 const entradaForm = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600';
 const botonPrimario = 'rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white active:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
 const botonSecundario = 'rounded-xl border border-gray-300 bg-white px-4 py-3 font-semibold text-slate-800 active:bg-gray-100';
@@ -1292,7 +1156,6 @@ function CampoAdmin({ id, etiqueta, children }) {
   );
 }
 
-/* ═════════ PUBLICIDAD ═════════ */
 function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
   const [v, setV] = useState({
     anunciante: inicial?.anunciante ?? '', titulo: inicial?.titulo ?? '', detalle: inicial?.detalle ?? '',
@@ -1344,7 +1207,7 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
 }
 
 function SeccionPublicidad({ datos, acciones }) {
-  const [editando, setEditando] = useState(null);   // null | 'nuevo' | id del patrocinio
+  const [editando, setEditando] = useState(null);
   const { patrocinios, hoy } = datos;
 
   if (editando !== null) {
@@ -1400,7 +1263,6 @@ function SeccionPublicidad({ datos, acciones }) {
   );
 }
 
-/* ═════════ PUEBLO ═════════ */
 let contadorFilas = 0;
 const claveFila = () => { contadorFilas += 1; return `f${contadorFilas}`; };
 
@@ -1448,11 +1310,11 @@ function FormColectivos({ colectivos, onGuardar }) {
   const agregar = (sentido) => setFilas((f) => ({ ...f, [sentido]: [...f[sentido], { k: claveFila(), hora: '', [sentido === 'entrada' ? 'origen' : 'destino']: '' }] }));
 
   const guardar = () => {
-    const limpiar = (lista, lugar) => lista
+    const limpiarLista = (lista, lugar) => lista
       .filter((x) => x.hora && String(x[lugar] ?? '').trim())
       .map((x) => ({ hora: x.hora, [lugar]: x[lugar].trim() }))
       .sort((a, b) => a.hora.localeCompare(b.hora));
-    onGuardar({ entrada: limpiar(filas.entrada, 'origen'), salida: limpiar(filas.salida, 'destino') });
+    onGuardar({ entrada: limpiarLista(filas.entrada, 'origen'), salida: limpiarLista(filas.salida, 'destino') });
   };
 
   const bloque = (sentido, titulo, lugar, placeholder) => (
@@ -1522,20 +1384,7 @@ function SeccionPueblo({ datos, acciones }) {
   );
 }
 
-// src/components/admin/PanelAdmin.jsx
-// Requiere: lucide-react, Tailwind, ../ui/Interruptor y ./AdminPublicidadPueblo
-//
-// Panel de administración (simulado). El Home lo muestra con renderizado condicional: reemplaza a toda la app
-// y no usa capas flotantes (solo la cabecera pegajosa z-10 de la propia página).
-//
-//   estado:   { tab, usuarioId, busqueda }   -> vive en el Home para no perderse al abrir un formulario
-//   onEstado(parche)
-//   datos:    { usuarios, profesionales, clasificados, patrocinios, registros, farmacia, colectivos,
-//               emergencias, hoy, nombreCategoria(slug) }
-//   acciones: ver el Home (alternarActivo, alternarPremium, editar, eliminar, nuevoServicio, ...)
-//   aviso:    texto breve de confirmación (toast)   ·   onVolver(): vuelve a la app
-
-
+/* ───────── Panel Admin ───────── */
 const SECCIONES_ADMIN = [['resumen', 'Resumen'], ['servicios', 'Servicios'], ['usuarios', 'Usuarios'], ['publicidad', 'Publicidad'], ['pueblo', 'Pueblo']];
 
 const sinTildes = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -1551,7 +1400,6 @@ const formatoFechaHora = (iso) => {
 
 const botonIconoAdmin = 'grid h-10 w-10 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
 
-/* ───────── Piezas chicas ───────── */
 function Insignia({ tipo, children }) {
   const estilos = {
     ok: 'bg-emerald-50 text-emerald-700', pausa: 'bg-gray-100 text-gray-500',
@@ -1582,7 +1430,6 @@ function BuscadorAdmin({ valor, onCambio, placeholder }) {
   );
 }
 
-/* ═════════ RESUMEN ═════════ */
 function Metrica({ Icono, numero, etiqueta }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3">
@@ -1625,7 +1472,6 @@ function SeccionResumen({ datos }) {
   );
 }
 
-/* ═════════ SERVICIOS ═════════ */
 function FilaServicio({ p, categoria, acciones }) {
   const [confirmando, setConfirmando] = useState(false);
   const activo = p.activo === true;
@@ -1694,7 +1540,6 @@ function SeccionServicios({ datos, acciones, estado, onEstado }) {
   );
 }
 
-/* ═════════ USUARIOS ═════════ */
 function DetalleUsuario({ usuario, publicaciones, datos, acciones, onVolver }) {
   const [confirmando, setConfirmando] = useState(false);
   const filas = [
@@ -1863,13 +1708,11 @@ function SeccionUsuarios({ datos, acciones, estado, onEstado }) {
   );
 }
 
-/* ═════════ PANEL ═════════ */
 function PanelAdmin({ estado, onEstado, datos, acciones, aviso, onVolver }) {
   const tab = estado?.tab ?? 'resumen';
 
   return (
     <div className="min-h-screen bg-gray-50 text-slate-900">
-      {/* Cabecera y pestañas: un solo bloque pegajoso, fondo blanco sólido */}
       <div className="sticky top-0 z-10 border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-md items-center justify-between gap-2 px-4 py-3">
           <h1 className="text-lg font-bold text-slate-900">Admin · Red Trejo</h1>
@@ -1901,7 +1744,6 @@ function PanelAdmin({ estado, onEstado, datos, acciones, aviso, onVolver }) {
         {tab === 'pueblo' && <SeccionPueblo datos={datos} acciones={acciones} />}
       </main>
 
-      {/* Aviso breve de confirmación (sin capa propia: queda fijo abajo, lejos de la cabecera) */}
       {aviso && (
         <p role="status" className="fixed inset-x-4 bottom-4 mx-auto max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-center font-semibold text-white shadow-lg">
           {aviso}
@@ -1911,27 +1753,7 @@ function PanelAdmin({ estado, onEstado, datos, acciones, aviso, onVolver }) {
   );
 }
 
-// src/pages/Home.jsx
-// Requiere: lucide-react, Tailwind (paleta por defecto) y los componentes:
-//   4-TarjetaProfesional, 6-DetalleVista, 7-VistaCategorias, 8-TarjetaClasificado,
-//   10-VistaPerfil, 11-FormulariosPublicacion, 12-Interruptor, 13-PanelAdmin, 14-AdminPublicidadPueblo
-//
-// Estado principal:
-//   usuario     null (visitante) | { nombre, email? }   -> autenticación simulada
-//   tabActivo   'servicios' | 'clasificados' | 'perfil'  -> pestaña de la barra inferior
-//   vistaActual null | { tipo, id? }                     -> si tiene datos, REEMPLAZA al Home y a la barra inferior:
-//        'profesional' | 'clasificado' | 'publicidad' (detalle), 'categorias' (todas, por rubro),
-//        'form-servicio' | 'form-producto' (formularios a pantalla completa; con id = edición),
-//        'admin' (PanelAdmin; si desde ahí se abre un formulario, al cerrarlo se vuelve al panel: `volverA`)
-//   publicarAbierto -> hoja inferior "¿Qué querés publicar?" (solo con sesión iniciada)
-//
-// Capas (de abajo hacia arriba): cabecera y barra inferior z-50 · fondo oscuro de la hoja de publicar z-[60]
-//        · hoja de publicar z-[70] (siempre ENCIMA de su fondo) · hojas SOS/colectivos z-[70]
-//        · formularios a pantalla completa z-[80] (el Home no se dibuja mientras están abiertos).
-// Clase .hide-scrollbar: se define abajo en un <style>. En tu proyecto pasala a index.css y borrá el <style>.
-
-/* ═════════ CATEGORÍAS ═════════
-   `claves` = palabras que la gente escribe en el buscador ("auto" -> Mecánicos). */
+/* ═════════ CATEGORÍAS ═════════ */
 const GRUPOS_SERVICIOS = [
   { nombre: 'Hogar', categorias: [
     { slug: 'plomeros', nombre: 'Plomeros', Icono: Wrench, claves: ['plomero', 'plomeria', 'agua', 'caneria', 'destapacion'] },
@@ -1998,14 +1820,12 @@ const GRUPOS_CLASIFICADOS = [
   ] },
 ];
 
-// Arma, para cada módulo, los índices que usa el Home. La 8.ª celda de la grilla siempre es "Ver todas".
 const armarCatalogo = (grupos, slugsPopulares) => {
   const categorias = grupos.flatMap((g) => g.categorias.map((c) => ({ ...c, grupo: g.nombre })));
   const porSlug = Object.fromEntries(categorias.map((c) => [c.slug, c]));
   return { grupos, porSlug, populares: slugsPopulares.map((s) => porSlug[s]).filter(Boolean) };
 };
 
-/* ═════════ CONFIGURACIÓN POR PESTAÑA ═════════ */
 const SECCIONES = {
   servicios: {
     ...armarCatalogo(GRUPOS_SERVICIOS, ['plomeros', 'electricistas', 'albaniles', 'mecanicos', 'profesores', 'peluquerias', 'delivery']),
@@ -2023,168 +1843,17 @@ const SECCIONES = {
   },
 };
 
-/* ═════════ DATOS DE EJEMPLO (reemplazar por la API) ═════════ */
-const FARMACIA_HOY = { nombre: 'Farmacia Central', direccion: 'Av. San Martín 120', telefono: '+543525400000' };
-
-const EMERGENCIAS = [
-  { nombre: 'Policía', telefono: '101' },
-  { nombre: 'Dispensario', telefono: '+543525411111' },
-  { nombre: 'Bomberos', telefono: '100' },
-];
-
-const COLECTIVOS = {
-  entrada: [{ hora: '07:10', origen: 'Córdoba' }, { hora: '13:40', origen: 'Córdoba' }, { hora: '19:25', origen: 'San Francisco' }],
-  salida: [{ hora: '06:30', destino: 'Córdoba' }, { hora: '12:15', destino: 'Córdoba' }, { hora: '18:00', destino: 'San Francisco' }],
-};
-
-const foto = (color) =>
-  `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="%23${color}"/></svg>`;
-
-// Imagen cuadrada de relleno con una etiqueta (solo para el mock; en producción van las fotos reales).
-const placeholder = (color, texto) =>
-  `data:image/svg+xml;utf8,${encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#${color}"/>` +
-    `<text x="50%" y="50%" fill="white" font-family="sans-serif" font-size="34" font-weight="bold" text-anchor="middle" dominant-baseline="middle">${texto}</text></svg>`,
-  )}`;
-
-// imagen y condiciones son opcionales (b2 no tiene ninguno de los dos).
-const PATROCINIOS = [
-  { id: 'b1', activo: true, vence: '2026-12-31', anunciante: 'Ferretería Centro', titulo: 'Todo para tu instalación', detalle: 'Nombrando a Red Trejo',
-    etiqueta: '15%', sub: 'OFF', whatsapp: '3525400123', imagen: foto('0f766e'),
-    descripcion: 'Presentá este cupón en caja y obtené 15% de descuento en materiales de plomería, electricidad y pintura. Incluye asesoramiento gratuito para tu instalación.',
-    condiciones: 'Válido nombrando a Red Trejo. No acumulable con otras promociones. Hasta agotar stock.' },
-  { id: 'b2', activo: true, vence: '2026-12-15', anunciante: 'Panadería La Espiga', titulo: 'Facturas recién horneadas', detalle: 'Todos los martes',
-    etiqueta: '2x1', sub: 'martes', whatsapp: '3525400456',
-    descripcion: 'Los martes llevás dos docenas de facturas y pagás una. Pedidos por WhatsApp hasta las 9 para retirar calentitas.' },
-  { id: 'b3', activo: true, vence: '2026-11-30', anunciante: 'Kiosco Don Pepe', titulo: 'Recargas y librería', detalle: 'Lunes a sábados',
-    etiqueta: '10%', sub: 'OFF', whatsapp: '3525400789',
-    descripcion: 'Descuento en artículos de librería y útiles escolares durante toda la semana.',
-    condiciones: 'Solo en compras en el local.' },
-];
-
-// ── Módulo SERVICIOS ──
-// Teléfonos de ejemplo: área + número, sin 0 ni 15. Verificá el código de área real del pueblo.
-// Los gratuitos 9 y 11 vienen con datos incompletos a propósito (sin teléfono / sin calificaciones).
-const datosServicios = [
-  { id: 1, activo: true, categoriaSlug: 'plomeros', nombre: 'Gómez Instalaciones', telefono: '3525418899', whatsapp: '3525418899', plan: 'premium',
-    verificado: true, promedio: 4.7, totalVotos: 31, horarios: 'Lun a Vie 8 a 18 · Sáb 8 a 12',
-    descripcion: 'Instalaciones de agua y gas, destapaciones y reparaciones. Trabajo en el pueblo y zona rural, con presupuesto sin cargo.',
-    fotos: [foto('0f766e'), foto('b45309'), foto('1e293b')],
-    comentarios: [
-      { id: 'c1', nombre: 'María P.', calificacion: 5, texto: 'Vino el mismo día y arregló la pérdida de la cocina. Muy prolijo y puntual.', fecha: '2026-11-02' },
-      { id: 'c2', nombre: 'Jorge R.', calificacion: 5, texto: 'Excelente trabajo en la instalación del termotanque. Lo recomiendo.', fecha: '2026-10-20' },
-      { id: 'c3', nombre: 'Analía S.', calificacion: 4, texto: 'Buen servicio, tardó un poco en venir pero todo quedó perfecto.', fecha: '2026-09-28' },
-    ] },
-  { id: 2, activo: true, categoriaSlug: 'electricistas', nombre: 'Luz y Fuerza Trejo', telefono: '3525467788', whatsapp: '3525467788', plan: 'premium',
-    verificado: true, promedio: 4.9, totalVotos: 18, horarios: 'Todos los días 7 a 20',
-    descripcion: 'Instalaciones domiciliarias, tableros y urgencias eléctricas las 24 horas.', fotos: [foto('b45309'), foto('0f766e')],
-    comentarios: [
-      { id: 'c4', nombre: 'Carlos D.', calificacion: 5, texto: 'Me salvó un domingo a la noche cuando se fue la luz de toda la casa.', fecha: '2026-10-11' },
-    ] },
-  { id: 3, activo: true, categoriaSlug: 'peluquerias', nombre: 'Estilo Sol', telefono: '3525499001', whatsapp: '3525499001', plan: 'premium',
-    verificado: false, promedio: 4.5, totalVotos: 22, horarios: 'Mar a Sáb 9 a 19',
-    descripcion: 'Cortes, color y peinados. Con turno previo.', fotos: [foto('1e293b')] },
-  { id: 4, activo: true, categoriaSlug: 'plomeros', nombre: 'Ricardo Gómez', telefono: '3525412233', plan: 'gratuito', promedio: 3.8, totalVotos: 12,
-    comentarios: [
-      { id: 'c5', nombre: 'Lucas T.', calificacion: 4, texto: 'Cumplió con lo pactado.', fecha: '2026-08-15' },
-      { id: 'c6', nombre: 'Vecina del centro', calificacion: 3, texto: 'Hizo el arreglo pero hubo que llamarlo dos veces.', fecha: '2026-07-03' },
-    ] },
-  { id: 5, activo: true, categoriaSlug: 'plomeros', nombre: 'Daniel Ferreyra', telefono: '3525456677', plan: 'gratuito', promedio: 4.2, totalVotos: 5 },
-  { id: 6, activo: true, categoriaSlug: 'electricistas', nombre: 'Marcelo Paz', telefono: '3525433445', plan: 'gratuito', promedio: 0, totalVotos: 0 },
-  { id: 7, activo: true, categoriaSlug: 'profesores', nombre: 'Lucía Montenegro', telefono: '3525422110', plan: 'gratuito', promedio: 5, totalVotos: 3,
-    descripcion: 'Clases particulares de matemática y física para secundaria.' },
-  { id: 8, activo: true, categoriaSlug: 'albaniles', nombre: 'Hnos. Sosa', telefono: '3525477123', plan: 'gratuito', promedio: 4.4, totalVotos: 9 },
-  { id: 9, activo: true, categoriaSlug: 'pintores', nombre: 'Julián Rivarola', plan: 'gratuito', promedio: 4.0, totalVotos: 4 },
-  { id: 10, activo: true, categoriaSlug: 'mecanicos', nombre: 'Taller El Pibe', telefono: '3525455321', plan: 'gratuito', promedio: 4.6, totalVotos: 14,
-    descripcion: 'Mecánica general, frenos y service de autos y motos.' },
-  { id: 11, activo: true, categoriaSlug: 'fletes', nombre: 'Fletes Aguirre', plan: 'gratuito' },
-  // Publicado por el usuario de prueba (aparece en Perfil > Mis Servicios al iniciar sesión)
-  { id: 12, activo: true, categoriaSlug: 'carpinteria', nombre: 'Carpintería Pérez', telefono: '3525411122', plan: 'gratuito',
-    promedio: 0, totalVotos: 0, horarios: 'Lun a Vie 9 a 17', propietario: 'Usuario de Prueba',
-    descripcion: 'Muebles a medida, placares y reparaciones.' },
-];
-
-// ── Módulo CLASIFICADOS (compra / venta entre vecinos) ──
-// Precios en pesos, de ejemplo. El 105 no tiene descripción y el 106 no tiene foto, a propósito.
-const datosClasificados = [
-  { id: 101, activo: true, categoriaSlug: 'vehiculos', titulo: 'Fiat Palio 1.4 Attractive 2012', precio: 8900000, estado: 'usado', barrio: 'Barrio Centro',
-    imagen: placeholder('1e293b', 'Fiat Palio'), vendedor: 'Roberto F.', whatsapp: '3525455001', fecha: '2026-11-12',
-    descripcion: 'Único dueño, 120.000 km, VTV al día y papeles en regla. Acepto prueba mecánica. Se escuchan ofertas razonables.' },
-  { id: 102, activo: true, categoriaSlug: 'vehiculos', titulo: 'Bicicleta mountain bike rodado 29', precio: 280000, estado: 'usado', barrio: 'Barrio Norte',
-    imagen: placeholder('0f766e', 'Bicicleta'), vendedor: 'Matías G.', whatsapp: '3525455002', fecha: '2026-11-14',
-    descripcion: '21 velocidades, frenos a disco. La usé poco, está impecable. Incluye candado.' },
-  { id: 103, activo: true, categoriaSlug: 'ropa', titulo: 'Campera de cuero negra talle M', precio: 45000, estado: 'usado', barrio: 'Barrio Sur',
-    imagen: placeholder('b45309', 'Campera'), vendedor: 'Laura S.', whatsapp: '3525455003', fecha: '2026-11-10',
-    descripcion: 'Cuero vacuno, muy buen estado. Talle M, la tengo que vender porque no me queda.' },
-  { id: 104, activo: true, categoriaSlug: 'muebles', titulo: 'Mesa de comedor con 4 sillas', precio: 150000, estado: 'usado', barrio: 'Barrio Centro',
-    imagen: placeholder('475569', 'Mesa y sillas'), vendedor: 'Elena M.', whatsapp: '3525455004', fecha: '2026-11-08',
-    descripcion: 'Madera maciza, 1,40 m. Las sillas tienen asiento tapizado. Retiro por mi domicilio.' },
-  { id: 105, activo: true, categoriaSlug: 'herramientas', titulo: 'Taladro percutor Bosch 650W', precio: 95000, estado: 'nuevo', barrio: 'Barrio Las Rosas',
-    imagen: placeholder('be123c', 'Taladro'), vendedor: 'Pablo D.', whatsapp: '3525455005', fecha: '2026-11-15' },
-  { id: 106, activo: true, categoriaSlug: 'electronica', titulo: 'Smart TV 43" Samsung', precio: 320000, estado: 'usado', barrio: 'Barrio Norte',
-    vendedor: 'Silvia R.', whatsapp: '3525455006', fecha: '2026-11-16',
-    descripcion: 'Funciona perfecto, con control remoto original. Sin caja.' },
-  // Publicado por el usuario de prueba (aparece en Perfil > Mis Productos al iniciar sesión)
-  { id: 107, activo: true, categoriaSlug: 'jardin', titulo: 'Cortadora de césped eléctrica', precio: 65000, estado: 'usado', barrio: 'Barrio Centro',
-    imagen: placeholder('15803d', 'Cortadora'), vendedor: 'Usuario de Prueba', propietario: 'Usuario de Prueba', whatsapp: '3525411122',
-    fecha: '2026-11-17', descripcion: 'Funciona perfecto, la uso poco. Incluye alargue.' },
-];
-
-// ── Usuarios, dueños de cada publicación y registro de actividad (datos de ejemplo del panel de administración) ──
-const USUARIOS_MOCK = [
-  { id: 'u1', nombre: 'Usuario de Prueba', email: 'usuario@gmail.com', alta: '2026-09-12' },
-  { id: 'u2', nombre: 'Ricardo Gómez', email: 'ricardo.gomez@gmail.com', alta: '2026-06-03' },
-  { id: 'u3', nombre: 'Mariano Paz', email: 'mariano.paz@gmail.com', alta: '2026-07-21' },
-  { id: 'u4', nombre: 'Sol Benítez', email: 'sol.benitez@gmail.com', alta: '2026-08-02' },
-  { id: 'u5', nombre: 'Daniel Ferreyra', email: 'daniel.ferreyra@gmail.com', alta: '2026-08-15' },
-  { id: 'u6', nombre: 'Lucía Montenegro', email: 'lucia.montenegro@gmail.com', alta: '2026-08-30' },
-  { id: 'u7', nombre: 'Luis Sosa', email: 'luis.sosa@gmail.com', alta: '2026-09-01' },
-  { id: 'u8', nombre: 'Julián Rivarola', email: 'julian.rivarola@gmail.com', alta: '2026-09-05' },
-  { id: 'u9', nombre: 'Gustavo Peralta', email: 'gustavo.peralta@gmail.com', alta: '2026-09-18' },
-  { id: 'u10', nombre: 'Hugo Aguirre', email: 'hugo.aguirre@gmail.com', alta: '2026-09-25' },
-  { id: 'u11', nombre: 'Roberto Fernández', email: 'roberto.fernandez@gmail.com', alta: '2026-10-02' },
-  { id: 'u12', nombre: 'Matías García', email: 'matias.garcia@gmail.com', alta: '2026-10-09' },
-  { id: 'u13', nombre: 'Laura Sosa', email: 'laura.sosa@gmail.com', alta: '2026-10-14' },
-  { id: 'u14', nombre: 'Elena Moreno', email: 'elena.moreno@gmail.com', alta: '2026-10-21' },
-  { id: 'u15', nombre: 'Pablo Díaz', email: 'pablo.diaz@gmail.com', alta: '2026-11-16' },
-  { id: 'u16', nombre: 'Silvia Ríos', email: 'silvia.rios@gmail.com', alta: '2026-11-19' },
-].map((u) => ({ ...u, suspendido: false }));
-
-// id de la publicación -> nombre del usuario dueño (las que ya tienen `propietario` lo conservan)
-const PROPIETARIOS = {
-  1: 'Ricardo Gómez', 2: 'Mariano Paz', 3: 'Sol Benítez', 4: 'Ricardo Gómez', 5: 'Daniel Ferreyra', 6: 'Mariano Paz',
-  7: 'Lucía Montenegro', 8: 'Luis Sosa', 9: 'Julián Rivarola', 10: 'Gustavo Peralta', 11: 'Hugo Aguirre',
-  101: 'Roberto Fernández', 102: 'Matías García', 103: 'Laura Sosa', 104: 'Elena Moreno', 105: 'Pablo Díaz', 106: 'Silvia Ríos',
-};
-
-const REGISTROS_MOCK = [
-  { id: 'r1', fecha: '2026-11-19T21:14:00', texto: 'Nuevo usuario registrado: Silvia Ríos' },
-  { id: 'r2', fecha: '2026-11-19T18:02:00', texto: 'Nueva reseña en Gómez Instalaciones (5★)' },
-  { id: 'r3', fecha: '2026-11-19T10:40:00', texto: 'Servicio pausado: Marcelo Paz' },
-  { id: 'r4', fecha: '2026-11-18T20:15:00', texto: 'Nuevo servicio publicado: Carpintería Pérez' },
-  { id: 'r5', fecha: '2026-11-18T09:30:00', texto: 'Cliente Premium activado: Estilo Sol' },
-  { id: 'r6', fecha: '2026-11-17T16:45:00', texto: 'Producto publicado: Cortadora de césped eléctrica' },
-  { id: 'r7', fecha: '2026-11-16T12:10:00', texto: 'Nuevo usuario registrado: Pablo Díaz' },
-];
-
 const POR_PAGINA = 10;
 
 const hoyLocal = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
-const conPropietario = (x) => ({ ...x, propietario: x.propietario ?? PROPIETARIOS[x.id] });
 
-// Texto del aviso al guardar, según sea nueva o edición y según esté activa o pausada.
 const mensajeGuardado = (activo, edicion) => (edicion
   ? (activo ? 'Cambios guardados' : 'Cambios guardados · publicación pausada')
   : (activo ? 'Publicado con éxito' : 'Guardado como borrador pausado'));
 
-// Descarta nulos, no-objetos y registros sin id/categoría antes de que lleguen a las tarjetas.
-const limpiar = (lista) =>
-  (Array.isArray(lista) ? lista : []).filter((p) => p && typeof p === 'object' && p.id != null && p.categoriaSlug);
-
-// Minúsculas y sin tildes: "Albañil" y "albanil" son lo mismo para el buscador.
 const normalizar = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const conCategoria = (tab, item) => ({ ...item, categoria: SECCIONES[tab].porSlug[item.categoriaSlug]?.nombre ?? '' });
@@ -2201,9 +1870,7 @@ const ESTILO_SCROLL = (
   <style>{`.hide-scrollbar{-ms-overflow-style:none;scrollbar-width:none}.hide-scrollbar::-webkit-scrollbar{display:none}`}</style>
 );
 
-/* ═════════ COMPONENTES ═════════ */
-
-/* Hoja inferior (SOS / colectivos): contenido breve, no es una vista de detalle */
+/* ═════════ COMPONENTES DEL HOME ═════════ */
 function Hoja({ titulo, onCerrar, children }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -2274,7 +1941,6 @@ function SosContenido({ emergencias }) {
   );
 }
 
-/* Carrusel de publicidad: auto-play cada 4 s + deslizable a mano */
 function CarruselPatrocinios({ banners, onAbrir }) {
   const pista = useRef(null);
   const pausa = useRef(false);
@@ -2288,7 +1954,6 @@ function CarruselPatrocinios({ banners, onAbrir }) {
       const el = pista.current;
       if (!el || pausa.current) return;
       const items = Array.from(el.children);
-      // Tarjeta más cercana al centro actual -> la siguiente (y vuelve a la primera al final)
       const centro = el.scrollLeft + el.clientWidth / 2;
       let actual = 0;
       let mejor = Infinity;
@@ -2303,7 +1968,6 @@ function CarruselPatrocinios({ banners, onAbrir }) {
     return () => { clearInterval(id); clearTimeout(reanudarTimer.current); };
   }, [n]);
 
-  // Si el usuario toca o apoya el mouse, el auto-play espera 5 s antes de seguir.
   const pausar = () => { clearTimeout(reanudarTimer.current); pausa.current = true; };
   const reanudar = () => { reanudarTimer.current = setTimeout(() => { pausa.current = false; }, 5000); };
 
@@ -2334,7 +1998,6 @@ function CarruselPatrocinios({ banners, onAbrir }) {
   );
 }
 
-/* Buscador (el texto de ayuda cambia según la pestaña) */
 function Buscador({ valor, onCambio, placeholder }) {
   return (
     <div className="relative px-4 pt-3">
@@ -2353,7 +2016,6 @@ function Buscador({ valor, onCambio, placeholder }) {
   );
 }
 
-/* Grilla de populares (7 + "Ver todas") */
 function GrillaPopulares({ populares, seleccionada, onSeleccionar, onVerTodas }) {
   const base = 'flex h-full w-full flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-center active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
   return (
@@ -2383,7 +2045,6 @@ function GrillaPopulares({ populares, seleccionada, onSeleccionar, onVerTodas })
   );
 }
 
-/* Barra de navegación inferior fija. Solo se dibuja en el Home: las demás vistas tienen su propia barra. */
 function BarraInferior({ tabActivo, onTab, onPublicar }) {
   const boton = 'flex flex-1 flex-col items-center gap-1 whitespace-nowrap px-1 text-[11px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
   const tab = (id, Icono, texto) => {
@@ -2414,8 +2075,6 @@ function BarraInferior({ tabActivo, onTab, onPublicar }) {
   );
 }
 
-/* Hoja inferior "¿Qué querés publicar?" (con sesión iniciada).
-   Fondo oscuro z-[60] (cierra al tocar afuera) y hoja z-[70]: la hoja siempre queda por encima y recibe los toques. */
 function HojaPublicar({ onElegir, onCerrar }) {
   useEffect(() => {
     const alTeclear = (e) => e.key === 'Escape' && onCerrar();
@@ -2464,8 +2123,31 @@ function HojaPublicar({ onElegir, onCerrar }) {
   );
 }
 
+/* ═════════ CACHÉ LOCAL (Stale-While-Revalidate) ═════════ */
+const CLAVE_CACHE = 'redtrejo_cache_v1';
+
+function leerCache() {
+  try {
+    const raw = localStorage.getItem(CLAVE_CACHE);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarCache(datos) {
+  try {
+    localStorage.setItem(CLAVE_CACHE, JSON.stringify(datos));
+  } catch {
+    // Si el navegador está en modo incógnito o sin espacio, no rompe la app
+  }
+}
+
 /* ═════════ HOME ═════════ */
 export default function Home() {
+  const [cacheInicial] = useState(() => leerCache());
+  const [cargando, setCargando] = useState(() => !cacheInicial);
+
   const [usuario, setUsuario] = useState(() => {
     try {
       const guardado = localStorage.getItem('redtrejo_usuario');
@@ -2485,15 +2167,21 @@ export default function Home() {
     clasificados: { categoria: null, busqueda: '' },
   });
   const [visibles, setVisibles] = useState(POR_PAGINA);
-  const [profesionales, setProfesionales] = useState([]);
-  const [clasificados, setClasificados] = useState([]);
+  const [profesionales, setProfesionales] = useState(() => cacheInicial?.profesionales ?? []);
+  const [clasificados, setClasificados] = useState(() => cacheInicial?.clasificados ?? []);
 
   // Estado de la plataforma
   const [volverA, setVolverA] = useState(null);
   const [admin, setAdmin] = useState({ tab: 'resumen', usuarioId: null, busqueda: '' });
   const [usuarios, setUsuarios] = useState([]);
-  const [patrocinios, setPatrocinios] = useState([]);
+  const [patrocinios, setPatrocinios] = useState(() => cacheInicial?.patrocinios ?? []);
   const [registros, setRegistros] = useState([]);
+  const [farmacia, setFarmacia] = useState(() => cacheInicial?.farmacia ?? null);
+  const [colectivos, setColectivos] = useState(() => cacheInicial?.colectivos ?? { entrada: [], salida: [] });
+  const [emergencias, setEmergencias] = useState(() => cacheInicial?.emergencias ?? []);
+  const centinela = useRef(null);
+  const scrollGuardado = useRef(0);
+  const scrollAdmin = useRef(0);
 
   const cargarDatosAdmin = async () => {
     try {
@@ -2513,12 +2201,6 @@ export default function Home() {
       setToast('No se pudieron cargar los datos de administración');
     }
   };
-  const [farmacia, setFarmacia] = useState(null);
-  const [colectivos, setColectivos] = useState({ entrada: [], salida: [] });
-  const [emergencias, setEmergencias] = useState([]);
-  const centinela = useRef(null);
-  const scrollGuardado = useRef(0);
-  const scrollAdmin = useRef(0);
 
   // Carga inicial desde tu servidor Spring Boot -> MySQL (Aiven)
   useEffect(() => {
@@ -2530,20 +2212,33 @@ export default function Home() {
           api.obtenerProfesionales(),
           api.obtenerClasificados(),
         ]);
+
+        const profsAdaptados = profs.map((p) => ({
+          ...p,
+          disponibilidad: typeof p.disponibilidad === 'string' ? JSON.parse(p.disponibilidad) : p.disponibilidad,
+        }));
+        const clasAdaptados = clas.map((c) => ({ ...c, propietario: c.vendedor }));
+
         if (pueblo?.farmacia) setFarmacia(pueblo.farmacia);
         if (pueblo?.colectivos) setColectivos(pueblo.colectivos);
         if (pueblo?.emergencias) setEmergencias(pueblo.emergencias);
         setPatrocinios(banners);
-        setProfesionales(
-          profs.map((p) => ({
-            ...p,
-            disponibilidad: typeof p.disponibilidad === 'string' ? JSON.parse(p.disponibilidad) : p.disponibilidad,
-          }))
-        );
-        setClasificados(clas.map((c) => ({ ...c, propietario: c.vendedor })));
+        setProfesionales(profsAdaptados);
+        setClasificados(clasAdaptados);
+
+        guardarCache({
+          farmacia: pueblo?.farmacia ?? null,
+          colectivos: pueblo?.colectivos ?? { entrada: [], salida: [] },
+          emergencias: pueblo?.emergencias ?? [],
+          patrocinios: banners,
+          profesionales: profsAdaptados,
+          clasificados: clasAdaptados,
+        });
       } catch (err) {
         console.error('Error cargando datos desde Spring Boot:', err);
         setToast('No se pudo conectar con el servidor Java');
+      } finally {
+        setCargando(false);
       }
     }
     cargarTodo();
@@ -2890,8 +2585,7 @@ export default function Home() {
     );
   };
 
-  
-  /* ── Acciones del panel de administración (conectadas a Spring Boot -> Aiven) ── */
+  /* ── Acciones del panel de administración ── */
   const alternarPremium = async (id) => {
     try {
       const res = await api.alternarPremium(id);
@@ -2990,7 +2684,7 @@ export default function Home() {
       setToast('Error al guardar los teléfonos S.O.S');
     }
   };
-  
+
   const accionesAdmin = {
     alternarActivo, alternarPremium, eliminar: eliminarPublicacion,
     editar: (clase, id) => abrirDesdeAdmin(clase === 'servicio' ? 'form-servicio' : 'form-producto', id),
@@ -3106,25 +2800,38 @@ export default function Home() {
                 </p>
               )}
 
-              <ul className={esServicios ? 'space-y-2 px-4' : 'grid grid-cols-2 gap-3 px-4'}>
-                {filtrados.slice(0, visibles).map((item) => (
-                  <li key={item.id}>
-                    {esServicios ? (
-                      <TarjetaProfesional profesional={conCategoria('servicios', item)} onAbrir={(p) => abrir('profesional', p.id)} />
-                    ) : (
-                      <TarjetaClasificado clasificado={conCategoria('clasificados', item)} onAbrir={(c) => abrir('clasificado', c.id)} />
-                    )}
-                  </li>
-                ))}
-                {hayMas && <li ref={centinela} aria-hidden className="col-span-2 h-8" />}
-              </ul>
+              {cargando && filtrados.length === 0 ? (
+                <ul aria-label="Cargando publicaciones" className={esServicios ? 'space-y-2 px-4' : 'grid grid-cols-2 gap-3 px-4'}>
+                  {[1, 2, 3, 4].map((n) => (
+                    <li key={n} className={`animate-pulse rounded-2xl border border-gray-200 bg-white p-4 ${esServicios ? 'h-14' : 'h-56'}`}>
+                      <div className="h-4 w-2/3 rounded bg-gray-200" />
+                      {!esServicios && <div className="mt-3 h-3 w-1/2 rounded bg-gray-200" />}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <>
+                  <ul className={esServicios ? 'space-y-2 px-4' : 'grid grid-cols-2 gap-3 px-4'}>
+                    {filtrados.slice(0, visibles).map((item) => (
+                      <li key={item.id}>
+                        {esServicios ? (
+                          <TarjetaProfesional profesional={conCategoria('servicios', item)} onAbrir={(p) => abrir('profesional', p.id)} />
+                        ) : (
+                          <TarjetaClasificado clasificado={conCategoria('clasificados', item)} onAbrir={(c) => abrir('clasificado', c.id)} />
+                        )}
+                      </li>
+                    ))}
+                    {hayMas && <li ref={centinela} aria-hidden className="col-span-2 h-8" />}
+                  </ul>
 
-              {filtrados.length === 0 && (
-                <p className="mx-4 rounded-xl border border-gray-200 bg-white p-5 text-center text-slate-700">
-                  {hayBusqueda
-                    ? 'No encontramos resultados con esa búsqueda. Probá con otra palabra o mirá "Ver todas".'
-                    : seccion.vacioCategoria}
-                </p>
+                  {filtrados.length === 0 && (
+                    <p className="mx-4 rounded-xl border border-gray-200 bg-white p-5 text-center text-slate-700">
+                      {hayBusqueda
+                        ? 'No encontramos resultados con esa búsqueda. Probá con otra palabra o mirá "Ver todas".'
+                        : seccion.vacioCategoria}
+                    </p>
+                  )}
+                </>
               )}
             </main>
           </>
