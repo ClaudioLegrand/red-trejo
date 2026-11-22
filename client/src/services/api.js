@@ -41,4 +41,25 @@ export const api = {
     request(`/clasificados/${id}/activo`, { method: 'PATCH', body: JSON.stringify({ activo }) }),
   eliminarClasificado: (id) =>
     request(`/clasificados/${id}`, { method: 'DELETE' }),
+
+  // Panel de Administrador
+  obtenerDatosAdmin: () => request('/admin/datos'),
+  alternarPremium: (id) =>
+    request(`/admin/profesionales/${id}/premium`, { method: 'PATCH' }),
+  alternarSuspension: (id) =>
+    request(`/admin/usuarios/${id}/suspendido`, { method: 'PATCH' }),
+  eliminarResena: (id) =>
+    request(`/admin/resenas/${id}`, { method: 'DELETE' }),
+  crearBanner: (datos) =>
+    request('/admin/banners', { method: 'POST', body: JSON.stringify(datos) }),
+  editarBanner: (id, datos) =>
+    request(`/admin/banners/${id}`, { method: 'PUT', body: JSON.stringify(datos) }),
+  alternarBanner: (id) =>
+    request(`/admin/banners/${id}/activo`, { method: 'PATCH' }),
+  guardarFarmacia: (datos) =>
+    request('/admin/pueblo/farmacia', { method: 'PUT', body: JSON.stringify(datos) }),
+  guardarColectivos: (datos) =>
+    request('/admin/pueblo/colectivos', { method: 'PUT', body: JSON.stringify(datos) }),
+  guardarEmergencias: (datos) =>
+    request('/admin/pueblo/emergencias', { method: 'PUT', body: JSON.stringify(datos) }),
 };

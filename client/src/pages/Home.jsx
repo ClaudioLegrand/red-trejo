@@ -2459,9 +2459,28 @@ export default function Home() {
   // Estado de la plataforma
   const [volverA, setVolverA] = useState(null);
   const [admin, setAdmin] = useState({ tab: 'resumen', usuarioId: null, busqueda: '' });
-  const [usuarios, setUsuarios] = useState(USUARIOS_MOCK);
+  const [usuarios, setUsuarios] = useState([]);
   const [patrocinios, setPatrocinios] = useState([]);
-  const [registros, setRegistros] = useState(REGISTROS_MOCK);
+  const [registros, setRegistros] = useState([]);
+
+  const cargarDatosAdmin = async () => {
+    try {
+      const data = await api.obtenerDatosAdmin();
+      setUsuarios(data.usuarios ?? []);
+      setProfesionales(
+        (data.profesionales ?? []).map((p) => ({
+          ...p,
+          disponibilidad: typeof p.disponibilidad === 'string' ? JSON.parse(p.disponibilidad) : p.disponibilidad,
+        }))
+      );
+      setClasificados((data.clasificados ?? []).map((c) => ({ ...c, propietario: c.vendedor })));
+      setPatrocinios(data.patrocinios ?? []);
+      setRegistros(data.registros ?? []);
+    } catch (err) {
+      console.error('Error cargando datos de admin:', err);
+      setToast('No se pudieron cargar los datos de administración');
+    }
+  };
   const [farmacia, setFarmacia] = useState(null);
   const [colectivos, setColectivos] = useState({ entrada: [], salida: [] });
   const [emergencias, setEmergencias] = useState([]);
@@ -2566,6 +2585,7 @@ export default function Home() {
     scrollAdmin.current = 0;
     setAdmin((a) => ({ ...a, usuarioId: null }));
     setVistaActual({ tipo: 'admin' });
+    cargarDatosAdmin();
   };
   const abrirDesdeAdmin = (tipo, id) => {
     scrollAdmin.current = window.scrollY;
@@ -2601,7 +2621,7 @@ export default function Home() {
   const iniciarSesion = () => {
     setUsuario({ nombre: 'Usuario de Prueba', email: 'usuario@gmail.com', esAdmin: true });
     setAvisoPerfil('');
-    registrar('Inicio de sesión: Usuario de Prueba');
+    cargarDatosAdmin(); // Trae también tus publicaciones pausadas para "Mi Perfil"
   };
   const cerrarSesion = () => { setUsuario(null); setPublicarAbierto(false); };
 
@@ -2819,52 +2839,107 @@ export default function Home() {
     );
   };
 
-  /* ── Acciones del panel de administración ── */
-  const alternarPremium = (id) => {
-    const p = profesionales.find((x) => x.id === id);
-    if (!p) return;
-    const sera = p.plan !== 'premium';
-    setProfesionales((l) => l.map((x) => (x.id === id ? { ...x, plan: sera ? 'premium' : 'gratuito', verificado: sera } : x)));
-    setToast(sera ? 'Premium y verificado activados' : 'Premium quitado');
-    registrar(`${sera ? 'Cliente Premium activado' : 'Premium quitado'}: ${p.nombre}`);
+  
+  /* ── Acciones del panel de administración (conectadas a Spring Boot -> Aiven) ── */
+  const alternarPremium = async (id) => {
+    try {
+      const res = await api.alternarPremium(id);
+      setProfesionales((l) =>
+        l.map((x) => (x.id === id ? { ...x, plan: res.plan, verificado: res.verificado } : x))
+      );
+      setToast(res.verificado ? 'Premium y verificado activados' : 'Premium quitado');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al actualizar el plan Premium');
+    }
   };
 
-  const alternarSuspension = (idUsuario) => {
-    const u = usuarios.find((x) => x.id === idUsuario);
-    if (!u) return;
-    setUsuarios((l) => l.map((x) => (x.id === idUsuario ? { ...x, suspendido: !x.suspendido } : x)));
-    setToast(u.suspendido ? 'Cuenta reactivada' : 'Cuenta suspendida: sus publicaciones se ocultaron');
-    registrar(`${u.suspendido ? 'Cuenta reactivada' : 'Cuenta suspendida'}: ${u.nombre}`);
+  const alternarSuspension = async (idUsuario) => {
+    try {
+      const res = await api.alternarSuspension(idUsuario);
+      setUsuarios((l) =>
+        l.map((x) => (x.id === idUsuario ? { ...x, suspendido: res.suspendido } : x))
+      );
+      setToast(res.suspendido ? 'Cuenta suspendida: sus publicaciones se ocultaron' : 'Cuenta reactivada');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al cambiar el estado de la cuenta');
+    }
   };
 
-  const eliminarResena = (profId, comentarioId) => {
-    const p = profesionales.find((x) => x.id === profId);
-    const c = p?.comentarios?.find((x) => x.id === comentarioId);
-    setProfesionales((l) => l.map((x) => (x.id === profId
-      ? { ...x, comentarios: (x.comentarios ?? []).filter((k) => k.id !== comentarioId) } : x)));
-    setToast('Reseña eliminada');
-    registrar(`Reseña eliminada en ${p?.nombre ?? 'un servicio'}${c?.nombre ? ` (de ${c.nombre})` : ''}`);
+  const eliminarResena = async (profId, comentarioId) => {
+    try {
+      await api.eliminarResena(comentarioId);
+      setProfesionales((l) =>
+        l.map((x) =>
+          x.id === profId
+            ? { ...x, comentarios: (x.comentarios ?? []).filter((k) => k.id !== comentarioId) }
+            : x
+        )
+      );
+      setToast('Reseña eliminada');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al eliminar la reseña');
+    }
   };
 
-  const alternarPatrocinio = (id) => {
-    const b = patrocinios.find((x) => x.id === id);
-    if (!b) return;
-    setPatrocinios((l) => l.map((x) => (x.id === id ? { ...x, activo: x.activo === false } : x)));
-    setToast(b.activo === false ? 'Patrocinio activado' : 'Patrocinio pausado');
-    registrar(`Patrocinio ${b.activo === false ? 'activado' : 'pausado'}: ${b.anunciante}`);
+  const alternarPatrocinio = async (id) => {
+    try {
+      const res = await api.alternarBanner(id);
+      setPatrocinios((l) => l.map((x) => (x.id === id ? { ...x, activo: res.activo } : x)));
+      setToast(res.activo ? 'Patrocinio activado' : 'Patrocinio pausado');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al cambiar el estado del patrocinio');
+    }
   };
 
-  const guardarPatrocinio = (v, id) => {
-    if (id != null) setPatrocinios((l) => l.map((x) => (x.id === id ? { ...x, ...v } : x)));
-    else setPatrocinios((l) => [...l, { id: `b${Date.now()}`, activo: true, ...v }]);
-    setToast(id != null ? 'Patrocinio actualizado' : 'Patrocinio agregado');
-    registrar(`${id != null ? 'Patrocinio editado' : 'Nuevo patrocinio'}: ${v.anunciante}`);
+  const guardarPatrocinio = async (v, id) => {
+    try {
+      const guardado = id != null ? await api.editarBanner(id, v) : await api.crearBanner(v);
+      if (id != null) setPatrocinios((l) => l.map((x) => (x.id === id ? guardado : x)));
+      else setPatrocinios((l) => [...l, guardado]);
+      setToast(id != null ? 'Patrocinio actualizado' : 'Patrocinio agregado');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al guardar el patrocinio');
+    }
   };
 
-  const guardarFarmacia = (v) => { setFarmacia(v); setToast('Farmacia de turno actualizada'); registrar(`Farmacia de turno: ${v.nombre}`); };
-  const guardarColectivos = (v) => { setColectivos(v); setToast('Horarios de colectivos actualizados'); registrar('Horarios de colectivos actualizados'); };
-  const guardarSos = (v) => { setEmergencias(v); setToast('Teléfonos S.O.S actualizados'); registrar('Teléfonos S.O.S actualizados'); };
+  const guardarFarmacia = async (v) => {
+    try {
+      const guardada = await api.guardarFarmacia(v);
+      setFarmacia(guardada);
+      setToast('Farmacia de turno actualizada');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al guardar la farmacia');
+    }
+  };
 
+  const guardarColectivos = async (v) => {
+    try {
+      await api.guardarColectivos(v);
+      setColectivos(v);
+      setToast('Horarios de colectivos actualizados');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al guardar los horarios de colectivos');
+    }
+  };
+
+  const guardarSos = async (v) => {
+    try {
+      const guardadas = await api.guardarEmergencias(v);
+      setEmergencias(guardadas);
+      setToast('Teléfonos S.O.S actualizados');
+      cargarDatosAdmin();
+    } catch {
+      setToast('Error al guardar los teléfonos S.O.S');
+    }
+  };
+  
   const accionesAdmin = {
     alternarActivo, alternarPremium, eliminar: eliminarPublicacion,
     editar: (clase, id) => abrirDesdeAdmin(clase === 'servicio' ? 'form-servicio' : 'form-producto', id),

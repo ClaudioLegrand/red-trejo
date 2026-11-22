@@ -25,4 +25,7 @@ public interface ClasificadoRepository extends JpaRepository<Clasificado, Intege
         WHERE c.id = :id
     """)
     Optional<Clasificado> findByIdConRelaciones(@Param("id") Integer id);
+
+    @Query("SELECT c FROM Clasificado c JOIN FETCH c.categoria JOIN FETCH c.usuario ORDER BY c.id DESC")
+    List<Clasificado> findAllConRelaciones();
 }
