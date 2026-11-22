@@ -96,7 +96,8 @@ public class ProfesionalService {
 
         Profesional guardado = profesionalRepository.saveAndFlush(p);
         entityManager.refresh(guardado);
-        return mapearDto(guardado, List.of(), null);
+        List<String> fotos = guardarFotos(guardado, req.fotos());
+        return mapearDto(guardado, fotos, null);
     }
 
     @Transactional
@@ -111,8 +112,7 @@ public class ProfesionalService {
         aplicarDatos(p, req);
 
         Profesional guardado = profesionalRepository.save(p);
-        List<String> fotos = fotoRepository.findByProfesionalIdOrderByPosicionAsc(id)
-                .stream().map(ProfesionalFoto::getUrl).toList();
+        List<String> fotos = guardarFotos(guardado, req.fotos());
         return mapearDto(guardado, fotos, null);
     }
 
@@ -201,5 +201,27 @@ public class ProfesionalService {
                 fotos,
                 comentarios
         );
+    }
+
+    private List<String> guardarFotos(Profesional p, List<String> urls) {
+        if (urls == null) {
+            return fotoRepository.findByProfesionalIdOrderByPosicionAsc(p.getId())
+                    .stream().map(ProfesionalFoto::getUrl).toList();
+        }
+        fotoRepository.deleteByProfesionalId(p.getId());
+        fotoRepository.flush();
+        List<String> limpias = urls.stream()
+                .filter(u -> u != null && !u.isBlank())
+                .limit(3)
+                .toList();
+        int pos = 1;
+        for (String url : limpias) {
+            ProfesionalFoto f = new ProfesionalFoto();
+            f.setProfesional(p);
+            f.setUrl(url.trim());
+            f.setPosicion(pos++);
+            fotoRepository.save(f);
+        }
+        return limpias;
     }
 }

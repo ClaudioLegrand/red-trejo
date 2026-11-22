@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../services/api';
+import { subirImagen } from '../services/cloudinary';
 
 // src/components/ui/Interruptor.jsx
 // Requiere: Tailwind. Toggle switch accesible (role="switch"), con zona táctil de 56 x 32 px.
@@ -949,12 +950,29 @@ function SelectorCategoria({ id, grupos, valor, onCambio }) {
 /* Fotos simuladas: se eligen archivos reales y se muestra la vista previa (no se suben a ningún servidor). */
 function ZonaFotos({ fotos, onCambio, max, textoSubir }) {
   const ref = useRef(null);
+  const [subiendo, setSubiendo] = useState(false);
+  const [errorFoto, setErrorFoto] = useState('');
 
-  const agregar = (e) => {
-    const archivos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith('image/')).slice(0, max - fotos.length);
-    if (archivos.length) onCambio([...fotos, ...archivos.map((f) => URL.createObjectURL(f))]);
+  const agregar = async (e) => {
+    const archivos = Array.from(e.target.files ?? [])
+      .filter((f) => f.type.startsWith('image/'))
+      .slice(0, max - fotos.length);
     e.target.value = '';
+    if (!archivos.length) return;
+
+    setSubiendo(true);
+    setErrorFoto('');
+    try {
+      const urls = await Promise.all(archivos.map((f) => subirImagen(f)));
+      onCambio([...fotos, ...urls]);
+    } catch (err) {
+      console.error(err);
+      setErrorFoto('No se pudo subir la foto. Revisá tu conexión o la configuración de Cloudinary.');
+    } finally {
+      setSubiendo(false);
+    }
   };
+
   const quitar = (i) => onCambio(fotos.filter((_, k) => k !== i));
 
   return (
@@ -976,11 +994,13 @@ function ZonaFotos({ fotos, onCambio, max, textoSubir }) {
         </ul>
       )}
 
+      {errorFoto && <p role="alert" className="text-sm font-semibold text-red-700">{errorFoto}</p>}
+
       {fotos.length < max && (
-        <button type="button" onClick={() => ref.current?.click()}
-                className="flex w-full flex-col items-center gap-1 rounded-xl border-dashed border-2 border-gray-300 bg-white px-4 py-8 text-center text-slate-800 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+        <button type="button" disabled={subiendo} onClick={() => ref.current?.click()}
+                className="flex w-full flex-col items-center gap-1 rounded-xl border-dashed border-2 border-gray-300 bg-white px-4 py-8 text-center text-slate-800 active:bg-gray-100 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
           <Camera size={34} aria-hidden />
-          <span className="font-semibold">{textoSubir}</span>
+          <span className="font-semibold">{subiendo ? 'Subiendo foto...' : textoSubir}</span>
           {max > 1 && <span className="text-xs text-slate-600">{fotos.length} de {max}</span>}
         </button>
       )}
@@ -2649,6 +2669,7 @@ export default function Home() {
       urgencias24: Boolean(v.urgencias24),
       interesPremium: Boolean(v.interesPremium),
       activo: Boolean(v.activo),
+      fotos: v.foto ? [v.foto] : [],
     };
     try {
       const guardado = id != null
@@ -2682,6 +2703,7 @@ export default function Home() {
       descripcion: v.descripcion || null,
       whatsapp: v.telefono || null,
       activo: Boolean(v.activo),
+      fotos: Array.isArray(v.fotos) ? v.fotos : [],
     };
     try {
       const guardado = id != null

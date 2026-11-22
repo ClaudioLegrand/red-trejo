@@ -1,6 +1,7 @@
 package com.redtrejo.server.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import java.util.List;
 
 public record ProfesionalRequest(
         Integer usuarioId,
@@ -14,5 +15,6 @@ public record ProfesionalRequest(
         String disponibilidad,
         Boolean urgencias24,
         Boolean interesPremium,
-        Boolean activo
+        Boolean activo,
+        List<String> fotos
 ) {}

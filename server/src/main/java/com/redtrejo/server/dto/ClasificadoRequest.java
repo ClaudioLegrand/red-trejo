@@ -1,6 +1,7 @@
 package com.redtrejo.server.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import java.util.List;
 
 public record ClasificadoRequest(
         Integer usuarioId,
@@ -11,5 +12,6 @@ public record ClasificadoRequest(
         String barrio,
         String descripcion,
         String whatsapp,
-        Boolean activo
+        Boolean activo,
+        List<String> fotos
 ) {}

@@ -71,7 +71,8 @@ public class ClasificadoService {
 
         Clasificado guardado = clasificadoRepository.saveAndFlush(c);
         entityManager.refresh(guardado);
-        return mapearDto(guardado, List.of());
+        List<String> fotos = guardarFotos(guardado, req.fotos());
+        return mapearDto(guardado, fotos);
     }
 
     @Transactional
@@ -86,8 +87,7 @@ public class ClasificadoService {
         aplicarDatos(c, req);
 
         Clasificado guardado = clasificadoRepository.save(c);
-        List<String> fotos = fotoRepository.findByClasificadoIdOrderByPosicionAsc(id)
-                .stream().map(ClasificadoFoto::getUrl).toList();
+        List<String> fotos = guardarFotos(guardado, req.fotos());
         return mapearDto(guardado, fotos);
     }
 
@@ -140,5 +140,27 @@ public class ClasificadoService {
                 fotos.isEmpty() ? null : fotos.get(0),
                 fotos
         );
+    }
+
+    private List<String> guardarFotos(Clasificado c, List<String> urls) {
+        if (urls == null) {
+            return fotoRepository.findByClasificadoIdOrderByPosicionAsc(c.getId())
+                    .stream().map(ClasificadoFoto::getUrl).toList();
+        }
+        fotoRepository.deleteByClasificadoId(c.getId());
+        fotoRepository.flush();
+        List<String> limpias = urls.stream()
+                .filter(u -> u != null && !u.isBlank())
+                .limit(3)
+                .toList();
+        int pos = 1;
+        for (String url : limpias) {
+            ClasificadoFoto f = new ClasificadoFoto();
+            f.setClasificado(c);
+            f.setUrl(url.trim());
+            f.setPosicion(pos++);
+            fotoRepository.save(f);
+        }
+        return limpias;
     }
 }

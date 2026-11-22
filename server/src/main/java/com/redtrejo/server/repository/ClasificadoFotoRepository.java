@@ -7,4 +7,5 @@ import java.util.List;
 public interface ClasificadoFotoRepository extends JpaRepository<ClasificadoFoto, Integer> {
     List<ClasificadoFoto> findAllByOrderByPosicionAsc();
     List<ClasificadoFoto> findByClasificadoIdOrderByPosicionAsc(Integer clasificadoId);
+    void deleteByClasificadoId(Integer clasificadoId);
 }

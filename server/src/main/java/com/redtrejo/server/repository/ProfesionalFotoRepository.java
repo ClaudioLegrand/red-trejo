@@ -7,4 +7,5 @@ import java.util.List;
 public interface ProfesionalFotoRepository extends JpaRepository<ProfesionalFoto, Integer> {
     List<ProfesionalFoto> findAllByOrderByPosicionAsc();
     List<ProfesionalFoto> findByProfesionalIdOrderByPosicionAsc(Integer profesionalId);
+    void deleteByProfesionalId(Integer profesionalId);
 }
