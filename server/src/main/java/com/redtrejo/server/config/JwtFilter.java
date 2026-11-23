@@ -1,5 +1,7 @@
 package com.redtrejo.server.config;
 
+import com.redtrejo.server.entity.Usuario;
+import com.redtrejo.server.repository.UsuarioRepository;
 import com.redtrejo.server.service.JwtService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -15,9 +17,11 @@ import java.io.IOException;
 public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
+    private final UsuarioRepository usuarioRepository;
 
-    public JwtFilter(JwtService jwtService) {
+    public JwtFilter(JwtService jwtService, UsuarioRepository usuarioRepository) {
         this.jwtService = jwtService;
+        this.usuarioRepository = usuarioRepository;
     }
 
     @Override
@@ -44,13 +48,25 @@ public class JwtFilter extends OncePerRequestFilter {
         try {
             String token = header.substring(7);
             Claims claims = jwtService.validarToken(token);
+            Integer usuarioId = Integer.valueOf(claims.getSubject());
 
-            if (path.startsWith("/api/admin") && !Boolean.TRUE.equals(claims.get("esAdmin", Boolean.class))) {
+            Usuario usuario = usuarioRepository.findById(usuarioId).orElse(null);
+            if (usuario == null) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Usuario inexistente");
+                return;
+            }
+
+            if (Boolean.TRUE.equals(usuario.getSuspendido())) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Cuenta suspendida");
+                return;
+            }
+
+            if (path.startsWith("/api/admin") && !Boolean.TRUE.equals(usuario.getEsAdmin())) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "Requiere permisos de administrador");
                 return;
             }
 
-            request.setAttribute("usuarioId", Integer.valueOf(claims.getSubject()));
+            request.setAttribute("usuarioId", usuario.getId());
             filterChain.doFilter(request, response);
         } catch (Exception e) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token inválido o expirado");

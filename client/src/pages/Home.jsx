@@ -2381,7 +2381,6 @@ export default function Home() {
   /* ── Guardar en Java (Spring Boot -> Aiven) ── */
   const guardarServicio = async (v, id) => {
     const payload = {
-      usuarioId: usuario?.id ?? 1,
       categoriaSlug: v.categoriaSlug,
       nombre: v.nombre,
       telefono: v.telefono,
@@ -2412,14 +2411,15 @@ export default function Home() {
       setToast(mensajeGuardado(v.activo, id != null));
       registrar(`${id != null ? 'Servicio editado' : 'Nuevo servicio publicado'}: ${v.nombre}`);
       cerrarVista();
-    } catch {
-      setToast('Error al guardar el servicio en el servidor');
+    } catch (err) {
+      if (err.status === 401) setToast('Tu sesión venció. Volvé a iniciar sesión.');
+      else if (err.status === 403) setToast('No tenés permiso para modificar este servicio.');
+      else setToast('Error al guardar el servicio en el servidor');
     }
   };
 
   const guardarProducto = async (v, id) => {
     const payload = {
-      usuarioId: usuario?.id ?? 1,
       categoriaSlug: v.categoriaSlug,
       titulo: v.titulo,
       precio: v.precio,
@@ -2447,8 +2447,10 @@ export default function Home() {
       setToast(mensajeGuardado(v.activo, id != null));
       registrar(`${id != null ? 'Producto editado' : 'Producto publicado'}: ${v.titulo}`);
       cerrarVista();
-    } catch {
-      setToast('Error al guardar el producto en el servidor');
+    } catch (err) {
+      if (err.status === 401) setToast('Tu sesión venció. Volvé a iniciar sesión.');
+      else if (err.status === 403) setToast('No tenés permiso para modificar este producto.');
+      else setToast('Error al guardar el producto en el servidor');
     }
   };
 
@@ -2563,26 +2565,32 @@ export default function Home() {
 
   /* ── Reseñas reales en Spring Boot ── */
   const agregarResena = async (id, { nombre, calificacion, texto }) => {
-    const res = await api.agregarResena(id, { usuarioId: usuario?.id ?? 1, nombre, calificacion, texto });
-    registrar(`Nueva reseña en ${profesionales.find((p) => p.id === id)?.nombre ?? 'un servicio'} (${calificacion}★)`);
-    setProfesionales((lista) =>
-      lista.map((p) => {
-        if (p.id !== id) return p;
-        const nueva = {
-          id: res.id,
-          nombre: String(nombre ?? '').trim() || 'Vecino anónimo',
-          calificacion,
-          texto: String(texto ?? '').trim(),
-          fecha: new Date().toISOString().slice(0, 10),
-        };
-        return {
-          ...p,
-          promedio: res.promedio,
-          totalVotos: res.totalVotos,
-          comentarios: [nueva, ...(Array.isArray(p.comentarios) ? p.comentarios : [])],
-        };
-      })
-    );
+    try {
+      const res = await api.agregarResena(id, { nombre, calificacion, texto });
+      registrar(`Nueva reseña en ${profesionales.find((p) => p.id === id)?.nombre ?? 'un servicio'} (${calificacion}★)`);
+      setProfesionales((lista) =>
+        lista.map((p) => {
+          if (p.id !== id) return p;
+          const nueva = {
+            id: res.id,
+            nombre: String(nombre ?? '').trim() || usuario?.nombre || 'Vecino anónimo',
+            calificacion,
+            texto: String(texto ?? '').trim(),
+            fecha: new Date().toISOString().slice(0, 10),
+          };
+          return {
+            ...p,
+            promedio: res.promedio,
+            totalVotos: res.totalVotos,
+            comentarios: [nueva, ...(Array.isArray(p.comentarios) ? p.comentarios : [])],
+          };
+        })
+      );
+    } catch (err) {
+      if (err.status === 401) setToast('Iniciá sesión para dejar una reseña.');
+      else if (err.status === 403) setToast('No podés calificar tu propio servicio.');
+      else setToast('No se pudo guardar la reseña.');
+    }
   };
 
   /* ── Acciones del panel de administración ── */

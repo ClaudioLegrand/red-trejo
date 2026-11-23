@@ -1,20 +1,41 @@
 package com.redtrejo.server.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record ProfesionalRequest(
-        Integer usuarioId,
-        @NotBlank(message = "La categoría es obligatoria") String categoriaSlug,
-        @NotBlank(message = "El nombre es obligatorio") String nombre,
-        @NotBlank(message = "El teléfono es obligatorio") String telefono,
+        @NotBlank(message = "La categoría es obligatoria")
+        @Size(max = 60)
+        String categoriaSlug,
+
+        @NotBlank(message = "El nombre es obligatorio")
+        @Size(min = 2, max = 120)
+        String nombre,
+
+        @NotBlank(message = "El teléfono es obligatorio")
+        @Size(min = 6, max = 25)
+        String telefono,
+
+        @Size(max = 25)
         String whatsapp,
+
+        @Size(max = 1500)
         String descripcion,
+
+        @Size(max = 150)
         String direccion,
+
+        @Size(max = 120)
         String horarios,
+
+        @Size(max = 120)
         String disponibilidad,
+
         Boolean urgencias24,
         Boolean interesPremium,
         Boolean activo,
-        List<String> fotos
+
+        @Size(max = 5)
+        List<@Size(max = 500) String> fotos
 ) {}

@@ -33,36 +33,48 @@ public class ProfesionalController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ProfesionalDto crear(@Valid @RequestBody ProfesionalRequest request) {
-        return profesionalService.crear(request);
+    public ProfesionalDto crear(
+            @Valid @RequestBody ProfesionalRequest request,
+            @RequestAttribute("usuarioId") Integer usuarioId
+    ) {
+        return profesionalService.crear(request, usuarioId);
     }
 
     @PutMapping("/{id}")
-    public ProfesionalDto editar(@PathVariable Integer id, @Valid @RequestBody ProfesionalRequest request) {
-        return profesionalService.editar(id, request);
+    public ProfesionalDto editar(
+            @PathVariable Integer id,
+            @Valid @RequestBody ProfesionalRequest request,
+            @RequestAttribute("usuarioId") Integer usuarioId
+    ) {
+        return profesionalService.editar(id, request, usuarioId);
     }
 
     @PatchMapping("/{id}/activo")
     public Map<String, Object> cambiarActivo(
             @PathVariable Integer id,
-            @RequestBody(required = false) Map<String, Boolean> body
+            @RequestBody(required = false) Map<String, Boolean> body,
+            @RequestAttribute("usuarioId") Integer usuarioId
     ) {
         Boolean activo = body != null ? body.get("activo") : null;
-        return profesionalService.cambiarActivo(id, activo);
+        return profesionalService.cambiarActivo(id, activo, usuarioId);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void eliminar(@PathVariable Integer id) {
-        profesionalService.eliminar(id);
+    public void eliminar(
+            @PathVariable Integer id,
+            @RequestAttribute("usuarioId") Integer usuarioId
+    ) {
+        profesionalService.eliminar(id, usuarioId);
     }
 
     @PostMapping("/{id}/resenas")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> agregarResena(
             @PathVariable Integer id,
-            @Valid @RequestBody ResenaRequest request
+            @Valid @RequestBody ResenaRequest request,
+            @RequestAttribute("usuarioId") Integer usuarioId
     ) {
-        return profesionalService.agregarResena(id, request);
+        return profesionalService.agregarResena(id, request, usuarioId);
     }
 }

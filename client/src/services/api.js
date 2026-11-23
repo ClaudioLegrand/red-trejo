@@ -14,7 +14,9 @@ async function request(ruta, opciones = {}) {
   });
 
   if (!res.ok) {
-    throw new Error(`Error ${res.status} en ${ruta}`);
+    const err = new Error(`Error ${res.status} en ${ruta}`);
+    err.status = res.status;
+    throw err;
   }
   if (res.status === 204) return null;
   return res.json();

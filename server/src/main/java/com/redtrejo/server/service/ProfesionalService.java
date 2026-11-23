@@ -81,13 +81,11 @@ public class ProfesionalService {
     }
 
     @Transactional
-    public ProfesionalDto crear(ProfesionalRequest req) {
+    public ProfesionalDto crear(ProfesionalRequest req, Integer usuarioId) {
+        Usuario usuario = obtenerUsuarioAutenticado(usuarioId);
+
         Categoria cat = categoriaRepository.findByTipoAndSlug("servicio", req.categoriaSlug())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de servicio no válida"));
-
-        Integer uid = req.usuarioId() != null ? req.usuarioId() : 1; // Usuario de prueba hasta sumar Google
-        Usuario usuario = usuarioRepository.findById(uid)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Usuario no encontrado"));
 
         Profesional p = new Profesional();
         p.setUsuario(usuario);
@@ -101,9 +99,13 @@ public class ProfesionalService {
     }
 
     @Transactional
-    public ProfesionalDto editar(Integer id, ProfesionalRequest req) {
+    public ProfesionalDto editar(Integer id, ProfesionalRequest req, Integer usuarioId) {
+        Usuario actual = obtenerUsuarioAutenticado(usuarioId);
+
         Profesional p = profesionalRepository.findByIdConRelaciones(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+
+        verificarPermiso(p, actual);
 
         Categoria cat = categoriaRepository.findByTipoAndSlug("servicio", req.categoriaSlug())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de servicio no válida"));
@@ -117,9 +119,13 @@ public class ProfesionalService {
     }
 
     @Transactional
-    public Map<String, Object> cambiarActivo(Integer id, Boolean activo) {
+    public Map<String, Object> cambiarActivo(Integer id, Boolean activo, Integer usuarioId) {
+        Usuario actual = obtenerUsuarioAutenticado(usuarioId);
+
         Profesional p = profesionalRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+
+        verificarPermiso(p, actual);
 
         boolean nuevoEstado = activo != null ? activo : !Boolean.TRUE.equals(p.getActivo());
         p.setActivo(nuevoEstado);
@@ -129,24 +135,38 @@ public class ProfesionalService {
     }
 
     @Transactional
-    public void eliminar(Integer id) {
-        if (!profesionalRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado");
-        }
-        profesionalRepository.deleteById(id);
+    public void eliminar(Integer id, Integer usuarioId) {
+        Usuario actual = obtenerUsuarioAutenticado(usuarioId);
+
+        Profesional p = profesionalRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+
+        verificarPermiso(p, actual);
+
+        profesionalRepository.delete(p);
     }
 
     @Transactional
-    public Map<String, Object> agregarResena(Integer profesionalId, ResenaRequest req) {
+    public Map<String, Object> agregarResena(Integer profesionalId, ResenaRequest req, Integer usuarioId) {
+        Usuario usuario = obtenerUsuarioAutenticado(usuarioId);
+
         Profesional p = profesionalRepository.findById(profesionalId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
 
+        if (p.getUsuario() != null && p.getUsuario().getId().equals(usuario.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No podés calificar tu propio servicio");
+        }
+
+        if (req.calificacion() == null || req.calificacion() < 1 || req.calificacion() > 5) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La calificación debe estar entre 1 y 5");
+        }
+
         Calificacion c = new Calificacion();
         c.setProfesional(p);
-        if (req.usuarioId() != null) {
-            usuarioRepository.findById(req.usuarioId()).ifPresent(c::setUsuario);
-        }
-        String autor = (req.nombre() != null && !req.nombre().isBlank()) ? req.nombre().trim() : "Vecino anónimo";
+        c.setUsuario(usuario);
+        String autor = (req.nombre() != null && !req.nombre().isBlank())
+                ? req.nombre().trim()
+                : usuario.getNombre();
         c.setNombreAutor(autor);
         c.setEstrellas(req.calificacion());
         c.setComentario(req.texto() != null ? req.texto().trim() : "");
@@ -162,6 +182,20 @@ public class ProfesionalService {
                 "promedio", p.getPromedioEstrellas() != null ? p.getPromedioEstrellas().doubleValue() : 0.0,
                 "totalVotos", p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0
         );
+    }
+
+    private Usuario obtenerUsuarioAutenticado(Integer usuarioId) {
+        return usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuario no encontrado"));
+    }
+
+    private void verificarPermiso(Profesional p, Usuario actual) {
+        boolean esDueno = p.getUsuario() != null && p.getUsuario().getId().equals(actual.getId());
+        boolean esAdmin = Boolean.TRUE.equals(actual.getEsAdmin());
+
+        if (!esDueno && !esAdmin) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tenés permiso para modificar este servicio");
+        }
     }
 
     private void aplicarDatos(Profesional p, ProfesionalRequest req) {
@@ -212,13 +246,15 @@ public class ProfesionalService {
         fotoRepository.flush();
         List<String> limpias = urls.stream()
                 .filter(u -> u != null && !u.isBlank())
+                .map(String::trim)
+                .filter(u -> u.startsWith("https://"))
                 .limit(3)
                 .toList();
         int pos = 1;
         for (String url : limpias) {
             ProfesionalFoto f = new ProfesionalFoto();
             f.setProfesional(p);
-            f.setUrl(url.trim());
+            f.setUrl(url);
             f.setPosicion(pos++);
             fotoRepository.save(f);
         }

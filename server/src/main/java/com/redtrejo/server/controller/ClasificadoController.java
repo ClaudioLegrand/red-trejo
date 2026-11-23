@@ -27,27 +27,38 @@ public class ClasificadoController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ClasificadoDto crear(@Valid @RequestBody ClasificadoRequest request) {
-        return clasificadoService.crear(request);
+    public ClasificadoDto crear(
+            @Valid @RequestBody ClasificadoRequest request,
+            @RequestAttribute("usuarioId") Integer usuarioId
+    ) {
+        return clasificadoService.crear(request, usuarioId);
     }
 
     @PutMapping("/{id}")
-    public ClasificadoDto editar(@PathVariable Integer id, @Valid @RequestBody ClasificadoRequest request) {
-        return clasificadoService.editar(id, request);
+    public ClasificadoDto editar(
+            @PathVariable Integer id,
+            @Valid @RequestBody ClasificadoRequest request,
+            @RequestAttribute("usuarioId") Integer usuarioId
+    ) {
+        return clasificadoService.editar(id, request, usuarioId);
     }
 
     @PatchMapping("/{id}/activo")
     public Map<String, Object> cambiarActivo(
             @PathVariable Integer id,
-            @RequestBody(required = false) Map<String, Boolean> body
+            @RequestBody(required = false) Map<String, Boolean> body,
+            @RequestAttribute("usuarioId") Integer usuarioId
     ) {
         Boolean activo = body != null ? body.get("activo") : null;
-        return clasificadoService.cambiarActivo(id, activo);
+        return clasificadoService.cambiarActivo(id, activo, usuarioId);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void eliminar(@PathVariable Integer id) {
-        clasificadoService.eliminar(id);
+    public void eliminar(
+            @PathVariable Integer id,
+            @RequestAttribute("usuarioId") Integer usuarioId
+    ) {
+        clasificadoService.eliminar(id, usuarioId);
     }
 }

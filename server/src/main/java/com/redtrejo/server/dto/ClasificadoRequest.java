@@ -1,17 +1,16 @@
 package com.redtrejo.server.dto;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.*;
 import java.util.List;
 
 public record ClasificadoRequest(
-        Integer usuarioId,
         @NotBlank(message = "La categoría es obligatoria") String categoriaSlug,
-        @NotBlank(message = "El título es obligatorio") String titulo,
-        Integer precio,
-        @NotBlank(message = "El estado (nuevo/usado) es obligatorio") String estado,
-        String barrio,
-        String descripcion,
-        String whatsapp,
+        @NotBlank(message = "El título es obligatorio") @Size(max = 120) String titulo,
+        @PositiveOrZero(message = "El precio no puede ser negativo") Integer precio,
+        @NotBlank(message = "El estado es obligatorio") @Pattern(regexp = "nuevo|usado") String estado,
+        @Size(max = 80) String barrio,
+        @Size(max = 2000) String descripcion,
+        @Size(max = 20) String whatsapp,
         Boolean activo,
-        List<String> fotos
+        @Size(max = 5) List<String> fotos
 ) {}
