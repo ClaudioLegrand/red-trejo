@@ -1,9 +1,24 @@
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
 
+const MAX_PESO_BYTES = 5 * 1024 * 1024; // 5 MB
+const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
+
 export async function subirImagen(archivo) {
   if (!CLOUD_NAME || !UPLOAD_PRESET) {
     throw new Error('Faltan configurar las variables de Cloudinary en client/.env');
+  }
+
+  if (!archivo) {
+    throw new Error('No se seleccionó ningún archivo');
+  }
+
+  if (!TIPOS_PERMITIDOS.includes(archivo.type)) {
+    throw new Error('Formato no permitido. Usá solo imágenes JPG, PNG o WebP.');
+  }
+
+  if (archivo.size > MAX_PESO_BYTES) {
+    throw new Error('La imagen supera el límite de 5 MB. Probá con una más liviana.');
   }
 
   const formData = new FormData();
@@ -20,5 +35,9 @@ export async function subirImagen(archivo) {
   }
 
   const data = await res.json();
+  if (!data.secure_url || !data.secure_url.startsWith('https://')) {
+    throw new Error('Cloudinary devolvió una URL inválida');
+  }
+
   return data.secure_url;
 }
