@@ -76,4 +76,6 @@ export const api = {
     request('/admin/pueblo/colectivos', { method: 'PUT', body: JSON.stringify(datos) }),
   guardarEmergencias: (datos) =>
     request('/admin/pueblo/emergencias', { method: 'PUT', body: JSON.stringify(datos) }),
+  registrarClicBanner: (id) =>
+  request(`/banners/${id}/clic`, { method: 'POST' }),
 };

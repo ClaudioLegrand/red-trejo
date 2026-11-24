@@ -45,6 +45,10 @@ public class Clasificado {
     @Column(nullable = false)
     private Boolean activo = true;
 
+    @Version
+    @Column(nullable = false)
+    private Integer version = 0;
+
     @Column(name = "creado_en", insertable = false, updatable = false)
     private LocalDateTime creadoEn;
 }

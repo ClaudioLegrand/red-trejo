@@ -10,10 +10,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.core.annotation.Order;
 
 import java.io.IOException;
 
 @Component
+@Order(2)
 public class JwtFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
@@ -31,10 +33,11 @@ public class JwtFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         String method = request.getMethod();
 
-        // Dejar pasar preflight CORS, login y lecturas públicas (GET fuera de /api/admin)
+        // Dejar pasar preflight CORS, login, lecturas públicas y conteo de clics en banners
         if ("OPTIONS".equalsIgnoreCase(method)
                 || path.startsWith("/api/auth")
-                || ("GET".equalsIgnoreCase(method) && !path.startsWith("/api/admin"))) {
+                || ("GET".equalsIgnoreCase(method) && !path.startsWith("/api/admin"))
+                || ("POST".equalsIgnoreCase(method) && path.matches("^/api/banners/\\d+/clic$"))) {
             filterChain.doFilter(request, response);
             return;
         }

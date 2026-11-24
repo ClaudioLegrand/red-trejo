@@ -2,7 +2,10 @@ package com.redtrejo.server.service;
 
 import com.redtrejo.server.entity.Banner;
 import com.redtrejo.server.repository.BannerRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -15,7 +18,13 @@ public class BannerService {
         this.bannerRepository = bannerRepository;
     }
 
+    @Cacheable("banners")
     public List<Banner> obtenerVigentes() {
         return bannerRepository.findByActivoTrueAndVenceGreaterThanEqualOrderByIdAsc(LocalDate.now());
+    }
+
+    @Transactional
+    public void registrarClic(Integer id) {
+        bannerRepository.incrementarClics(id);
     }
 }

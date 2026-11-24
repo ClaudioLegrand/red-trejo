@@ -7,6 +7,8 @@ import com.redtrejo.server.entity.TurnoFarmacia;
 import com.redtrejo.server.repository.ColectivoRepository;
 import com.redtrejo.server.repository.EmergenciaRepository;
 import com.redtrejo.server.repository.TurnoFarmaciaRepository;
+
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -32,6 +34,7 @@ public class PuebloService {
         this.emergenciaRepository = emergenciaRepository;
     }
 
+    @Cacheable("pueblo")
     public PuebloResponse obtenerDatosPueblo() {
         // Busca el turno de hoy; si todavía no se cargó el de hoy, usa el último cargado
         Farmacia farmaciaHoy = turnoFarmaciaRepository.findById(LocalDate.now())
@@ -56,5 +59,5 @@ public class PuebloService {
                 new PuebloResponse.ColectivosDto(entradas, salidas),
                 emergenciaRepository.findAllByOrderByOrdenAscIdAsc()
         );
-    }
+        }
 }

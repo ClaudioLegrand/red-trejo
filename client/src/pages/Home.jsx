@@ -1243,6 +1243,7 @@ function SeccionPublicidad({ datos, acciones }) {
                         ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">Activo</span>
                         : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">Pausado</span>}
                     {b.vence && <span className="text-xs text-slate-500">Vence: {fechaLarga(b.vence)}</span>}
+                    <span className="text-xs font-medium text-blue-600">· {b.clics ?? 0} clics</span>
                   </div>
                 </div>
                 <button type="button" onClick={() => setEditando(b.id)} aria-label={`Editar ${b.anunciante}`} title="Editar"
@@ -1979,7 +1980,11 @@ function CarruselPatrocinios({ banners, onAbrir }) {
       <div ref={pista} onTouchStart={pausar} onTouchEnd={reanudar} onMouseEnter={pausar} onMouseLeave={reanudar}
            className="relative flex overflow-x-auto snap-x snap-mandatory hide-scrollbar gap-3 px-4 pb-2">
         {banners.map((b) => (
-          <button key={b.id} type="button" onClick={() => onAbrir(b)}
+          <button key={b.id} type="button"
+                  onClick={() => {
+                    api.registrarClicBanner(b.id).catch(() => {});
+                    onAbrir(b);
+                  }}
                   className="snap-center min-w-[85%] sm:min-w-[300px] shrink-0 flex items-center gap-4 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-left shadow-sm active:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
             <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-blue-700 text-center text-white">
               <span className="text-xl font-bold leading-none">{b.etiqueta}

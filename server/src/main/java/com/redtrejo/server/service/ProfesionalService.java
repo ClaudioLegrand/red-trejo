@@ -6,6 +6,9 @@ import com.redtrejo.server.dto.ResenaRequest;
 import com.redtrejo.server.entity.*;
 import com.redtrejo.server.repository.*;
 import jakarta.persistence.EntityManager;
+
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,6 +46,7 @@ public class ProfesionalService {
         this.entityManager = entityManager;
     }
 
+    @Cacheable("profesionales")
     public List<ProfesionalDto> listarActivos() {
         List<Profesional> lista = profesionalRepository.findActivosOrdenados();
 
@@ -81,6 +85,7 @@ public class ProfesionalService {
     }
 
     @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
     public ProfesionalDto crear(ProfesionalRequest req, Integer usuarioId) {
         Usuario usuario = obtenerUsuarioAutenticado(usuarioId);
 
@@ -99,6 +104,7 @@ public class ProfesionalService {
     }
 
     @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
     public ProfesionalDto editar(Integer id, ProfesionalRequest req, Integer usuarioId) {
         Usuario actual = obtenerUsuarioAutenticado(usuarioId);
 
@@ -119,6 +125,7 @@ public class ProfesionalService {
     }
 
     @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
     public Map<String, Object> cambiarActivo(Integer id, Boolean activo, Integer usuarioId) {
         Usuario actual = obtenerUsuarioAutenticado(usuarioId);
 
@@ -135,6 +142,7 @@ public class ProfesionalService {
     }
 
     @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
     public void eliminar(Integer id, Integer usuarioId) {
         Usuario actual = obtenerUsuarioAutenticado(usuarioId);
 
@@ -147,10 +155,11 @@ public class ProfesionalService {
     }
 
     @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
     public Map<String, Object> agregarResena(Integer profesionalId, ResenaRequest req, Integer usuarioId) {
         Usuario usuario = obtenerUsuarioAutenticado(usuarioId);
 
-        Profesional p = profesionalRepository.findById(profesionalId)
+        Profesional p = profesionalRepository.findByIdConBloqueo(profesionalId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
 
         if (p.getUsuario() != null && p.getUsuario().getId().equals(usuario.getId())) {

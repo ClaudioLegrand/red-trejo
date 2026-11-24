@@ -72,6 +72,10 @@ public class Profesional {
     @Column(name = "total_calificaciones", insertable = false, updatable = false)
     private Integer totalCalificaciones;
 
+    @Version
+    @Column(nullable = false)
+    private Integer version = 0;
+
     @Column(name = "creado_en", insertable = false, updatable = false)
     private LocalDateTime creadoEn;
 }

@@ -10,6 +10,9 @@ import com.redtrejo.server.repository.CategoriaRepository;
 import com.redtrejo.server.repository.ClasificadoFotoRepository;
 import com.redtrejo.server.repository.ClasificadoRepository;
 import com.redtrejo.server.repository.UsuarioRepository;
+
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +45,7 @@ public class ClasificadoService {
         this.usuarioRepository = usuarioRepository;
     }
 
+    @Cacheable("clasificados")
     public List<ClasificadoDto> listarActivos() {
         List<Clasificado> lista = clasificadoRepository.findActivosOrdenados();
 
@@ -58,6 +62,7 @@ public class ClasificadoService {
     }
 
     @Transactional
+    @CacheEvict(value = "clasificados", allEntries = true)
     public ClasificadoDto crear(ClasificadoRequest req, Integer usuarioId) {
         Usuario usuario = obtenerUsuarioAutenticado(usuarioId);
 
@@ -75,6 +80,7 @@ public class ClasificadoService {
     }
 
     @Transactional
+    @CacheEvict(value = "clasificados", allEntries = true)
     public ClasificadoDto editar(Integer id, ClasificadoRequest req, Integer usuarioId) {
         Usuario actual = obtenerUsuarioAutenticado(usuarioId);
 
@@ -95,6 +101,7 @@ public class ClasificadoService {
     }
 
     @Transactional
+    @CacheEvict(value = "clasificados", allEntries = true)
     public Map<String, Object> cambiarActivo(Integer id, Boolean activo, Integer usuarioId) {
         Usuario actual = obtenerUsuarioAutenticado(usuarioId);
 
@@ -111,6 +118,7 @@ public class ClasificadoService {
     }
 
     @Transactional
+    @CacheEvict(value = "clasificados", allEntries = true)
     public void eliminar(Integer id, Integer usuarioId) {
         Usuario actual = obtenerUsuarioAutenticado(usuarioId);
 

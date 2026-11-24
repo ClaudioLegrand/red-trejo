@@ -1,7 +1,11 @@
 package com.redtrejo.server.repository;
 
 import com.redtrejo.server.entity.Profesional;
+
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
@@ -28,4 +32,9 @@ public interface ProfesionalRepository extends JpaRepository<Profesional, Intege
 
     @Query("SELECT p FROM Profesional p JOIN FETCH p.categoria LEFT JOIN FETCH p.usuario ORDER BY p.id DESC")
     List<Profesional> findAllConRelaciones();
+
+    // En ProfesionalRepository.java
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Profesional p WHERE p.id = :id")
+    Optional<Profesional> findByIdConBloqueo(@Param("id") Integer id);
 }
