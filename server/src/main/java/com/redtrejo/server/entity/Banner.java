@@ -45,6 +45,9 @@ public class Banner {
     private String imagen;
 
     @Column(nullable = false)
+    private Integer clics = 0;
+
+    @Column(nullable = false)
     private Boolean activo;
 
     @Column(nullable = false)
