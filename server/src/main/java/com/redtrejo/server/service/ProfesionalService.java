@@ -157,6 +157,10 @@ public class ProfesionalService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No podés calificar tu propio servicio");
         }
 
+        if (calificacionRepository.existsByProfesionalIdAndUsuarioId(profesionalId, usuario.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya dejaste una reseña para este servicio");
+        }
+
         if (req.calificacion() == null || req.calificacion() < 1 || req.calificacion() > 5) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La calificación debe estar entre 1 y 5");
         }
@@ -164,10 +168,7 @@ public class ProfesionalService {
         Calificacion c = new Calificacion();
         c.setProfesional(p);
         c.setUsuario(usuario);
-        String autor = (req.nombre() != null && !req.nombre().isBlank())
-                ? req.nombre().trim()
-                : usuario.getNombre();
-        c.setNombreAutor(autor);
+        c.setNombreAutor(usuario.getNombre()); // Siempre el nombre verificado de la cuenta
         c.setEstrellas(req.calificacion());
         c.setComentario(req.texto() != null ? req.texto().trim() : "");
         c.setEstado("aprobada");
@@ -179,6 +180,7 @@ public class ProfesionalService {
 
         return Map.of(
                 "id", guardada.getId(),
+                "nombre", guardada.getNombreAutor(),
                 "promedio", p.getPromedioEstrellas() != null ? p.getPromedioEstrellas().doubleValue() : 0.0,
                 "totalVotos", p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0
         );

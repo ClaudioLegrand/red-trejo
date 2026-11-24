@@ -6,8 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record ResenaRequest(
-        @Size(max = 80, message = "El nombre es demasiado largo")
-        String nombre,
 
         @NotNull(message = "La calificación es obligatoria")
         @Min(value = 1, message = "Mínimo 1 estrella")

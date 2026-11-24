@@ -8,4 +8,6 @@ public interface CalificacionRepository extends JpaRepository<Calificacion, Inte
     List<Calificacion> findByProfesionalIdAndEstadoOrderByCreadoEnDesc(Integer profesionalId, String estado);
 
     List<Calificacion> findAllByOrderByCreadoEnDesc();
+
+    boolean existsByProfesionalIdAndUsuarioId(Integer profesionalId, Integer usuarioId);
 }

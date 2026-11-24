@@ -226,7 +226,6 @@ function Portada({ imagenes, nombre, clave }) {
 
 function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onIniciarSesion }) {
   const [escribiendo, setEscribiendo] = useState(false);
-  const [autor, setAutor] = useState('');
   const [puntaje, setPuntaje] = useState(0);
   const [hover, setHover] = useState(0);
   const [texto, setTexto] = useState('');
@@ -235,19 +234,23 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
 
   const lista = Array.isArray(comentarios) ? comentarios.filter((c) => c && typeof c === 'object') : [];
 
-  const limpiar = () => { setAutor(''); setPuntaje(0); setHover(0); setTexto(''); setError(''); };
-  const abrir = () => { setAviso(''); setAutor((a) => a || usuario?.nombre || ''); setEscribiendo(true); };
+  const limpiar = () => { setPuntaje(0); setHover(0); setTexto(''); setError(''); };
+  const abrir = () => { setAviso(''); setEscribiendo(true); };
   const cancelar = () => { limpiar(); setEscribiendo(false); };
 
   const enviar = async () => {
     if (puntaje < 1) { setError('Elegí una puntuación de 1 a 5 estrellas.'); return; }
+    setError('');
     try {
-      await onResena?.(profesionalId, { nombre: autor, calificacion: puntaje, texto });
+      await onResena?.(profesionalId, { calificacion: puntaje, texto });
       limpiar();
       setEscribiendo(false);
       setAviso('¡Gracias! Tu reseña ya aparece en la lista.');
-    } catch {
-      setError('No pudimos enviar tu reseña. Probá de nuevo en un rato.');
+    } catch (err) {
+      if (err?.status === 401) setError('Tu sesión venció. Volvé a iniciar sesión.');
+      else if (err?.status === 403) setError('No podés calificar tu propio servicio.');
+      else if (err?.status === 409) setError('Ya dejaste una reseña para este servicio.');
+      else setError('No pudimos enviar tu reseña. Probá de nuevo en un rato.');
     }
   };
 
@@ -265,12 +268,10 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
 
       {escribiendo ? (
         <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
-          <div>
-            <label htmlFor="resena-nombre" className="mb-1 block text-sm font-semibold">Tu nombre (opcional)</label>
-            <input id="resena-nombre" type="text" value={autor} maxLength={40} onChange={(e) => setAutor(e.target.value)}
-                   placeholder="Ej. María P."
-                   className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" />
-          </div>
+          <p className="text-sm text-slate-600">
+            Publicando como <span className="font-semibold text-slate-900">{usuario?.nombre}</span>
+          </p>
+          {/* De acá para abajo dejás exactamente igual las estrellas, el textarea, los botones y la lista */}
 
           <div>
             <p id="resena-puntaje" className="mb-1 text-sm font-semibold">Tu puntuación</p>
@@ -2564,16 +2565,16 @@ export default function Home() {
   }, [enOtraVista, esPerfil, hayMas, visibles]);
 
   /* ── Reseñas reales en Spring Boot ── */
-  const agregarResena = async (id, { nombre, calificacion, texto }) => {
+  const agregarResena = async (id, { calificacion, texto }) => {
     try {
-      const res = await api.agregarResena(id, { nombre, calificacion, texto });
+      const res = await api.agregarResena(id, { calificacion, texto });
       registrar(`Nueva reseña en ${profesionales.find((p) => p.id === id)?.nombre ?? 'un servicio'} (${calificacion}★)`);
       setProfesionales((lista) =>
         lista.map((p) => {
           if (p.id !== id) return p;
           const nueva = {
             id: res.id,
-            nombre: String(nombre ?? '').trim() || usuario?.nombre || 'Vecino anónimo',
+            nombre: res.nombre || usuario?.nombre || 'Vecino',
             calificacion,
             texto: String(texto ?? '').trim(),
             fecha: new Date().toISOString().slice(0, 10),
@@ -2586,10 +2587,13 @@ export default function Home() {
           };
         })
       );
+      setToast('Reseña publicada');
     } catch (err) {
       if (err.status === 401) setToast('Iniciá sesión para dejar una reseña.');
       else if (err.status === 403) setToast('No podés calificar tu propio servicio.');
+      else if (err.status === 409) setToast('Ya dejaste una reseña en este servicio.');
       else setToast('No se pudo guardar la reseña.');
+      throw err;
     }
   };
 
