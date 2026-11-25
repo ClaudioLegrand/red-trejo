@@ -1,25 +1,54 @@
 import { useEffect, useRef, useState } from 'react';
-import { Briefcase, LogOut, Pencil, Shield, Tag, Trash2 } from 'lucide-react';
+import { Briefcase, Download, LogOut, MoreVertical, Pencil, Share, Shield, Smartphone, Tag, Trash2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
 import useInstalarPwa from '../../hooks/useInstalarPwa';
 
 function OfertaInstalacion({ instalacion }) {
-  if (!instalacion.puedeInstalar && !instalacion.iosSafari) return null;
+  if (!instalacion.mostrarGuia) return null;
 
   return (
-    <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-left">
-      {instalacion.puedeInstalar ? (
-        <button type="button" onClick={instalacion.instalar}
-                className="w-full text-left text-sm font-semibold text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-          Instalar Red Trejo en tu celular
-        </button>
-      ) : (
-        <p className="text-sm text-slate-700">
-          En iPhone: tocá Compartir y elegí “Agregar a inicio”.
-        </p>
-      )}
+    <section className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm">
+      <div className="flex items-start gap-3">
+        <img src="/icono.png?v=3" alt="" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-bold text-slate-900">Instalá Red Trejo en tu celular</h2>
+          {instalacion.puedeInstalar ? (
+            <>
+              <p className="mt-1 text-xs leading-5 text-slate-500">
+                Acceso directo en tu pantalla de inicio, sin ocupar espacio.
+              </p>
+              <button type="button" onClick={instalacion.instalar}
+                      className="mt-3 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+                <Download size={16} aria-hidden /> Instalar aplicación
+              </button>
+            </>
+          ) : instalacion.ios ? (
+            <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
+              <li className="flex items-start gap-2">
+                <Share size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                <span>1. Tocá el botón Compartir abajo en Safari</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Smartphone size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                <span>2. Elegí «Agregar a inicio».</span>
+              </li>
+            </ol>
+          ) : (
+            <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
+              <li className="flex items-start gap-2">
+                <MoreVertical size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                <span>1. Tocá el menú (⋮) arriba a la derecha</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <Download size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                <span>2. Elegí «Instalar aplicación» o «Agregar a la pantalla principal».</span>
+              </li>
+            </ol>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bus, Siren } from 'lucide-react';
 import { api } from '../services/api';
 import { BarraInferior, Buscador, GrillaPopulares, HojaPublicar } from '../components/common/ControlesHome';
+import NotificacionToast from '../components/common/NotificacionToast';
 import TarjetaProfesional from '../components/servicios/TarjetaProfesional';
 import TarjetaClasificado from '../components/clasificados/TarjetaClasificado';
 import DetalleVista from '../components/common/DetalleVista';
@@ -641,6 +642,7 @@ export default function Home() {
     const inicial = id == null ? null : datosVista;
     return (
       <>
+        {tipo !== 'admin' && <NotificacionToast mensaje={toast} />}
         {tipo === 'categorias' && (
           <VistaCategorias grupos={seccion.grupos} conteos={conteos} seleccionada={categoriaSel}
                            unidad={seccion.unidad} onElegir={elegirDesdeTodas} onVolver={volver} />
@@ -785,11 +787,7 @@ export default function Home() {
         )}
       </div>
 
-      {toast && (
-        <p role="status" className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-center font-semibold text-white shadow-lg">
-          {toast}
-        </p>
-      )}
+      <NotificacionToast mensaje={toast} />
 
       <BarraInferior tabActivo={tabActivo} onTab={cambiarTab} onPublicar={alPublicar} />
 

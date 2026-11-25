@@ -1,5 +1,8 @@
-import { useState } from 'react';
-import { ArrowLeft, BadgeCheck, BriefcaseBusiness, Clock, MapPin, MessageCircle, Phone, Star } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft, BadgeCheck, BriefcaseBusiness, Check, Clock, Copy, ExternalLink, MapPin,
+  MessageCircle, Phone, Star, Store,
+} from 'lucide-react';
 import { linkWhatsApp } from '../../utils/formatos';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
 import DetalleClasificado from '../clasificados/DetalleClasificado';
@@ -252,28 +255,181 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
   );
 }
 
+function prepararEnlace(valor, esInstagram = false) {
+  if (typeof valor !== 'string' || !valor.trim()) return null;
+  const texto = valor.trim();
+  const urlTexto = esInstagram && texto.startsWith('@')
+    ? `https://instagram.com/${texto.slice(1)}`
+    : /^https?:\/\//i.test(texto) ? texto : `https://${texto}`;
+  try {
+    const url = new URL(urlTexto);
+    return ['http:', 'https:'].includes(url.protocol) ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function DetallePublicidad({ datos, onVolver }) {
+  const [imagenFallida, setImagenFallida] = useState(false);
+  const comercio = datos.anunciante || 'Comercio local';
+  const titulo = datos.titulo || datos.detalle || comercio;
+  const promo = datos.descripcion || datos.detalle;
+  const linkWa = linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${comercio}, vi la promoción en Red Trejo y quiero aprovecharla.`);
+  const enlaces = [
+    { etiqueta: 'Instagram', valor: datos.instagram, url: prepararEnlace(datos.instagram, true) },
+    {
+      etiqueta: 'Sitio web',
+      valor: datos.sitioWeb || datos.website || datos.url || datos.enlace,
+      url: prepararEnlace(datos.sitioWeb || datos.website || datos.url || datos.enlace),
+    },
+  ].filter((enlace) => enlace.url);
+  const linkExterno = enlaces[0];
+
+  return (
+    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
+        <button type="button" onClick={onVolver} autoFocus
+                className="flex w-full items-center gap-3 px-4 py-4 text-lg font-bold text-slate-900 active:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+          <ArrowLeft size={26} aria-hidden /> Volver
+        </button>
+      </header>
+
+      <main className="flex-1">
+        {datos.imagen && !imagenFallida ? (
+          <div className="flex max-h-64 min-h-44 w-full items-center justify-center bg-slate-100">
+            <img src={datos.imagen} alt={`Promoción de ${comercio}`}
+                 onError={() => setImagenFallida(true)}
+                 className="max-h-64 w-full object-contain" />
+          </div>
+        ) : (
+          <div className={`flex h-56 items-center justify-center ${fondoProfesionalPorId(datos.id ?? comercio)}`}>
+            <div className="text-center text-white">
+              <span className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-white/30 bg-white/15 backdrop-blur-sm">
+                <Store size={32} aria-hidden />
+              </span>
+              <p className="mt-3 text-lg font-bold">{comercio}</p>
+            </div>
+          </div>
+        )}
+
+        <div className="relative z-10 -mt-4 rounded-t-3xl bg-white px-4 pb-24 pt-5">
+          <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+            Auspiciante · Comercio local
+          </span>
+          <h1 className="mt-3 text-2xl font-bold text-slate-900">{titulo}</h1>
+          {datos.anunciante && datos.anunciante !== titulo && (
+            <p className="mt-1 text-sm font-medium text-slate-500">{datos.anunciante}</p>
+          )}
+          {datos.etiqueta && (
+            <span className="mt-3 inline-flex rounded-full bg-rose-50 px-3 py-1 text-sm font-bold text-rose-700">
+              {datos.etiqueta} {datos.sub}
+            </span>
+          )}
+
+          {promo && (
+            <section className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
+              <h2 className="mb-1 text-sm font-semibold text-slate-800">Sobre la promoción</h2>
+              <p className="leading-relaxed text-slate-700">{promo}</p>
+            </section>
+          )}
+
+          {(datos.horarios || datos.direccion || datos.vence || enlaces.length > 0 || datos.condiciones) && (
+            <section className="mt-4 space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
+              {datos.horarios && <p className="text-sm text-slate-700"><span className="font-semibold">Horarios:</span> {datos.horarios}</p>}
+              {datos.direccion && <p className="text-sm text-slate-700"><span className="font-semibold">Dirección:</span> {datos.direccion}</p>}
+              {datos.vence && <p className="text-sm text-slate-700"><span className="font-semibold">Vigencia:</span> hasta el {fechaCorta(datos.vence)}</p>}
+              {enlaces.map((enlace) => (
+                <a key={enlace.etiqueta} href={enlace.url} target="_blank" rel="noopener noreferrer"
+                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline">
+                  {enlace.etiqueta}: {enlace.valor} <ExternalLink size={14} aria-hidden />
+                </a>
+              ))}
+              {datos.condiciones && <p className="text-xs leading-relaxed text-slate-500">{datos.condiciones}</p>}
+            </section>
+          )}
+        </div>
+      </main>
+
+      {(linkWa || linkExterno) && (
+        <footer className="sticky bottom-0 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+          <div className="mx-auto max-w-md">
+            {linkWa ? (
+              <a href={linkWa} target="_blank" rel="noopener noreferrer"
+                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3.5 text-lg font-bold text-white active:bg-green-700">
+                <MessageCircle size={22} aria-hidden /> Aprovechar oferta / WhatsApp
+              </a>
+            ) : (
+              <a href={linkExterno.url} target="_blank" rel="noopener noreferrer"
+                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3.5 text-base font-bold text-white transition hover:bg-slate-800">
+                <ExternalLink size={19} aria-hidden /> Visitar enlace
+              </a>
+            )}
+          </div>
+        </footer>
+      )}
+    </div>
+  );
+}
+
 export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesion }) {
+  const [telefonoCopiado, setTelefonoCopiado] = useState(false);
+  const [errorCopiar, setErrorCopiar] = useState(false);
+  const temporizadorCopiado = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(temporizadorCopiado.current), []);
+
   if (!datos || typeof datos !== 'object') return null;
   if (tipo === 'clasificado') {
     return <DetalleClasificado key={datos.id ?? datos.titulo} datos={datos} onVolver={onVolver} />;
   }
+  if (tipo === 'publicidad') {
+    return <DetallePublicidad datos={datos} onVolver={onVolver} />;
+  }
 
-  const esPublicidad = tipo === 'publicidad';
-  const esProfesional = !esPublicidad;
-  const nombre = (esPublicidad ? datos.anunciante : datos.nombre) || 'Sin nombre';
+  const esProfesional = true;
+  const nombre = datos.nombre || 'Sin nombre';
   const esDestacado = esProfesional && (datos.plan === 'premium' || datos.verificado === true);
 
-  const imagenes = esPublicidad
-    ? [datos.imagen].filter(Boolean)
-    : [...new Set([...(Array.isArray(datos.fotos) ? datos.fotos : []), datos.imagen].filter(Boolean))].slice(0, 3);
+  const imagenes = [...new Set([...(Array.isArray(datos.fotos) ? datos.fotos : []), datos.imagen].filter(Boolean))].slice(0, 3);
 
-  const linkWa = esPublicidad
-    ? linkWhatsApp(datos.whatsapp, `Hola ${nombre}, vi la promoción en Red Trejo y quiero aprovecharla.`)
-    : esDestacado
-      ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
-      : null;
+  const linkWa = esDestacado
+    ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
+    : null;
 
-  const textoBoton = esPublicidad ? 'Aprovechar oferta / WhatsApp' : 'Contactar por WhatsApp';
+  const copiarTelefono = async () => {
+    const telefono = String(datos.telefono);
+    setErrorCopiar(false);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(telefono);
+      } else {
+        throw new Error('Clipboard API no disponible');
+      }
+    } catch {
+      const campo = document.createElement('textarea');
+      campo.value = telefono;
+      campo.setAttribute('readonly', '');
+      campo.style.position = 'fixed';
+      campo.style.opacity = '0';
+      let copiado = false;
+      try {
+        document.body.appendChild(campo);
+        campo.select();
+        copiado = document.execCommand('copy');
+      } catch {
+        copiado = false;
+      } finally {
+        campo.remove();
+      }
+      if (!copiado) {
+        setErrorCopiar(true);
+        return;
+      }
+    }
+    setTelefonoCopiado(true);
+    window.clearTimeout(temporizadorCopiado.current);
+    temporizadorCopiado.current = window.setTimeout(() => setTelefonoCopiado(false), 2000);
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
@@ -293,14 +449,8 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
           ? 'relative z-10 -mt-5 space-y-6 rounded-t-3xl bg-white px-4 pb-6 pt-5 shadow-[0_-4px_18px_rgba(15,23,42,0.06)]'
           : 'space-y-6 p-4'}>
           <div className="space-y-2">
-            {esPublicidad && datos.etiqueta && (
-              <span className="inline-flex rounded-full bg-blue-700 px-3 py-1 text-sm font-bold text-white">
-                {datos.etiqueta} {datos.sub}
-              </span>
-            )}
             <h1 className="text-2xl font-bold">{nombre}</h1>
-            {esPublicidad && datos.titulo && <p className="text-lg text-slate-700">{datos.titulo}</p>}
-            {!esPublicidad && datos.categoria && (
+            {datos.categoria && (
               esDestacado
                 ? <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">{datos.categoria}</span>
                 : <p className="text-slate-600">{datos.categoria}</p>
@@ -325,9 +475,7 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                   <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
                 </BloqueInformacion>
               : <section>
-                  <h2 className="mb-1 text-sm font-semibold">
-                    {esPublicidad ? 'Sobre la promoción' : 'Sobre el servicio'}
-                  </h2>
+                  <h2 className="mb-1 text-sm font-semibold">Sobre el servicio</h2>
                   <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
                 </section>
           )}
@@ -364,13 +512,6 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 </section>
           )}
 
-          {esPublicidad && datos.condiciones && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold">Condiciones</h2>
-              <p className="text-sm leading-relaxed text-slate-600">{datos.condiciones}</p>
-            </section>
-          )}
-
           {esProfesional && (
             <ResenasVecinos profesionalId={datos.id} comentarios={datos.comentarios} onResena={onResena}
                             usuario={usuario} onIniciarSesion={onIniciarSesion} moderno={esDestacado} />
@@ -386,18 +527,31 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
           {linkWa ? (
             <a href={linkWa} target="_blank" rel="noopener noreferrer"
                className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-4 text-lg font-bold text-white active:bg-green-700">
-              <MessageCircle size={22} aria-hidden /> {textoBoton}
+              <MessageCircle size={22} aria-hidden /> Contactar por WhatsApp
             </a>
           ) : (
             <div className="flex items-center justify-between gap-3 px-1">
               <span className="text-sm text-slate-600">
-                {datos.telefono ? 'Tocá el número para copiarlo' : 'Este profesional no cargó teléfono'}
+                {datos.telefono ? 'Copiá el teléfono con el botón' : 'Este profesional no cargó teléfono'}
               </span>
               {datos.telefono && (
-                <span className="flex items-center gap-2 text-xl font-bold tabular-nums">
-                  <Phone size={18} aria-hidden className="text-slate-800" />
-                  <span className="select-all">{datos.telefono}</span>
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center gap-2 text-xl font-bold tabular-nums">
+                      <Phone size={18} aria-hidden className="text-slate-800" />
+                      <span className="select-all">{datos.telefono}</span>
+                    </span>
+                    <button type="button" onClick={copiarTelefono} aria-label={telefonoCopiado ? 'Teléfono copiado' : 'Copiar teléfono'}
+                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                              telefonoCopiado
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : 'border-slate-200/80 bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
+                      {telefonoCopiado ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                      {telefonoCopiado ? 'Copiado' : 'Copiar'}
+                    </button>
+                  </div>
+                  {errorCopiar && <span role="alert" className="text-xs text-rose-700">No se pudo copiar. Mantené presionado el teléfono.</span>}
+                </div>
               )}
             </div>
           )}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Briefcase, Pencil, Phone, Plus, Search, Star, Tag, Trash2, Users } from 'lucide-react';
 import Interruptor from '../common/Interruptor';
+import NotificacionToast from '../common/NotificacionToast';
 import Spinner from '../common/Spinner';
 
 const entradaForm = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600';
@@ -631,11 +632,7 @@ export default function PanelAdmin({ estado, onEstado, datos, acciones, aviso, o
         {tab === 'pueblo' && <SeccionPueblo datos={datos} acciones={acciones} />}
       </main>
 
-      {aviso && (
-        <p role="status" className="fixed inset-x-4 bottom-4 mx-auto max-w-sm rounded-xl bg-slate-900 px-4 py-3 text-center font-semibold text-white shadow-lg">
-          {aviso}
-        </p>
-      )}
+      <NotificacionToast mensaje={aviso} />
     </div>
   );
 }

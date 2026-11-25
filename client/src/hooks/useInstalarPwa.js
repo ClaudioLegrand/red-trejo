@@ -7,16 +7,12 @@ export default function useInstalarPwa() {
     && typeof navigator !== 'undefined'
     && (window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true)
   ));
-  const [iosSafari] = useState(() => {
+  const [ios] = useState(() => {
     if (typeof navigator === 'undefined') return false;
     const agente = navigator.userAgent;
-    const dispositivoIos = /iPhone|iPad|iPod/i.test(agente)
+    return /iPhone|iPad|iPod/i.test(agente)
       || (/Macintosh/i.test(agente) && navigator.maxTouchPoints > 1);
-    return dispositivoIos
-      && /Safari/i.test(agente)
-      && !/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(agente);
   });
-
   useEffect(() => {
     const modoStandalone = window.matchMedia('(display-mode: standalone)');
     const actualizarEstado = () => setInstalada(modoStandalone.matches || navigator.standalone === true);
@@ -50,8 +46,9 @@ export default function useInstalarPwa() {
 
   return {
     instalada,
-    iosSafari,
+    ios,
     puedeInstalar: !instalada && Boolean(instalacionPrompt),
+    mostrarGuia: !instalada,
     instalar,
   };
 }

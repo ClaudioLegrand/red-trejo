@@ -1,13 +1,13 @@
 {
-  "name": "Red Trejo — Guía de Obispo Trejo",
+  "name": "Red Trejo",
   "short_name": "Red Trejo",
-  "description": "Servicios, clasificados, farmacia de turno, horarios de colectivos y teléfonos útiles de Obispo Trejo.",
+  "description": "Encontrá profesionales, oficios, comercios y clasificados de Obispo Trejo en un solo lugar.",
   "lang": "es-AR",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#1d4ed8",
+  "theme_color": "#E11D48",
   "icons": [
     {
       "src": "/icon-192.png?v=3",
