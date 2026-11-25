@@ -27,7 +27,7 @@ export default class ErrorBoundary extends Component {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-10">
         <section role="alert" className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-sm">
-          <img src="/icono.png?v=2" alt="Red Trejo" className="mx-auto h-20 w-20 object-contain" />
+          <img src="/icono.png?v=3" alt="Red Trejo" className="mx-auto h-20 w-20 object-contain" />
           <h1 className="mt-5 text-2xl font-bold text-slate-900">
             Ups, algo salió mal al mostrar la pantalla
           </h1>

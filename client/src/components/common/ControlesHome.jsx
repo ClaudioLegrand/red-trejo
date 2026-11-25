@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Briefcase, LayoutGrid, Package, Plus, Search, Tag, User, Wrench, X } from 'lucide-react';
+import { Briefcase, ChevronRight, LayoutGrid, Package, Plus, Search, Tag, User, Wrench, X } from 'lucide-react';
 
 export function Buscador({ valor, onCambio, placeholder }) {
   return (
@@ -85,7 +85,7 @@ export function HojaPublicar({ onElegir, onCerrar }) {
     return () => window.removeEventListener('keydown', alTeclear);
   }, [onCerrar]);
 
-  const opcion = 'flex w-full items-center gap-4 rounded-2xl border-2 border-slate-900 bg-white p-4 text-left active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
+  const opcion = 'flex w-full items-center gap-4 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 text-left transition-all hover:border-blue-300 hover:bg-white hover:shadow-md active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
 
   return (
     <>
@@ -97,27 +97,29 @@ export function HojaPublicar({ onElegir, onCerrar }) {
           <h2 className="pb-1 text-center text-xl font-bold text-slate-900">¿Qué querés publicar?</h2>
 
           <button type="button" onClick={() => onElegir('servicio')} autoFocus className={opcion}>
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-slate-900 text-white">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white">
               <Wrench size={26} aria-hidden />
             </span>
-            <span>
+            <span className="min-w-0 flex-1">
               <span className="block text-lg font-bold text-slate-900">Ofrecer un Servicio</span>
               <span className="block text-sm text-slate-600">Tu oficio o profesión. Es gratis.</span>
             </span>
+            <ChevronRight size={20} aria-hidden className="shrink-0 text-slate-400" />
           </button>
 
           <button type="button" onClick={() => onElegir('producto')} className={opcion}>
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-blue-600 text-white">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white">
               <Package size={26} aria-hidden />
             </span>
-            <span>
+            <span className="min-w-0 flex-1">
               <span className="block text-lg font-bold text-slate-900">Vender un Producto</span>
               <span className="block text-sm text-slate-600">Algo que ya no usás: autos, ropa, muebles...</span>
             </span>
+            <ChevronRight size={20} aria-hidden className="shrink-0 text-slate-400" />
           </button>
 
           <button type="button" onClick={onCerrar}
-                  className="w-full rounded-xl py-3 font-semibold text-slate-700 active:bg-gray-100">
+                  className="mt-2 w-full rounded-xl py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100">
             Cancelar
           </button>
         </div>

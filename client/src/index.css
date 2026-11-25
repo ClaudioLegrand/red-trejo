@@ -51,3 +51,44 @@
     animation-play-state: paused;
   }
 }
+
+.fondo-principal {
+  position: relative;
+  isolation: isolate;
+  background-color: #f8fafc;
+}
+
+.fondo-principal::before,
+.fondo-principal::after {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+
+.fondo-principal::before {
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(59, 130, 246, 0.16), transparent 54%),
+    radial-gradient(ellipse at 84% 78%, rgba(225, 29, 72, 0.10), transparent 50%);
+}
+
+.fondo-principal::after {
+  background:
+    radial-gradient(ellipse at 14% 20%, rgba(16, 185, 129, 0.15), transparent 54%),
+    radial-gradient(ellipse at 84% 78%, rgba(245, 158, 11, 0.12), transparent 50%);
+}
+
+.fondo-servicios::before,
+.fondo-clasificados::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fondo-principal::before,
+  .fondo-principal::after {
+    transition: none;
+  }
+}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ArrowLeft, BadgeCheck, BriefcaseBusiness, Clock, MapPin, MessageCircle, Phone, Star } from 'lucide-react';
-import { linkWhatsApp, formatearPrecio } from '../../utils/formatos';
+import { linkWhatsApp } from '../../utils/formatos';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
+import DetalleClasificado from '../clasificados/DetalleClasificado';
 import Spinner from './Spinner';
 import Estrellas from '../servicios/Estrellas';
 
@@ -253,12 +254,13 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
 
 export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesion }) {
   if (!datos || typeof datos !== 'object') return null;
+  if (tipo === 'clasificado') {
+    return <DetalleClasificado key={datos.id ?? datos.titulo} datos={datos} onVolver={onVolver} />;
+  }
 
   const esPublicidad = tipo === 'publicidad';
-  const esClasificado = tipo === 'clasificado';
-  const esProfesional = !esPublicidad && !esClasificado;
-  const nombre = (esPublicidad ? datos.anunciante : esClasificado ? datos.titulo : datos.nombre)
-    || (esClasificado ? 'Sin título' : 'Sin nombre');
+  const esProfesional = !esPublicidad;
+  const nombre = (esPublicidad ? datos.anunciante : datos.nombre) || 'Sin nombre';
   const esDestacado = esProfesional && (datos.plan === 'premium' || datos.verificado === true);
 
   const imagenes = esPublicidad
@@ -267,13 +269,11 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
 
   const linkWa = esPublicidad
     ? linkWhatsApp(datos.whatsapp, `Hola ${nombre}, vi la promoción en Red Trejo y quiero aprovecharla.`)
-    : esClasificado
-      ? linkWhatsApp(datos.whatsapp, `Hola, vi tu publicación "${nombre}" en Red Trejo y me interesa.`)
-      : esDestacado
-        ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
-        : null;
+    : esDestacado
+      ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
+      : null;
 
-  const textoBoton = esPublicidad ? 'Aprovechar oferta / WhatsApp' : esClasificado ? 'Contactar al vendedor' : 'Contactar por WhatsApp';
+  const textoBoton = esPublicidad ? 'Aprovechar oferta / WhatsApp' : 'Contactar por WhatsApp';
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
@@ -298,28 +298,12 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 {datos.etiqueta} {datos.sub}
               </span>
             )}
-            {esClasificado && <p className="text-3xl font-bold">{formatearPrecio(datos.precio)}</p>}
-            <h1 className={esClasificado ? 'text-xl font-semibold' : 'text-2xl font-bold'}>{nombre}</h1>
+            <h1 className="text-2xl font-bold">{nombre}</h1>
             {esPublicidad && datos.titulo && <p className="text-lg text-slate-700">{datos.titulo}</p>}
             {!esPublicidad && datos.categoria && (
               esDestacado
                 ? <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">{datos.categoria}</span>
                 : <p className="text-slate-600">{datos.categoria}</p>
-            )}
-
-            {esClasificado && (
-              <div className="flex flex-wrap items-center gap-2">
-                {datos.estado && (
-                  <span className="rounded-full bg-gray-100 px-3 py-1 text-sm font-semibold text-slate-800">
-                    {datos.estado === 'nuevo' ? 'Nuevo' : 'Usado'}
-                  </span>
-                )}
-                {datos.barrio && (
-                  <span className="flex items-center gap-1 text-sm text-slate-700">
-                    <MapPin size={16} aria-hidden /> {datos.barrio}
-                  </span>
-                )}
-              </div>
             )}
 
             {esDestacado && datos.verificado === true && (
@@ -342,7 +326,7 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 </BloqueInformacion>
               : <section>
                   <h2 className="mb-1 text-sm font-semibold">
-                    {esPublicidad ? 'Sobre la promoción' : esClasificado ? 'Descripción' : 'Sobre el servicio'}
+                    {esPublicidad ? 'Sobre la promoción' : 'Sobre el servicio'}
                   </h2>
                   <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
                 </section>
@@ -378,15 +362,6 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                     <MapPin size={18} aria-hidden className="mt-0.5 shrink-0" /> {datos.direccion}
                   </p>
                 </section>
-          )}
-
-          {esClasificado && (datos.vendedor || fechaCorta(datos.fecha)) && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold">Publicado por</h2>
-              <p className="text-slate-700">
-                {datos.vendedor || 'Un vecino'}{fechaCorta(datos.fecha) ? ` · ${fechaCorta(datos.fecha)}` : ''}
-              </p>
-            </section>
           )}
 
           {esPublicidad && datos.condiciones && (

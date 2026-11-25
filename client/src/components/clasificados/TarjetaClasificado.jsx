@@ -1,22 +1,22 @@
-import { MapPin, Tag } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import { formatearPrecio } from '../../utils/formatos';
+import PortadaClasificado from './PortadaClasificado';
 
 export default function TarjetaClasificado({ clasificado, onAbrir }) {
   if (!clasificado || typeof clasificado !== 'object') return null;
 
-  const { titulo = 'Sin título', precio, estado, barrio, imagen } = clasificado;
+  const {
+    id, titulo = 'Sin título', precio, estado, barrio, categoria, imagen,
+    fotos,
+  } = clasificado;
+  const portada = (Array.isArray(fotos) ? fotos.find(Boolean) : undefined) || imagen;
 
   return (
     <button type="button" onClick={() => onAbrir?.(clasificado)}
             className="block w-full overflow-hidden rounded-2xl border border-gray-200 bg-white text-left shadow-sm active:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-      <div className="relative aspect-square w-full bg-gray-200">
-        {imagen ? (
-          <img src={imagen} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-slate-500" aria-hidden>
-            <Tag size={36} />
-          </div>
-        )}
+      <div className="relative">
+        <PortadaClasificado key={portada || 'sin-foto'} imagen={portada} titulo={titulo}
+                            categoria={categoria} identificador={id ?? titulo} />
         {estado && (
           <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-800 shadow-sm">
             {estado === 'nuevo' ? 'Nuevo' : 'Usado'}

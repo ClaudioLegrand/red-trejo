@@ -1,6 +1,6 @@
 // src/pages/Home.jsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Bus, Cross, Siren } from 'lucide-react';
+import { Bus, Siren } from 'lucide-react';
 import { api } from '../services/api';
 import { BarraInferior, Buscador, GrillaPopulares, HojaPublicar } from '../components/common/ControlesHome';
 import TarjetaProfesional from '../components/servicios/TarjetaProfesional';
@@ -668,30 +668,36 @@ export default function Home() {
   /* ── Home ── */
   const hayBusqueda = busqueda.trim().length > 0;
   const esServicios = tabDatos === 'servicios';
-  const botonIcono = 'grid h-10 w-10 place-items-center rounded-full border border-gray-300 text-slate-800 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
   const renderServicio = (item) => (
     <TarjetaProfesional profesional={conCategoria('servicios', item)} onAbrir={(p) => abrir('profesional', p.id)} />
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 text-slate-900">
+    <div className={`fondo-principal min-h-screen text-slate-900 ${
+      tabActivo === 'servicios' ? 'fondo-servicios'
+        : tabActivo === 'clasificados' ? 'fondo-clasificados' : ''
+    }`}>
 
-      <header className="fixed top-0 w-full z-50 bg-white border-b border-gray-200">
-        <div className="mx-auto flex h-14 max-w-md items-center justify-between px-4">
-          <h1 className="text-xl font-bold text-slate-900">Red Trejo</h1>
-          <div className="flex items-center gap-2">
-            <button onClick={() => setPanel('colectivos')} aria-label="Horarios de colectivos" className={botonIcono}>
-              <Bus size={20} aria-hidden />
+      <header className="fixed top-0 z-50 w-full border-b border-slate-200/70 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-md items-center justify-between gap-2 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2">
+            <img src="/icono.png?v=3" alt="" className="h-9 w-9 shrink-0 object-contain" />
+            <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">Red Trejo</h1>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={() => setPanel('colectivos')} aria-label="Horarios de colectivos"
+                    className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+              <Bus size={19} aria-hidden />
             </button>
-            <button onClick={() => setPanel('sos')} aria-label="Emergencias S.O.S"
-                    className="flex h-10 items-center gap-1.5 rounded-full border border-gray-300 px-3 text-sm font-bold text-slate-800 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-              <Siren size={20} aria-hidden /> SOS
+            <button type="button" onClick={() => setPanel('sos')} aria-label="Teléfonos de emergencia"
+                    className="grid h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+              <Siren size={19} aria-hidden />
             </button>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-md pb-28 pt-14">
+      <div className="mx-auto max-w-md pb-28 pt-16">
         {esPerfil ? (
           <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos}
                        onLogin={iniciarSesion} onLogout={cerrarSesion}
@@ -701,17 +707,6 @@ export default function Home() {
                        onAbrirAdmin={usuario?.esAdmin ? abrirAdmin : undefined} />
         ) : (
           <>
-            {farmacia && (
-              <div className="flex items-center gap-2 bg-emerald-700 px-4 py-1.5 text-sm text-white">
-                <Cross size={14} aria-hidden className="shrink-0" />
-                <p className="min-w-0 flex-1 truncate">
-                  <span className="font-semibold">Farmacia de turno:</span> {farmacia.nombre} · {farmacia.direccion}
-                </p>
-                <a href={`tel:${farmacia.telefono}`} aria-label={`Llamar a ${farmacia.nombre}`}
-                   className="shrink-0 font-semibold underline underline-offset-2">Llamar</a>
-              </div>
-            )}
-
             <CarruselPatrocinios banners={patrociniosVisibles} onAbrir={(b) => abrir('publicidad', b.id)} />
             <Buscador valor={busqueda} onCambio={cambiarBusqueda} placeholder={seccion.placeholder} />
             <GrillaPopulares populares={seccion.populares} seleccionada={categoriaSel}
@@ -799,8 +794,18 @@ export default function Home() {
       <BarraInferior tabActivo={tabActivo} onTab={cambiarTab} onPublicar={alPublicar} />
 
       {publicarAbierto && <HojaPublicar onElegir={elegirTipo} onCerrar={() => setPublicarAbierto(false)} />}
-      {panel === 'colectivos' && <Hoja titulo="Horarios de colectivos" onCerrar={() => setPanel(null)}><ColectivosContenido colectivos={colectivos} /></Hoja>}
-      {panel === 'sos' && <Hoja titulo="Emergencias" onCerrar={() => setPanel(null)}><SosContenido emergencias={emergencias} /></Hoja>}
+      {panel === 'colectivos' && (
+        <Hoja titulo="Horarios de colectivos" subtitulo="Servicios para llegar y salir del pueblo"
+              Icono={Bus} tono="azul" onCerrar={() => setPanel(null)}>
+          <ColectivosContenido colectivos={colectivos} />
+        </Hoja>
+      )}
+      {panel === 'sos' && (
+        <Hoja titulo="Emergencias" subtitulo="Teléfonos útiles para pedir ayuda"
+              Icono={Siren} tono="rose" onCerrar={() => setPanel(null)}>
+          <SosContenido emergencias={emergencias} />
+        </Hoja>
+      )}
     </div>
   );
 }
