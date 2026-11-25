@@ -16,6 +16,7 @@ import {
 } from '../utils/catalogo';
 import { useEstadoCarga } from '../hooks/useEstadoCarga';
 import useDatosRedTrejo from '../hooks/useDatosRedTrejo';
+import useHistorialNavegacion from '../hooks/useHistorialNavegacion';
 import VistaPerfil from '../components/perfil/VistaPerfil';
 import PanelAdmin from '../components/admin/PanelAdmin';
 import { FormularioServicio, FormularioProducto } from '../components/servicios/FormulariosPublicacion';
@@ -54,6 +55,35 @@ export default function Home() {
   const centinela = useRef(null);
   const scrollGuardado = useRef(0);
   const scrollAdmin = useRef(0);
+
+  const estadoNavegacion = {
+    tabActivo,
+    vistaActual,
+    panel,
+    publicarAbierto,
+    volverA,
+    categorias: {
+      servicios: filtros.servicios.categoria,
+      clasificados: filtros.clasificados.categoria,
+    },
+    admin: { tab: admin.tab, usuarioId: admin.usuarioId },
+  };
+  const { reemplazarSiguiente } = useHistorialNavegacion(estadoNavegacion, (estado) => {
+    setTabActivo(estado.tabActivo ?? 'servicios');
+    setVistaActual(estado.vistaActual ?? null);
+    setPanel(estado.panel ?? null);
+    setPublicarAbierto(Boolean(estado.publicarAbierto));
+    setVolverA(estado.volverA ?? null);
+    setFiltros((actuales) => ({
+      servicios: { ...actuales.servicios, categoria: estado.categorias?.servicios ?? null },
+      clasificados: { ...actuales.clasificados, categoria: estado.categorias?.clasificados ?? null },
+    }));
+    setAdmin((actual) => ({
+      ...actual,
+      tab: estado.admin?.tab ?? 'resumen',
+      usuarioId: estado.admin?.usuarioId ?? null,
+    }));
+  });
 
   const cargarDatosAdmin = async () => {
     try {
@@ -204,6 +234,7 @@ export default function Home() {
     setPublicarAbierto(true);
   };
   const elegirTipo = (clase) => {
+    reemplazarSiguiente();
     setPublicarAbierto(false);
     abrir(clase === 'servicio' ? 'form-servicio' : 'form-producto');
   };
