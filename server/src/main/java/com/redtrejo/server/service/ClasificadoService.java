@@ -10,9 +10,11 @@ import com.redtrejo.server.repository.CategoriaRepository;
 import com.redtrejo.server.repository.ClasificadoFotoRepository;
 import com.redtrejo.server.repository.ClasificadoRepository;
 import com.redtrejo.server.repository.UsuarioRepository;
+import com.redtrejo.server.event.RecursoActualizadoEvent;
 
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,17 +34,20 @@ public class ClasificadoService {
     private final ClasificadoFotoRepository fotoRepository;
     private final CategoriaRepository categoriaRepository;
     private final UsuarioRepository usuarioRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ClasificadoService(
             ClasificadoRepository clasificadoRepository,
             ClasificadoFotoRepository fotoRepository,
             CategoriaRepository categoriaRepository,
-            UsuarioRepository usuarioRepository
+            UsuarioRepository usuarioRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.clasificadoRepository = clasificadoRepository;
         this.fotoRepository = fotoRepository;
         this.categoriaRepository = categoriaRepository;
         this.usuarioRepository = usuarioRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Cacheable("clasificados")
@@ -76,6 +81,7 @@ public class ClasificadoService {
 
         Clasificado guardado = clasificadoRepository.save(c);
         List<String> fotos = guardarFotos(guardado, req.fotos());
+        publicarCambio();
         return mapearDto(guardado, fotos);
     }
 
@@ -97,6 +103,7 @@ public class ClasificadoService {
 
         Clasificado guardado = clasificadoRepository.save(c);
         List<String> fotos = guardarFotos(guardado, req.fotos());
+        publicarCambio();
         return mapearDto(guardado, fotos);
     }
 
@@ -113,6 +120,7 @@ public class ClasificadoService {
         boolean nuevoEstado = activo != null ? activo : !Boolean.TRUE.equals(c.getActivo());
         c.setActivo(nuevoEstado);
         clasificadoRepository.save(c);
+        publicarCambio();
 
         return Map.of("id", id, "activo", nuevoEstado);
     }
@@ -128,6 +136,7 @@ public class ClasificadoService {
         verificarPermiso(c, actual);
 
         clasificadoRepository.delete(c);
+        publicarCambio();
     }
 
     private Usuario obtenerUsuarioAutenticado(Integer usuarioId) {
@@ -197,5 +206,9 @@ public class ClasificadoService {
             fotoRepository.save(f);
         }
         return limpias;
+    }
+
+    private void publicarCambio() {
+        eventPublisher.publishEvent(new RecursoActualizadoEvent("CLASIFICADOS"));
     }
 }

@@ -5,6 +5,8 @@ import com.redtrejo.server.dto.ClasificadoDto;
 import com.redtrejo.server.dto.ProfesionalDto;
 import com.redtrejo.server.entity.*;
 import com.redtrejo.server.repository.*;
+import com.redtrejo.server.event.RecursoActualizadoEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +36,7 @@ public class AdminService {
     private final TurnoFarmaciaRepository turnoFarmaciaRepository;
     private final ColectivoRepository colectivoRepository;
     private final EmergenciaRepository emergenciaRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AdminService(
             UsuarioRepository usuarioRepository,
@@ -47,7 +50,8 @@ public class AdminService {
             FarmaciaRepository farmaciaRepository,
             TurnoFarmaciaRepository turnoFarmaciaRepository,
             ColectivoRepository colectivoRepository,
-            EmergenciaRepository emergenciaRepository
+            EmergenciaRepository emergenciaRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.usuarioRepository = usuarioRepository;
         this.profesionalRepository = profesionalRepository;
@@ -61,6 +65,7 @@ public class AdminService {
         this.turnoFarmaciaRepository = turnoFarmaciaRepository;
         this.colectivoRepository = colectivoRepository;
         this.emergenciaRepository = emergenciaRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public void registrar(String texto) {
@@ -149,6 +154,7 @@ public class AdminService {
         p.setVerificado(seraPremium);
         profesionalRepository.save(p);
         registrar((seraPremium ? "Cliente Premium activado: " : "Premium quitado: ") + p.getNombre());
+        publicarCambio("PROFESIONALES");
         return Map.of("id", id, "plan", p.getPlan(), "verificado", seraPremium);
     }
 
@@ -171,6 +177,7 @@ public class AdminService {
         String autor = c.getNombreAutor() != null ? c.getNombreAutor() : "vecino anónimo";
         calificacionRepository.delete(c);
         registrar("Reseña eliminada (de " + autor + ")");
+        publicarCambio("PROFESIONALES");
     }
 
     @Transactional
@@ -191,6 +198,7 @@ public class AdminService {
         if (b.getActivo() == null) b.setActivo(true);
         Banner guardado = bannerRepository.save(b);
         registrar((id != null ? "Patrocinio editado: " : "Nuevo patrocinio: ") + guardado.getAnunciante());
+        publicarCambio("BANNERS");
         return guardado;
     }
 
@@ -203,6 +211,7 @@ public class AdminService {
         b.setActivo(nuevoEstado);
         bannerRepository.save(b);
         registrar((nuevoEstado ? "Patrocinio activado: " : "Patrocinio pausado: ") + b.getAnunciante());
+        publicarCambio("BANNERS");
         return Map.of("id", id, "activo", nuevoEstado);
     }
 
@@ -215,6 +224,7 @@ public class AdminService {
         turno.setFarmacia(f);
         turnoFarmaciaRepository.save(turno);
         registrar("Farmacia de turno: " + f.getNombre());
+        publicarCambio("PUEBLO");
         return f;
     }
 
@@ -245,6 +255,7 @@ public class AdminService {
         }
         colectivoRepository.saveAll(nuevos);
         registrar("Horarios de colectivos actualizados");
+        publicarCambio("PUEBLO");
     }
 
     @Transactional
@@ -262,6 +273,11 @@ public class AdminService {
         }
         List<Emergencia> guardadas = emergenciaRepository.saveAll(nuevas);
         registrar("Teléfonos S.O.S actualizados");
+        publicarCambio("PUEBLO");
         return guardadas;
+    }
+
+    private void publicarCambio(String tipo) {
+        eventPublisher.publishEvent(new RecursoActualizadoEvent(tipo));
     }
 }

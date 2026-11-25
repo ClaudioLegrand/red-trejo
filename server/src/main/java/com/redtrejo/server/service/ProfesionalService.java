@@ -3,12 +3,14 @@ package com.redtrejo.server.service;
 import com.redtrejo.server.dto.ProfesionalDto;
 import com.redtrejo.server.dto.ProfesionalRequest;
 import com.redtrejo.server.dto.ResenaRequest;
+import com.redtrejo.server.event.RecursoActualizadoEvent;
 import com.redtrejo.server.entity.*;
 import com.redtrejo.server.repository.*;
 import jakarta.persistence.EntityManager;
 
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,7 @@ public class ProfesionalService {
     private final CategoriaRepository categoriaRepository;
     private final UsuarioRepository usuarioRepository;
     private final EntityManager entityManager;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ProfesionalService(
             ProfesionalRepository profesionalRepository,
@@ -36,7 +39,8 @@ public class ProfesionalService {
             CalificacionRepository calificacionRepository,
             CategoriaRepository categoriaRepository,
             UsuarioRepository usuarioRepository,
-            EntityManager entityManager
+            EntityManager entityManager,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.profesionalRepository = profesionalRepository;
         this.fotoRepository = fotoRepository;
@@ -44,6 +48,7 @@ public class ProfesionalService {
         this.categoriaRepository = categoriaRepository;
         this.usuarioRepository = usuarioRepository;
         this.entityManager = entityManager;
+        this.eventPublisher = eventPublisher;
     }
 
     @Cacheable("profesionales")
@@ -100,6 +105,7 @@ public class ProfesionalService {
         Profesional guardado = profesionalRepository.saveAndFlush(p);
         entityManager.refresh(guardado);
         List<String> fotos = guardarFotos(guardado, req.fotos());
+        publicarCambio();
         return mapearDto(guardado, fotos, null);
     }
 
@@ -121,6 +127,7 @@ public class ProfesionalService {
 
         Profesional guardado = profesionalRepository.save(p);
         List<String> fotos = guardarFotos(guardado, req.fotos());
+        publicarCambio();
         return mapearDto(guardado, fotos, null);
     }
 
@@ -137,6 +144,7 @@ public class ProfesionalService {
         boolean nuevoEstado = activo != null ? activo : !Boolean.TRUE.equals(p.getActivo());
         p.setActivo(nuevoEstado);
         profesionalRepository.save(p);
+        publicarCambio();
 
         return Map.of("id", id, "activo", nuevoEstado);
     }
@@ -152,6 +160,7 @@ public class ProfesionalService {
         verificarPermiso(p, actual);
 
         profesionalRepository.delete(p);
+        publicarCambio();
     }
 
     @Transactional
@@ -186,6 +195,7 @@ public class ProfesionalService {
 
         // Recarga el profesional desde MySQL para leer el promedio actualizado por el trigger
         entityManager.refresh(p);
+        publicarCambio();
 
         return Map.of(
                 "id", guardada.getId(),
@@ -270,5 +280,9 @@ public class ProfesionalService {
             fotoRepository.save(f);
         }
         return limpias;
+    }
+
+    private void publicarCambio() {
+        eventPublisher.publishEvent(new RecursoActualizadoEvent("PROFESIONALES"));
     }
 }

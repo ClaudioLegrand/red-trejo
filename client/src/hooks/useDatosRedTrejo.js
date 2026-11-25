@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
+import { conectarSocket } from '../services/socket';
 
 const CLAVE_CACHE = 'redtrejo_cache_v1';
 
@@ -42,6 +43,14 @@ function guardarCache(datos) {
   } catch {
     // Storage can be unavailable or full without blocking the application.
   }
+}
+
+function actualizarCache(cambios) {
+  const cacheActual = leerCache();
+  guardarCache({
+    ...(cacheActual && typeof cacheActual === 'object' ? cacheActual : {}),
+    ...cambios,
+  });
 }
 
 export default function useDatosRedTrejo({ onError }) {
@@ -109,6 +118,65 @@ export default function useDatosRedTrejo({ onError }) {
 
     cargarTodo();
   }, [setColectivos, setEmergencias]);
+
+  useEffect(() => {
+    const temporizadores = new Map();
+    const refrescar = async (tipo) => {
+      try {
+        if (tipo === 'PUEBLO') {
+          const datos = await api.obtenerPueblo();
+          const nuevosColectivos = normalizarColectivos(datos?.colectivos);
+          const nuevasEmergencias = normalizarEmergencias(datos?.emergencias);
+          const nuevaFarmacia = datos?.farmacia ?? null;
+          setFarmacia(nuevaFarmacia);
+          setColectivos(nuevosColectivos);
+          setEmergencias(nuevasEmergencias);
+          actualizarCache({
+            farmacia: nuevaFarmacia,
+            colectivos: nuevosColectivos,
+            emergencias: nuevasEmergencias,
+          });
+        } else if (tipo === 'BANNERS') {
+          const banners = await api.obtenerBanners();
+          setPatrocinios(banners);
+          actualizarCache({ patrocinios: banners });
+        } else if (tipo === 'PROFESIONALES') {
+          const lista = (await api.obtenerProfesionales()).map((profesional) => ({
+            ...profesional,
+            disponibilidad: typeof profesional.disponibilidad === 'string'
+              ? JSON.parse(profesional.disponibilidad)
+              : profesional.disponibilidad,
+          }));
+          setProfesionales(lista);
+          actualizarCache({ profesionales: lista });
+        } else if (tipo === 'CLASIFICADOS') {
+          const lista = (await api.obtenerClasificados())
+            .map((clasificado) => ({ ...clasificado, propietario: clasificado.vendedor }));
+          setClasificados(lista);
+          actualizarCache({ clasificados: lista });
+        }
+      } catch (error) {
+        console.error(`Error actualizando ${tipo} desde WebSocket:`, error);
+      }
+    };
+
+    const desconectar = conectarSocket(({ tipo }) => {
+      const temporizadorActual = temporizadores.get(tipo);
+      if (temporizadorActual !== undefined) window.clearTimeout(temporizadorActual);
+      temporizadores.set(tipo, window.setTimeout(() => {
+        temporizadores.delete(tipo);
+        refrescar(tipo);
+      }, 300));
+    });
+
+    return () => {
+      desconectar();
+      temporizadores.forEach((temporizador) => window.clearTimeout(temporizador));
+      temporizadores.clear();
+    };
+  }, [
+    setColectivos, setEmergencias, setPatrocinios, setProfesionales, setClasificados, setFarmacia,
+  ]);
 
   return {
     cargando,
