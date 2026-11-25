@@ -22,6 +22,7 @@ public record ProfesionalDto(
         int totalVotos,
         boolean activo,
         String propietario,
+        Integer propietarioId,
         List<String> fotos,
         List<ResenaDto> comentarios
 ) {

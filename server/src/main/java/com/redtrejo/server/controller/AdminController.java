@@ -26,6 +26,32 @@ public class AdminController {
         return adminService.obtenerTodoAdmin();
     }
 
+    @PostMapping("/usuarios")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Map<String, Object> crearUsuario(@RequestBody Map<String, String> body) {
+        return adminService.crearOEncontrarUsuario(body == null ? null : body.get("nombre"), body == null ? null : body.get("email"));
+    }
+
+    @PatchMapping("/usuarios/{id}")
+    public Map<String, Object> editarUsuario(@PathVariable Integer id, @RequestBody Map<String, String> body) {
+        return adminService.editarUsuario(id, body == null ? null : body.get("nombre"));
+    }
+
+    @PatchMapping("/usuarios/{id}/admin")
+    public Map<String, Object> cambiarRolAdmin(@PathVariable Integer id, @RequestBody Map<String, Boolean> body) {
+        return adminService.cambiarRolAdmin(id, body == null ? null : body.get("esAdmin"));
+    }
+
+    @PatchMapping("/servicios/{id}/asignar")
+    public Map<String, Object> asignarServicio(@PathVariable Integer id, @RequestBody Map<String, String> body) {
+        return adminService.asignarServicio(id, body == null ? null : body.get("email"), body == null ? null : body.get("nombre"));
+    }
+
+    @PatchMapping("/productos/{id}/asignar")
+    public Map<String, Object> asignarProducto(@PathVariable Integer id, @RequestBody Map<String, String> body) {
+        return adminService.asignarProducto(id, body == null ? null : body.get("email"), body == null ? null : body.get("nombre"));
+    }
+
     @PatchMapping("/profesionales/{id}/premium")
     public Map<String, Object> alternarPremium(@PathVariable Integer id) {
         return adminService.alternarPremium(id);

@@ -54,7 +54,7 @@ export default function Home() {
   const [visibles, setVisibles] = useState(POR_PAGINA);
   // Estado de la plataforma
   const [volverA, setVolverA] = useState(null);
-  const [admin, setAdmin] = useState({ tab: 'resumen', usuarioId: null, busqueda: '' });
+  const [admin, setAdmin] = useState({ tab: 'usuarios', usuarioId: null, busqueda: '' });
   const [usuarios, setUsuarios] = useState([]);
   const [registros, setRegistros] = useState([]);
   const centinela = useRef(null);
@@ -86,7 +86,7 @@ export default function Home() {
     }));
     setAdmin((actual) => ({
       ...actual,
-      tab: estado.admin?.tab ?? 'resumen',
+      tab: estado.admin?.tab ?? 'usuarios',
       usuarioId: estado.admin?.usuarioId ?? null,
     }));
   });
@@ -233,7 +233,7 @@ export default function Home() {
   const abrirAdmin = () => {
     scrollGuardado.current = window.scrollY;
     scrollAdmin.current = 0;
-    setAdmin((a) => ({ ...a, usuarioId: null }));
+    setAdmin((a) => ({ ...a, tab: 'usuarios', usuarioId: null, busqueda: '' }));
     setVistaActual({ tipo: 'admin' });
     cargarDatosAdmin();
   };
@@ -322,9 +322,18 @@ export default function Home() {
       const guardado = id != null
         ? await api.editarProfesional(id, payload)
         : await api.crearProfesional(payload);
+      const propietarioPerfil = volverA === 'admin' && admin.usuarioId != null
+        ? usuarios.find((u) => u.id === admin.usuarioId)
+        : null;
+      const asignacion = propietarioPerfil && id == null
+        ? await api.asignarServicioAdmin(guardado.id, { email: propietarioPerfil.email })
+        : null;
 
       const adaptado = {
         ...guardado,
+        ...(asignacion ?? {}),
+        propietario: asignacion?.propietario ?? guardado.propietario,
+        propietarioId: asignacion?.propietarioId ?? guardado.propietarioId,
         disponibilidad: v.disponibilidad,
         fotos: v.foto ? [v.foto] : guardado.fotos ?? [],
       };
@@ -358,10 +367,20 @@ export default function Home() {
       const guardado = id != null
         ? await api.editarClasificado(id, payload)
         : await api.crearClasificado(payload);
+      const propietarioPerfil = volverA === 'admin' && admin.usuarioId != null
+        ? usuarios.find((u) => u.id === admin.usuarioId)
+        : null;
+      const asignacion = propietarioPerfil && id == null
+        ? await api.asignarProductoAdmin(guardado.id, { email: propietarioPerfil.email })
+        : null;
 
       const adaptado = {
         ...guardado,
-        propietario: guardado.vendedor,
+        ...(asignacion ?? {}),
+        propietario: asignacion?.vendedor ?? guardado.vendedor,
+        vendedor: asignacion?.vendedor ?? guardado.vendedor,
+        vendedorId: asignacion?.vendedorId ?? guardado.vendedorId,
+        propietarioId: asignacion?.vendedorId ?? guardado.vendedorId,
         imagen: v.fotos[0] || guardado.imagen,
         fotos: v.fotos.length ? v.fotos : guardado.fotos ?? [],
       };
@@ -382,7 +401,7 @@ export default function Home() {
 
   /* ── Perfil: lo que el usuario tiene publicado ── */
   const filasServicios = useMemo(() => (!usuario ? [] : profesionales
-    .filter((p) => p.propietario === usuario.nombre)
+    .filter((p) => p.propietarioId === usuario.id || (!p.propietarioId && p.propietario === usuario.nombre))
     .map((p) => {
       const cat = SECCIONES.servicios.porSlug[p.categoriaSlug];
       return { id: p.id, titulo: p.nombre || 'Sin nombre', detalle: cat?.nombre ?? '',
@@ -392,7 +411,7 @@ export default function Home() {
   [usuario, profesionales]);
 
   const filasProductos = useMemo(() => (!usuario ? [] : clasificados
-    .filter((c) => c.propietario === usuario.nombre)
+    .filter((c) => c.vendedorId === usuario.id || (!c.vendedorId && c.propietario === usuario.nombre))
     .map((c) => ({ id: c.id, titulo: c.titulo || 'Sin título',
                    detalle: `${formatearPrecio(c.precio)}${c.estado ? ` · ${c.estado === 'nuevo' ? 'Nuevo' : 'Usado'}` : ''}`,
                    imagen: c.imagen ?? (Array.isArray(c.fotos) ? c.fotos[0] : undefined),
@@ -440,6 +459,81 @@ export default function Home() {
     });
   };
 
+  const crearCuentaAdmin = async (datos, abrirPerfil = true) => {
+    try {
+      const creado = await api.crearCuentaAdmin(datos);
+      setUsuarios((lista) => lista.some((u) => u.id === creado.id)
+        ? lista.map((u) => u.id === creado.id ? { ...u, ...creado } : u)
+        : [creado, ...lista]);
+      if (abrirPerfil) setAdmin((actual) => ({ ...actual, usuarioId: creado.id }));
+      setToast('Cuenta lista para iniciar sesión con Google');
+      return creado;
+    } catch (error) {
+      setToast(error.status === 400 ? 'Revisá el nombre y el correo ingresados' : 'No se pudo crear la cuenta');
+      return null;
+    }
+  };
+
+  const editarUsuarioAdmin = async (id, nombre) => {
+    try {
+      const actualizado = await api.editarUsuarioAdmin(id, { nombre });
+      setUsuarios((lista) => lista.map((u) => u.id === id ? { ...u, ...actualizado } : u));
+      setProfesionales((lista) => lista.map((p) => p.propietarioId === id ? { ...p, propietario: actualizado.nombre } : p));
+      setClasificados((lista) => lista.map((c) => c.vendedorId === id ? { ...c, propietario: actualizado.nombre, vendedor: actualizado.nombre } : c));
+      setToast('Perfil actualizado');
+      return true;
+    } catch {
+      setToast('No se pudo actualizar el perfil');
+      return false;
+    }
+  };
+
+  const cambiarRolUsuarioAdmin = async (id, esAdmin) => {
+    try {
+      const actualizado = await api.cambiarRolAdmin(id, esAdmin);
+      setUsuarios((lista) => lista.map((u) => u.id === id ? { ...u, ...actualizado } : u));
+      setToast(esAdmin ? 'Permisos de administrador activados' : 'Permisos de administrador quitados');
+      return true;
+    } catch {
+      setToast('No se pudo actualizar el rol');
+      return false;
+    }
+  };
+
+  const asignarPublicacionAdmin = async (clase, id, destino) => ejecutar(`asignar-${clase}-${id}`, async () => {
+    try {
+      const respuesta = clase === 'servicio'
+        ? await api.asignarServicioAdmin(id, destino)
+        : await api.asignarProductoAdmin(id, destino);
+      const propietario = respuesta.usuario;
+      if (propietario) {
+        setUsuarios((lista) => lista.some((u) => u.id === propietario.id)
+          ? lista.map((u) => u.id === propietario.id ? { ...u, ...propietario } : u)
+          : [propietario, ...lista]);
+      }
+      if (clase === 'servicio') {
+        setProfesionales((lista) => lista.map((p) => p.id === id
+          ? { ...p, propietario: respuesta.propietario, propietarioId: respuesta.propietarioId }
+          : p));
+      } else {
+        setClasificados((lista) => lista.map((c) => c.id === id
+          ? {
+              ...c,
+              propietario: respuesta.vendedor,
+              vendedor: respuesta.vendedor,
+              vendedorId: respuesta.vendedorId,
+              propietarioId: respuesta.vendedorId,
+            }
+          : c));
+      }
+      setToast('Publicación asociada al correo');
+      return true;
+    } catch (error) {
+      setToast(error.status === 400 ? 'Ingresá un correo válido' : 'No se pudo asociar la publicación');
+      return false;
+    }
+  });
+
   /* ── Filtros del Home ── */
   const seleccionar = (slug) => {
     setFiltro({ categoria: slug === null || categoriaSel === slug ? null : slug });
@@ -457,8 +551,15 @@ export default function Home() {
 
   const itemsTab = useMemo(() => {
     const suspendidos = new Set(usuarios.filter((u) => u.suspendido).map((u) => u.nombre));
+    const suspendidosIds = new Set(usuarios.filter((u) => u.suspendido).map((u) => u.id));
     return (tabDatos === 'servicios' ? profesionales : clasificados)
-      .filter((it) => it.activo === true && !suspendidos.has(it.propietario));
+      .filter((it) => {
+        const propietarioId = it.propietarioId ?? it.vendedorId;
+        const propietarioSuspendido = propietarioId != null
+          ? suspendidosIds.has(propietarioId)
+          : suspendidos.has(it.propietario ?? it.vendedor);
+        return it.activo === true && !propietarioSuspendido;
+      });
   }, [tabDatos, profesionales, clasificados, usuarios]);
 
   const patrociniosVisibles = patrocinios.filter((b) => b.activo !== false && (!b.vence || b.vence >= hoyLocal()));
@@ -681,6 +782,19 @@ export default function Home() {
     alternarActivo, alternarPremium, eliminar: eliminarPublicacion,
     editar: (clase, id) => abrirDesdeAdmin(clase === 'servicio' ? 'form-servicio' : 'form-producto', id),
     nuevoServicio: () => abrirDesdeAdmin('form-servicio'),
+    nuevoProducto: () => abrirDesdeAdmin('form-producto'),
+    nuevoServicioPerfil: (usuarioId) => {
+      setAdmin((actual) => ({ ...actual, usuarioId }));
+      abrirDesdeAdmin('form-servicio');
+    },
+    nuevoProductoPerfil: (usuarioId) => {
+      setAdmin((actual) => ({ ...actual, usuarioId }));
+      abrirDesdeAdmin('form-producto');
+    },
+    crearCuenta: crearCuentaAdmin,
+    editarUsuario: editarUsuarioAdmin,
+    cambiarRolUsuario: cambiarRolUsuarioAdmin,
+    asignarPublicacion: asignarPublicacionAdmin,
     suspender: alternarSuspension, eliminarResena,
     alternarPatrocinio, guardarPatrocinio,
     guardarFarmacia, guardarColectivos, guardarSos,

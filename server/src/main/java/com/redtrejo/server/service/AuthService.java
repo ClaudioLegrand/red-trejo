@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -52,11 +53,11 @@ public class AuthService {
         }
 
         GoogleIdToken.Payload payload = idToken.getPayload();
-        String email = payload.getEmail();
+        String email = payload.getEmail() == null ? null : payload.getEmail().trim().toLowerCase(Locale.ROOT);
         String nombre = (String) payload.get("name");
         String googleId = payload.getSubject();
 
-        Usuario usuario = usuarioRepository.findByEmail(email).orElseGet(() -> {
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
             Usuario nuevo = new Usuario();
             nuevo.setEmail(email);
             nuevo.setNombre(nombre != null && !nombre.isBlank() ? nombre : email);
@@ -67,6 +68,14 @@ public class AuthService {
             adminService.registrar("Nuevo usuario registrado: " + guardado.getNombre());
             return guardado;
         });
+
+        if (usuario.getGoogleId() == null || usuario.getGoogleId().startsWith("precreated:")) {
+            usuario.setGoogleId(googleId);
+            if (usuario.getNombre() == null || usuario.getNombre().isBlank() || usuario.getNombre().equals(usuario.getEmail())) {
+                usuario.setNombre(nombre != null && !nombre.isBlank() ? nombre : usuario.getEmail());
+            }
+            usuarioRepository.save(usuario);
+        }
 
         if (Boolean.TRUE.equals(usuario.getSuspendido())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Tu cuenta está suspendida");

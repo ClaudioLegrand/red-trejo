@@ -16,6 +16,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -23,6 +24,7 @@ import java.util.stream.Collectors;
 public class AdminService {
 
     private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final String EMAIL_VALIDO = "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$";
 
     private final UsuarioRepository usuarioRepository;
     private final ProfesionalRepository profesionalRepository;
@@ -79,6 +81,7 @@ public class AdminService {
             m.put("id", u.getId());
             m.put("nombre", u.getNombre());
             m.put("email", u.getEmail());
+            m.put("esAdmin", Boolean.TRUE.equals(u.getEsAdmin()));
             m.put("alta", u.getCreadoEn() != null ? u.getCreadoEn().format(FECHA_FMT) : "");
             m.put("suspendido", Boolean.TRUE.equals(u.getSuspendido()));
             return m;
@@ -106,6 +109,7 @@ public class AdminService {
                         p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0,
                         Boolean.TRUE.equals(p.getActivo()),
                         p.getUsuario() != null ? p.getUsuario().getNombre() : null,
+                        p.getUsuario() != null ? p.getUsuario().getId() : null,
                         fotosProf.getOrDefault(p.getId(), List.of()),
                         resenasPorProf.getOrDefault(p.getId(), List.of())
                 )).toList();
@@ -123,6 +127,7 @@ public class AdminService {
                             c.getDescripcion(), c.getWhatsapp(), Boolean.TRUE.equals(c.getActivo()),
                             c.getCreadoEn() != null ? c.getCreadoEn().format(FECHA_FMT) : null,
                             c.getUsuario().getNombre(),
+                            c.getUsuario().getId(),
                             fotos.isEmpty() ? null : fotos.get(0), fotos
                     );
                 }).toList();
@@ -136,12 +141,151 @@ public class AdminService {
         }).toList();
 
         Map<String, Object> resp = new LinkedHashMap<>();
+        Map<Integer, List<ProfesionalDto>> serviciosPorUsuario = profesionales.stream()
+                .filter(p -> p.propietarioId() != null)
+                .collect(Collectors.groupingBy(ProfesionalDto::propietarioId));
+        Map<Integer, List<ClasificadoDto>> productosPorUsuario = clasificados.stream()
+                .filter(c -> c.vendedorId() != null)
+                .collect(Collectors.groupingBy(ClasificadoDto::vendedorId));
+        usuarios.forEach(usuario -> {
+            Integer usuarioId = (Integer) usuario.get("id");
+            usuario.put("servicios", serviciosPorUsuario.getOrDefault(usuarioId, List.of()));
+            usuario.put("productos", productosPorUsuario.getOrDefault(usuarioId, List.of()));
+        });
         resp.put("usuarios", usuarios);
         resp.put("profesionales", profesionales);
         resp.put("clasificados", clasificados);
         resp.put("patrocinios", bannerRepository.findAll());
         resp.put("registros", registros);
         return resp;
+    }
+
+    @Transactional
+    public Map<String, Object> crearOEncontrarUsuario(String nombre, String emailRecibido) {
+        String email = normalizarEmail(emailRecibido);
+        validarEmail(email);
+        String nombreLimpio = nombre == null ? "" : nombre.trim();
+        if (nombreLimpio.length() > 120) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre no puede superar 120 caracteres");
+        }
+
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
+            Usuario nuevo = new Usuario();
+            nuevo.setEmail(email);
+            nuevo.setNombre(nombreLimpio.isBlank() ? email : nombreLimpio);
+            nuevo.setGoogleId("precreated:" + UUID.randomUUID());
+            nuevo.setEsAdmin(false);
+            nuevo.setSuspendido(false);
+            return usuarioRepository.save(nuevo);
+        });
+
+        if (!nombreLimpio.isBlank() && (usuario.getNombre() == null || usuario.getNombre().isBlank())) {
+            usuario.setNombre(nombreLimpio);
+            usuario = usuarioRepository.save(usuario);
+        }
+        return usuarioDto(usuario);
+    }
+
+    @Transactional
+    @CacheEvict(value = {"profesionales", "clasificados"}, allEntries = true)
+    public Map<String, Object> editarUsuario(Integer id, String nombre) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        String limpio = nombre == null ? "" : nombre.trim();
+        if (limpio.isBlank() || limpio.length() > 120) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre es obligatorio y no puede superar 120 caracteres");
+        }
+        usuario.setNombre(limpio);
+        Usuario actualizado = usuarioRepository.save(usuario);
+        publicarCambio("PROFESIONALES");
+        publicarCambio("CLASIFICADOS");
+        return usuarioDto(actualizado);
+    }
+
+    @Transactional
+    public Map<String, Object> cambiarRolAdmin(Integer id, Boolean esAdmin) {
+        if (esAdmin == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe indicarse el nuevo rol");
+        }
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        usuario.setEsAdmin(esAdmin);
+        return usuarioDto(usuarioRepository.save(usuario));
+    }
+
+    @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
+    public Map<String, Object> asignarServicio(Integer id, String email, String nombre) {
+        Profesional profesional = profesionalRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Servicio no encontrado"));
+        Usuario usuario = buscarOCrearUsuario(email, nombre);
+        profesional.setUsuario(usuario);
+        profesionalRepository.save(profesional);
+        registrar("Servicio reasignado a " + usuario.getEmail() + ": " + profesional.getNombre());
+        publicarCambio("PROFESIONALES");
+        return Map.of(
+                "id", id,
+                "propietario", usuario.getNombre(),
+                "propietarioId", usuario.getId(),
+                "usuario", usuarioDto(usuario)
+        );
+    }
+
+    @Transactional
+    @CacheEvict(value = "clasificados", allEntries = true)
+    public Map<String, Object> asignarProducto(Integer id, String email, String nombre) {
+        Clasificado clasificado = clasificadoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado"));
+        Usuario usuario = buscarOCrearUsuario(email, nombre);
+        clasificado.setUsuario(usuario);
+        clasificadoRepository.save(clasificado);
+        registrar("Producto reasignado a " + usuario.getEmail() + ": " + clasificado.getTitulo());
+        publicarCambio("CLASIFICADOS");
+        return Map.of(
+                "id", id,
+                "vendedor", usuario.getNombre(),
+                "vendedorId", usuario.getId(),
+                "usuario", usuarioDto(usuario)
+        );
+    }
+
+    private Usuario buscarOCrearUsuario(String emailRecibido, String nombre) {
+        String email = normalizarEmail(emailRecibido);
+        validarEmail(email);
+        return usuarioRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
+            String nombreLimpio = nombre == null ? "" : nombre.trim();
+            if (nombreLimpio.length() > 120) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre no puede superar 120 caracteres");
+            }
+            Usuario nuevo = new Usuario();
+            nuevo.setEmail(email);
+            nuevo.setNombre(nombreLimpio.isBlank() ? email : nombreLimpio);
+            nuevo.setGoogleId("precreated:" + UUID.randomUUID());
+            nuevo.setEsAdmin(false);
+            nuevo.setSuspendido(false);
+            return usuarioRepository.save(nuevo);
+        });
+    }
+
+    private String normalizarEmail(String emailRecibido) {
+        return emailRecibido == null ? "" : emailRecibido.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private void validarEmail(String email) {
+        if (email.length() > 160 || !email.matches(EMAIL_VALIDO)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El correo electrónico no es válido");
+        }
+    }
+
+    private Map<String, Object> usuarioDto(Usuario usuario) {
+        Map<String, Object> datos = new LinkedHashMap<>();
+        datos.put("id", usuario.getId());
+        datos.put("nombre", usuario.getNombre());
+        datos.put("email", usuario.getEmail());
+        datos.put("esAdmin", Boolean.TRUE.equals(usuario.getEsAdmin()));
+        datos.put("suspendido", Boolean.TRUE.equals(usuario.getSuspendido()));
+        datos.put("alta", usuario.getCreadoEn() != null ? usuario.getCreadoEn().format(FECHA_FMT) : "");
+        return datos;
     }
 
     @Transactional

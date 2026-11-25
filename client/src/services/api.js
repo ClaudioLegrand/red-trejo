@@ -58,6 +58,16 @@ export const api = {
 
   // Panel de Administrador
   obtenerDatosAdmin: () => request('/admin/datos'),
+  crearCuentaAdmin: (datos) =>
+    request('/admin/usuarios', { method: 'POST', body: JSON.stringify(datos) }),
+  editarUsuarioAdmin: (id, datos) =>
+    request(`/admin/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+  cambiarRolAdmin: (id, esAdmin) =>
+    request(`/admin/usuarios/${id}/admin`, { method: 'PATCH', body: JSON.stringify({ esAdmin }) }),
+  asignarServicioAdmin: (id, datos) =>
+    request(`/admin/servicios/${id}/asignar`, { method: 'PATCH', body: JSON.stringify(datos) }),
+  asignarProductoAdmin: (id, datos) =>
+    request(`/admin/productos/${id}/asignar`, { method: 'PATCH', body: JSON.stringify(datos) }),
   alternarPremium: (id) =>
     request(`/admin/profesionales/${id}/premium`, { method: 'PATCH' }),
   alternarSuspension: (id) =>

@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { ArrowLeft, Briefcase, Pencil, Phone, Plus, Search, Star, Tag, Trash2, Users } from 'lucide-react';
+import {
+  Activity, ArrowLeft, Briefcase, Mail, Megaphone, Package, Pencil,
+  Phone, Plus, Search, Shield, Star, Tag, Trash2, UserPlus, Users, X,
+} from 'lucide-react';
 import Interruptor from '../common/Interruptor';
 import NotificacionToast from '../common/NotificacionToast';
 import Spinner from '../common/Spinner';
 
 const entradaForm = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600';
-const botonPrimario = 'rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white active:bg-blue-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600';
+const botonPrimario = 'rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600';
 const botonSecundario = 'rounded-xl border border-gray-300 bg-white px-4 py-3 font-semibold text-slate-800 active:bg-gray-100';
 
 const fechaLarga = (iso) => {
@@ -87,7 +90,7 @@ function SeccionPublicidad({ datos, acciones }) {
   return (
     <>
       <button type="button" onClick={() => setEditando('nuevo')}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-semibold text-white active:bg-blue-700">
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700">
         <Plus size={18} aria-hidden /> Agregar patrocinio
       </button>
 
@@ -253,7 +256,13 @@ function SeccionPueblo({ datos, acciones }) {
 }
 
 /* ───────── Panel Admin ───────── */
-const SECCIONES_ADMIN = [['resumen', 'Resumen'], ['servicios', 'Servicios'], ['usuarios', 'Usuarios'], ['publicidad', 'Publicidad'], ['pueblo', 'Pueblo']];
+const SECCIONES_ADMIN = [
+  ['usuarios', 'Usuarios y Perfiles', Users],
+  ['servicios', 'Servicios', Briefcase],
+  ['clasificados', 'Compra / Venta', Package],
+  ['publicidad', 'Publicidades', Megaphone],
+  ['actividad', 'Actividad y Utilidades', Activity],
+];
 
 const sinTildes = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -298,10 +307,117 @@ function BuscadorAdmin({ valor, onCambio, placeholder }) {
   );
 }
 
+function ModalCrearCuenta({ onCerrar, onCrear }) {
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [abrirPerfil, setAbrirPerfil] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+
+  const enviar = async (event) => {
+    event.preventDefault();
+    setGuardando(true);
+    try {
+      if (await onCrear({ nombre: nombre.trim(), email: email.trim() }, abrirPerfil)) onCerrar();
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCerrar(); }}
+         className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm">
+      <form role="dialog" aria-modal="true" aria-labelledby="crear-cuenta-titulo" onSubmit={enviar}
+            className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 id="crear-cuenta-titulo" className="text-lg font-bold text-slate-900">Crear cuenta</h2>
+            <p className="mt-1 text-sm text-slate-500">La persona iniciará sesión con este correo de Google.</p>
+          </div>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar"
+                  className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
+        </div>
+        <CampoAdmin id="crear-usuario-nombre" etiqueta="Nombre">
+          <input id="crear-usuario-nombre" autoFocus maxLength={120} required value={nombre}
+                 onChange={(event) => setNombre(event.target.value)} className={entradaForm} placeholder="Nombre y apellido" />
+        </CampoAdmin>
+        <CampoAdmin id="crear-usuario-email" etiqueta="Gmail">
+          <input id="crear-usuario-email" type="email" autoComplete="email" required value={email}
+                 onChange={(event) => setEmail(event.target.value)} className={entradaForm} placeholder="persona@gmail.com" />
+        </CampoAdmin>
+        <label className="flex items-center gap-2 text-sm text-slate-700">
+          <input type="checkbox" checked={abrirPerfil} onChange={(event) => setAbrirPerfil(event.target.checked)}
+                 className="h-4 w-4 rounded border-slate-300 accent-rose-600" />
+          Abrir el perfil al crear
+        </label>
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <button type="button" onClick={onCerrar} className={botonSecundario}>Cancelar</button>
+          <button type="submit" disabled={guardando || !nombre.trim() || !email.trim()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 hover:bg-rose-700 disabled:opacity-50">
+            {guardando && <Spinner />} Crear cuenta
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function AsociarPublicacion({ clase, id, titulo, acciones }) {
+  const [abierto, setAbierto] = useState(false);
+  const [email, setEmail] = useState('');
+  const [nombre, setNombre] = useState('');
+  const clave = `asignar-${clase}-${id}`;
+
+  const enviar = async (event) => {
+    event.preventDefault();
+    const ok = await acciones.asignarPublicacion(clase, id, { email: email.trim(), nombre: nombre.trim() });
+    if (ok) setAbierto(false);
+  };
+
+  return (
+    <>
+      <button type="button" onClick={() => setAbierto(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700">
+        <Mail size={14} aria-hidden /> Asociar a Gmail
+      </button>
+      {abierto && (
+        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAbierto(false); }}
+             className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm">
+          <form role="dialog" aria-modal="true" aria-labelledby={`asociar-${clase}-${id}`} onSubmit={enviar}
+                className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id={`asociar-${clase}-${id}`} className="font-bold text-slate-900">Asociar publicación</h2>
+                <p className="mt-1 truncate text-sm text-slate-500">{titulo}</p>
+              </div>
+              <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar"
+                      className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
+            </div>
+            <CampoAdmin id={`asociar-email-${clase}-${id}`} etiqueta="Gmail del dueño">
+              <input id={`asociar-email-${clase}-${id}`} type="email" autoFocus required value={email}
+                     onChange={(event) => setEmail(event.target.value)} className={entradaForm} placeholder="persona@gmail.com" />
+            </CampoAdmin>
+            <CampoAdmin id={`asociar-nombre-${clase}-${id}`} etiqueta="Nombre (si la cuenta aún no existe)">
+              <input id={`asociar-nombre-${clase}-${id}`} maxLength={120} value={nombre}
+                     onChange={(event) => setNombre(event.target.value)} className={entradaForm} placeholder="Nombre y apellido" />
+            </CampoAdmin>
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <button type="button" onClick={() => setAbierto(false)} className={botonSecundario}>Cancelar</button>
+              <button type="submit" disabled={acciones.estaProcesando(clave)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+                {acciones.estaProcesando(clave) && <Spinner />} Asociar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Metrica({ Icono, numero, etiqueta }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-white p-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600"><Icono size={20} aria-hidden /></span>
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600"><Icono size={20} aria-hidden /></span>
       <div className="min-w-0">
         <p className="text-2xl font-bold leading-none text-slate-900">{numero}</p>
         <p className="mt-1 truncate text-xs text-slate-500">{etiqueta}</p>
@@ -364,6 +480,10 @@ function FilaServicio({ p, categoria, acciones }) {
         </div>
       </div>
 
+      <div className="mt-2">
+        <AsociarPublicacion clase="servicio" id={p.id} titulo={p.nombre} acciones={acciones} />
+      </div>
+
       {confirmando ? (
         <div role="alert" className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
           <p className="text-sm font-semibold text-slate-900">¿Eliminar este servicio?</p>
@@ -404,7 +524,7 @@ function SeccionServicios({ datos, acciones, estado, onEstado }) {
   return (
     <>
       <button type="button" onClick={acciones.nuevoServicio}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 font-semibold text-white active:bg-blue-700">
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700">
         <Plus size={18} aria-hidden /> Cargar servicio manualmente
       </button>
       <BuscadorAdmin valor={estado.busqueda} onCambio={(busqueda) => onEstado({ busqueda })} placeholder="Buscar servicio, rubro o dueño" />
@@ -417,30 +537,164 @@ function SeccionServicios({ datos, acciones, estado, onEstado }) {
   );
 }
 
+function FilaProductoAdmin({ producto, acciones }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const activo = producto.activo === true;
+  const procesando = acciones.estaProcesando(`activo-producto-${producto.id}`);
+  const categoria = producto.categoria || 'Compra / Venta';
+
+  return (
+    <li className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-slate-900">{producto.titulo || 'Sin título'}</p>
+          <p className="mt-0.5 truncate text-sm text-slate-500">{categoria} · {producto.propietario ?? 'Sin dueño'}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {activo ? <Insignia tipo="ok">Activo</Insignia> : <Insignia tipo="pausa">Pausado</Insignia>}
+            {producto.estado && <Insignia tipo="neutro">{producto.estado === 'nuevo' ? 'Nuevo' : 'Usado'}</Insignia>}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <button type="button" onClick={() => acciones.editar('producto', producto.id)} aria-label={`Editar ${producto.titulo}`} title="Editar"
+                  className={`${botonIconoAdmin} text-slate-600 hover:bg-slate-100`}><Pencil size={18} aria-hidden /></button>
+          <button type="button" onClick={() => setConfirmando((actual) => !actual)} aria-label={`Eliminar ${producto.titulo}`} title="Eliminar"
+                  className={`${botonIconoAdmin} text-rose-600 hover:bg-rose-50`}><Trash2 size={18} aria-hidden /></button>
+        </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+        <AsociarPublicacion clase="producto" id={producto.id} titulo={producto.titulo} acciones={acciones} />
+        <Interruptor activo={activo} procesando={procesando} onCambio={() => acciones.alternarActivo('producto', producto.id)}
+                     etiqueta={`${activo ? 'Pausar' : 'Activar'} ${producto.titulo}`} />
+      </div>
+      {confirmando && (
+        <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50 p-3">
+          <p className="text-sm font-semibold text-slate-800">¿Eliminar esta publicación?</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setConfirmando(false)} className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-white">Cancelar</button>
+            <button type="button" disabled={acciones.estaProcesando(`eliminar-producto-${producto.id}`)}
+                    onClick={() => acciones.eliminar('producto', producto.id)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {acciones.estaProcesando(`eliminar-producto-${producto.id}`) && <Spinner />} Eliminar
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function SeccionClasificados({ datos, acciones, estado, onEstado }) {
+  const query = sinTildes(estado.busqueda).split(/\s+/).filter(Boolean);
+  const lista = datos.clasificados.filter((producto) => {
+    const texto = sinTildes(`${producto.titulo} ${producto.categoria} ${producto.propietario ?? ''}`);
+    return query.every((palabra) => texto.includes(palabra));
+  });
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">{lista.length} publicaciones, activas y pausadas</p>
+        <button type="button" onClick={acciones.nuevoProducto}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 font-semibold text-white shadow-sm shadow-rose-600/25 hover:bg-rose-700">
+          <Plus size={18} aria-hidden /> Nuevo producto
+        </button>
+      </div>
+      <BuscadorAdmin valor={estado.busqueda} onCambio={(busqueda) => onEstado({ busqueda })} placeholder="Buscar producto, categoría o dueño" />
+      {lista.length ? (
+        <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+          {lista.map((producto) => <FilaProductoAdmin key={producto.id} producto={producto} acciones={acciones} />)}
+        </ul>
+      ) : (
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">No hay publicaciones con esa búsqueda.</p>
+      )}
+    </section>
+  );
+}
+
 function DetalleUsuario({ usuario, publicaciones, datos, acciones, onVolver }) {
   const [confirmando, setConfirmando] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [nombre, setNombre] = useState(usuario.nombre);
+  const [guardandoNombre, setGuardandoNombre] = useState(false);
+  const [cambiandoRol, setCambiandoRol] = useState(false);
   const filas = [
-    ...publicaciones.servicios.map((p) => ({ clase: 'servicio', id: p.id, titulo: p.nombre, detalle: datos.nombreCategoria(p.categoriaSlug), activo: p.activo === true })),
-    ...publicaciones.productos.map((c) => ({ clase: 'producto', id: c.id, titulo: c.titulo, detalle: 'Producto', activo: c.activo === true })),
+    ...publicaciones.servicios.map((p) => ({ clase: 'servicio', recurso: p, id: p.id, titulo: p.nombre, detalle: datos.nombreCategoria(p.categoriaSlug), activo: p.activo === true })),
+    ...publicaciones.productos.map((c) => ({ clase: 'producto', recurso: c, id: c.id, titulo: c.titulo, detalle: c.categoria || 'Producto', activo: c.activo === true })),
   ];
+  const iniciales = usuario.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase() || '?';
+
+  const guardarNombre = async (event) => {
+    event.preventDefault();
+    setGuardandoNombre(true);
+    try {
+      if (await acciones.editarUsuario(usuario.id, nombre.trim())) setEditando(false);
+    } finally {
+      setGuardandoNombre(false);
+    }
+  };
 
   return (
     <>
       <button type="button" onClick={onVolver}
-              className="flex items-center gap-2 rounded-lg py-1 text-sm font-semibold text-blue-600 hover:underline">
-        <ArrowLeft size={16} aria-hidden /> Usuarios
+              className="flex items-center gap-2 rounded-lg py-1 text-sm font-semibold text-rose-700 hover:underline">
+        <ArrowLeft size={16} aria-hidden /> Volver a Usuarios
       </button>
 
-      <section className="space-y-3 rounded-2xl border border-gray-200 bg-white p-4">
-        <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-blue-600 text-lg font-bold text-white" aria-hidden>
-            {String(usuario.nombre).trim().charAt(0).toUpperCase() || '?'}
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate font-bold text-slate-900">{usuario.nombre}</h2>
-            <p className="truncate text-sm text-slate-500">{usuario.email}</p>
-            <p className="text-xs text-slate-500">Alta: {formatoFecha(usuario.alta)}</p>
+      <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-rose-100 text-xl font-bold text-rose-700" aria-hidden>{iniciales}</span>
+            <div className="min-w-0">
+              <h2 className="truncate text-xl font-bold text-slate-900">{usuario.nombre}</h2>
+              <p className="truncate text-sm text-slate-500">{usuario.email}</p>
+              <p className="mt-1 text-xs text-slate-500">Cuenta creada {formatoFecha(usuario.alta)}</p>
+            </div>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEditando((actual) => !actual)}
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+              <Pencil size={15} aria-hidden /> Editar nombre
+            </button>
+            <button type="button" disabled={cambiandoRol}
+                    onClick={async () => {
+                      setCambiandoRol(true);
+                      try { await acciones.cambiarRolUsuario(usuario.id, !usuario.esAdmin); }
+                      finally { setCambiandoRol(false); }
+                    }}
+                    className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${
+                      usuario.esAdmin ? 'bg-slate-900 text-white hover:bg-slate-800' : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    } disabled:opacity-50`}>
+              {cambiandoRol ? <Spinner /> : <Shield size={15} aria-hidden />}
+              {usuario.esAdmin ? 'Administrador' : 'Hacer administrador'}
+            </button>
+          </div>
+        </div>
+
+        {editando && (
+          <form onSubmit={guardarNombre} className="flex flex-wrap items-end gap-3 rounded-2xl bg-slate-50 p-4">
+            <div className="min-w-[220px] flex-1">
+              <CampoAdmin id="editar-usuario-nombre" etiqueta="Nombre">
+                <input id="editar-usuario-nombre" maxLength={120} required value={nombre}
+                       onChange={(event) => setNombre(event.target.value)} className={entradaForm} />
+              </CampoAdmin>
+            </div>
+            <button type="button" onClick={() => { setNombre(usuario.nombre); setEditando(false); }} className={botonSecundario}>Cancelar</button>
+            <button type="submit" disabled={guardandoNombre || !nombre.trim()}
+                    className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+              {guardandoNombre && <Spinner />} Guardar nombre
+            </button>
+          </form>
+        )}
+
+        <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+          <button type="button" onClick={() => acciones.nuevoServicioPerfil(usuario.id)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700">
+            <Plus size={16} aria-hidden /> Nuevo servicio en este perfil
+          </button>
+          <button type="button" onClick={() => acciones.nuevoProductoPerfil(usuario.id)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+            <Plus size={16} aria-hidden /> Nuevo producto en este perfil
+          </button>
         </div>
 
         {usuario.suspendido && <p role="status" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">Cuenta suspendida: sus publicaciones no se ven en la app.</p>}
@@ -469,32 +723,76 @@ function DetalleUsuario({ usuario, publicaciones, datos, acciones, onVolver }) {
       </section>
 
       <section aria-label="Publicaciones del usuario">
-        <h3 className="mb-2 font-bold text-slate-900">Publicaciones ({filas.length})</h3>
+        <div className="mb-3 flex items-end justify-between">
+          <div>
+            <h3 className="text-lg font-bold text-slate-900">Publicaciones del perfil</h3>
+            <p className="text-sm text-slate-500">{publicaciones.servicios.length} servicios · {publicaciones.productos.length} productos</p>
+          </div>
+        </div>
         {filas.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-slate-600">Este usuario todavía no publicó nada.</p>
+          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">Este usuario todavía no publicó nada.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {filas.map((f) => (
-              <li key={`${f.clase}-${f.id}`} className={`rounded-2xl border border-gray-200 bg-white p-3 ${f.activo ? '' : 'opacity-75'}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate font-bold text-slate-900">{f.titulo}</p>
-                    <p className="truncate text-sm text-slate-500">{f.detalle}</p>
-                    <div className="mt-1">{f.activo ? <Insignia tipo="ok">Activo</Insignia> : <Insignia tipo="pausa">Pausado</Insignia>}</div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" onClick={() => acciones.editar(f.clase, f.id)} aria-label={`Editar ${f.titulo}`} title="Editar"
-                            className={`${botonIconoAdmin} text-gray-600 hover:bg-gray-100 active:bg-gray-100`}><Pencil size={18} aria-hidden /></button>
-                    <Interruptor activo={f.activo} procesando={acciones.estaProcesando(`activo-${f.clase}-${f.id}`)}
-                                 onCambio={() => acciones.alternarActivo(f.clase, f.id)} etiqueta={`${f.activo ? 'Pausar' : 'Activar'} ${f.titulo}`} />
-                  </div>
-                </div>
-              </li>
+              <FilaPublicacionPerfil key={`${f.clase}-${f.id}`} fila={f} acciones={acciones} />
             ))}
           </ul>
         )}
       </section>
     </>
+  );
+}
+
+function FilaPublicacionPerfil({ fila, acciones }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const servicio = fila.clase === 'servicio';
+  return (
+    <li className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-semibold text-slate-900">{fila.titulo || 'Sin título'}</p>
+          <p className="mt-0.5 truncate text-sm text-slate-500">{fila.detalle}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {fila.activo ? <Insignia tipo="ok">Activo</Insignia> : <Insignia tipo="pausa">Pausado</Insignia>}
+            {servicio && (fila.recurso.plan === 'premium' ? <Insignia tipo="premium">Premium</Insignia> : <Insignia tipo="neutro">Estándar</Insignia>)}
+          </div>
+        </div>
+        <button type="button" onClick={() => acciones.editar(fila.clase, fila.id)} aria-label={`Editar ${fila.titulo}`} title="Editar"
+                className={`${botonIconoAdmin} text-slate-600 hover:bg-slate-100`}><Pencil size={18} aria-hidden /></button>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Interruptor activo={fila.activo} procesando={acciones.estaProcesando(`activo-${fila.clase}-${fila.id}`)}
+                       onCambio={() => acciones.alternarActivo(fila.clase, fila.id)}
+                       etiqueta={`${fila.activo ? 'Pausar' : 'Activar'} ${fila.titulo}`} />
+          {servicio && (
+            <button type="button" disabled={acciones.estaProcesando(`premium-${fila.id}`)}
+                    onClick={() => acciones.alternarPremium(fila.id)}
+                    className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+              {fila.recurso.plan === 'premium' ? 'Quitar Premium' : 'Marcar Premium'}
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AsociarPublicacion clase={fila.clase} id={fila.id} titulo={fila.titulo} acciones={acciones} />
+          <button type="button" onClick={() => setConfirmando((actual) => !actual)} aria-label={`Eliminar ${fila.titulo}`}
+                  className="grid h-9 w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={17} aria-hidden /></button>
+        </div>
+      </div>
+      {confirmando && (
+        <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-rose-50 p-3">
+          <span className="text-sm font-semibold text-slate-800">¿Eliminar esta publicación?</span>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setConfirmando(false)} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-white">Cancelar</button>
+            <button type="button" disabled={acciones.estaProcesando(`eliminar-${fila.clase}-${fila.id}`)}
+                    onClick={() => acciones.eliminar(fila.clase, fila.id)}
+                    className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
+              {acciones.estaProcesando(`eliminar-${fila.clase}-${fila.id}`) && <Spinner />} Eliminar
+            </button>
+          </div>
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -556,9 +854,11 @@ function Moderacion({ datos, acciones }) {
 
 function SeccionUsuarios({ datos, acciones, estado, onEstado }) {
   const { usuarios, profesionales, clasificados } = datos;
+  const [filtro, setFiltro] = useState('todos');
+  const [crearAbierto, setCrearAbierto] = useState(false);
   const publicacionesDe = (u) => ({
-    servicios: profesionales.filter((p) => p.propietario === u.nombre),
-    productos: clasificados.filter((c) => c.propietario === u.nombre),
+    servicios: profesionales.filter((p) => p.propietarioId === u.id),
+    productos: clasificados.filter((c) => c.vendedorId === u.id),
   });
   const seleccionado = estado.usuarioId ? usuarios.find((u) => u.id === estado.usuarioId) : null;
 
@@ -567,69 +867,167 @@ function SeccionUsuarios({ datos, acciones, estado, onEstado }) {
                            acciones={acciones} onVolver={() => onEstado({ usuarioId: null })} />;
   }
 
+  const busqueda = sinTildes(estado.busqueda);
+  const usuariosFiltrados = usuarios.filter((u) => {
+    const texto = sinTildes(`${u.nombre} ${u.email}`);
+    if (busqueda && !texto.includes(busqueda)) return false;
+    const { servicios, productos } = publicacionesDe(u);
+    if (filtro === 'servicios' && servicios.length === 0) return false;
+    if (filtro === 'productos' && productos.length === 0) return false;
+    if (filtro === 'admins' && !u.esAdmin) return false;
+    return true;
+  });
+  const filtros = [
+    ['todos', 'Todos'],
+    ['servicios', 'Con servicios'],
+    ['productos', 'Con productos'],
+    ['admins', 'Admins'],
+  ];
+
   return (
-    <>
-      <section aria-label="Usuarios registrados">
-        <h2 className="mb-2 font-bold text-slate-900">Usuarios registrados ({usuarios.length})</h2>
-        <ul className="space-y-2">
-          {usuarios.map((u) => {
+    <section aria-label="Usuarios y perfiles" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">{usuariosFiltrados.length} de {usuarios.length} cuentas</p>
+        <button type="button" onClick={() => setCrearAbierto(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 font-semibold text-white shadow-sm shadow-rose-600/25 hover:bg-rose-700">
+          <UserPlus size={17} aria-hidden /> Crear cuenta
+        </button>
+      </div>
+      <BuscadorAdmin valor={estado.busqueda} onCambio={(busquedaNueva) => onEstado({ busqueda: busquedaNueva })}
+                     placeholder="Buscar por nombre o Gmail" />
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {filtros.map(([id, etiqueta]) => (
+          <button key={id} type="button" onClick={() => setFiltro(id)}
+                  className={`shrink-0 rounded-full border px-3.5 py-2 text-sm font-medium transition ${
+                    filtro === id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}>
+            {etiqueta}
+          </button>
+        ))}
+      </div>
+      {usuariosFiltrados.length ? (
+        <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {usuariosFiltrados.map((u) => {
             const { servicios, productos } = publicacionesDe(u);
-            const total = servicios.length + productos.length;
+            const iniciales = u.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase() || '?';
             return (
               <li key={u.id}>
                 <button type="button" onClick={() => onEstado({ usuarioId: u.id })}
-                        className="flex w-full items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white p-3 text-left active:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-                  <span className="min-w-0">
-                    <span className="block truncate font-bold text-slate-900">{u.nombre}</span>
-                    <span className="block truncate text-sm text-slate-500">{u.email}</span>
-                    <span className="block text-xs text-slate-500">Alta: {formatoFecha(u.alta)} · {total} {total === 1 ? 'publicación' : 'publicaciones'}</span>
+                        className="group flex h-full w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 font-bold text-rose-700">{iniciales}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-bold text-slate-900">{u.nombre}</span>
+                      {u.esAdmin && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">Admin</span>}
+                    </span>
+                    <span className="mt-1 flex items-center gap-1.5 truncate text-sm text-slate-500"><Mail size={13} aria-hidden />{u.email}</span>
+                    <span className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
+                      <span className="rounded-lg bg-slate-100 px-2 py-1">{servicios.length} {servicios.length === 1 ? 'servicio' : 'servicios'}</span>
+                      <span className="rounded-lg bg-slate-100 px-2 py-1">{productos.length} {productos.length === 1 ? 'producto' : 'productos'}</span>
+                    </span>
                   </span>
-                  {u.suspendido && <Insignia tipo="alerta">Suspendido</Insignia>}
                 </button>
               </li>
             );
           })}
         </ul>
-      </section>
-      <Moderacion datos={datos} acciones={acciones} />
-    </>
+      ) : (
+        <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No encontramos cuentas con esos filtros.</p>
+      )}
+      {crearAbierto && <ModalCrearCuenta onCerrar={() => setCrearAbierto(false)} onCrear={acciones.crearCuenta} />}
+    </section>
   );
 }
 
 export default function PanelAdmin({ estado, onEstado, datos, acciones, aviso, onVolver }) {
-  const tab = estado?.tab ?? 'resumen';
+  const tabSolicitado = estado?.tab;
+  const tab = SECCIONES_ADMIN.some(([id]) => id === tabSolicitado) ? tabSolicitado : 'usuarios';
+  const seccionActual = SECCIONES_ADMIN.find(([id]) => id === tab) ?? SECCIONES_ADMIN[0];
+  const descripciones = {
+    usuarios: 'Gestioná cuentas, permisos y todas las publicaciones de cada perfil.',
+    servicios: 'Administrá servicios, propietarios, planes y disponibilidad.',
+    clasificados: 'Revisá las publicaciones de Compra / Venta, activas y pausadas.',
+    publicidad: 'Gestioná publicidades, vencimientos y rendimiento.',
+    actividad: 'Métricas, moderación y datos útiles para la comunidad.',
+  };
+  const seleccionar = (id) => onEstado({ tab: id, usuarioId: null, busqueda: '' });
+  const navegacion = (
+    <nav aria-label="Secciones del panel" className="flex gap-2 overflow-x-auto px-4 pb-3 md:block md:space-y-1 md:overflow-visible md:px-3 md:pb-0">
+      {SECCIONES_ADMIN.map(([id, texto, Icono]) => {
+        const activa = tab === id;
+        return (
+          <button key={id} type="button" onClick={() => seleccionar(id)} aria-current={activa ? 'page' : undefined}
+                  className={`flex shrink-0 items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium transition md:w-full ${
+                    activa ? 'border-slate-900 bg-slate-900 text-white shadow-sm' : 'border-transparent bg-white text-slate-600 hover:bg-slate-100 md:bg-transparent'
+                  }`}>
+            <Icono size={17} aria-hidden /> {texto}
+          </button>
+        );
+      })}
+    </nav>
+  );
 
   return (
-    <div className="min-h-screen bg-gray-50 text-slate-900">
-      <div className="sticky top-0 z-10 border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-2 px-4 py-3">
-          <h1 className="text-lg font-bold text-slate-900">Admin · Red Trejo</h1>
-          <button type="button" onClick={onVolver}
-                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-gray-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-800 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-            <ArrowLeft size={16} aria-hidden /> Volver a la app
+    <div className="min-h-screen bg-slate-50/70 text-slate-900 md:flex">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white md:hidden">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <img src="/icono.png?v=3" alt="" className="h-8 w-8 object-contain" />
+            <h1 className="truncate font-bold text-slate-900">Red Trejo · Admin</h1>
+          </div>
+          <button type="button" onClick={onVolver} aria-label="Volver a la app"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-slate-600 hover:bg-slate-100">
+            <ArrowLeft size={19} aria-hidden />
           </button>
         </div>
-        <nav aria-label="Secciones del panel" className="mx-auto max-w-md">
-          <div role="tablist" className="flex gap-2 overflow-x-auto px-4 pb-3 hide-scrollbar">
-            {SECCIONES_ADMIN.map(([id, texto]) => {
-              const activa = tab === id;
-              return (
-                <button key={id} type="button" role="tab" aria-selected={activa} onClick={() => onEstado({ tab: id, usuarioId: null })}
-                        className={`px-4 py-2 rounded-full border text-sm whitespace-nowrap ${activa ? 'border-blue-600 bg-blue-600 font-medium text-white' : 'border-gray-300 bg-white text-slate-800'}`}>
-                  {texto}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
-      </div>
+        {navegacion}
+      </header>
 
-      <main className="mx-auto max-w-md space-y-4 px-4 py-4 pb-20">
-        {tab === 'resumen' && <SeccionResumen datos={datos} />}
-        {tab === 'servicios' && <SeccionServicios datos={datos} acciones={acciones} estado={estado} onEstado={onEstado} />}
-        {tab === 'usuarios' && <SeccionUsuarios datos={datos} acciones={acciones} estado={estado} onEstado={onEstado} />}
-        {tab === 'publicidad' && <SeccionPublicidad datos={datos} acciones={acciones} />}
-        {tab === 'pueblo' && <SeccionPueblo datos={datos} acciones={acciones} />}
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-slate-200/90 bg-white px-3 py-5 md:fixed md:inset-y-0 md:flex">
+        <div>
+          <div className="mb-8 flex items-center gap-3 px-3">
+            <img src="/icono.png?v=3" alt="" className="h-10 w-10 object-contain" />
+            <h1 className="text-base font-bold tracking-tight text-slate-900">Red Trejo · Admin</h1>
+          </div>
+          {navegacion}
+        </div>
+        <button type="button" onClick={onVolver}
+                className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900">
+          <ArrowLeft size={17} aria-hidden /> Volver a la app
+        </button>
+      </aside>
+
+      <main className="min-w-0 flex-1 p-4 pb-24 md:ml-64 md:p-8">
+        <div className="mx-auto max-w-6xl space-y-6">
+          <header className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-rose-600">Panel de control</p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{seccionActual[1]}</h2>
+              <p className="mt-1 max-w-2xl text-sm text-slate-500">{descripciones[tab]}</p>
+            </div>
+            <div className="hidden md:block">
+              <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600">Obispo Trejo · Administración</span>
+            </div>
+          </header>
+
+          {tab === 'usuarios' && <SeccionUsuarios datos={datos} acciones={acciones} estado={estado} onEstado={onEstado} />}
+          {tab === 'servicios' && <SeccionServicios datos={datos} acciones={acciones} estado={estado} onEstado={onEstado} />}
+          {tab === 'clasificados' && <SeccionClasificados datos={datos} acciones={acciones} estado={estado} onEstado={onEstado} />}
+          {tab === 'publicidad' && <SeccionPublicidad datos={datos} acciones={acciones} />}
+          {tab === 'actividad' && (
+            <div className="space-y-6">
+              <SeccionResumen datos={datos} />
+              <Moderacion datos={datos} acciones={acciones} />
+              <section className="space-y-3">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">Utilidades del pueblo</h3>
+                  <p className="text-sm text-slate-500">Información visible en la aplicación.</p>
+                </div>
+                <SeccionPueblo datos={datos} acciones={acciones} />
+              </section>
+            </div>
+          )}
+        </div>
       </main>
 
       <NotificacionToast mensaje={aviso} />

@@ -179,6 +179,7 @@ public class ClasificadoService {
                 Boolean.TRUE.equals(c.getActivo()),
                 c.getCreadoEn() != null ? c.getCreadoEn().format(FECHA_FMT) : null,
                 c.getUsuario().getNombre(),
+                c.getUsuario().getId(),
                 fotos.isEmpty() ? null : fotos.get(0),
                 fotos
         );

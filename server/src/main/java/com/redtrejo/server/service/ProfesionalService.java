@@ -253,6 +253,7 @@ public class ProfesionalService {
                 p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0,
                 Boolean.TRUE.equals(p.getActivo()),
                 p.getUsuario() != null ? p.getUsuario().getNombre() : null,
+                p.getUsuario() != null ? p.getUsuario().getId() : null,
                 fotos,
                 comentarios
         );
