@@ -3,6 +3,26 @@ import { Briefcase, LogOut, Pencil, Shield, Tag, Trash2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
+import useInstalarPwa from '../../hooks/useInstalarPwa';
+
+function OfertaInstalacion({ instalacion }) {
+  if (!instalacion.puedeInstalar && !instalacion.iosSafari) return null;
+
+  return (
+    <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-left">
+      {instalacion.puedeInstalar ? (
+        <button type="button" onClick={instalacion.instalar}
+                className="w-full text-left text-sm font-semibold text-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+          Instalar Red Trejo en tu celular
+        </button>
+      ) : (
+        <p className="text-sm text-slate-700">
+          En iPhone: tocá Compartir y elegí “Agregar a inicio”.
+        </p>
+      )}
+    </section>
+  );
+}
 
 const inicialesDe = (nombre = '') =>
   String(nombre).trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
@@ -197,6 +217,7 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, onLo
   const [iniciandoSesion, setIniciandoSesion] = useState(false);
   const [servidorDespertando, setServidorDespertando] = useState(false);
   const loginEnCurso = useRef(false);
+  const instalacion = useInstalarPwa();
 
   useEffect(() => {
     if (!iniciandoSesion) return undefined;
@@ -247,13 +268,21 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, onLo
             />
           )}
         </div>
+        <div className="mt-6 w-full max-w-sm">
+          <OfertaInstalacion instalacion={instalacion} />
+        </div>
       </section>
     );
   }
 
   return (
-    <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} onLogout={onLogout}
-                    onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} onMejorarPremium={onMejorarPremium} onAbrirAdmin={onAbrirAdmin} estaProcesando={estaProcesando} />
+    <>
+      <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} onLogout={onLogout}
+                      onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} onMejorarPremium={onMejorarPremium} onAbrirAdmin={onAbrirAdmin} estaProcesando={estaProcesando} />
+      <div className="px-4 pb-4">
+        <OfertaInstalacion instalacion={instalacion} />
+      </div>
+    </>
   );
 }
 
