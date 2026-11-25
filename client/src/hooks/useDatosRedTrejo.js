@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../services/api';
+
+const CLAVE_CACHE = 'redtrejo_cache_v1';
+
+function unicosPor(lista, clave) {
+  if (!Array.isArray(lista)) return [];
+  const vistos = new Set();
+  return lista.filter((item) => {
+    const id = clave(item);
+    if (vistos.has(id)) return false;
+    vistos.add(id);
+    return true;
+  });
+}
+
+function normalizarColectivos(datos) {
+  const colectivos = datos && typeof datos === 'object' ? datos : {};
+  return {
+    ...colectivos,
+    entrada: unicosPor(colectivos.entrada, (fila) => JSON.stringify([fila?.hora, fila?.origen])),
+    salida: unicosPor(colectivos.salida, (fila) => JSON.stringify([fila?.hora, fila?.destino])),
+  };
+}
+
+function normalizarEmergencias(lista) {
+  return unicosPor(lista, (emergencia) => JSON.stringify([emergencia?.nombre, emergencia?.telefono]));
+}
+
+function leerCache() {
+  try {
+    const raw = localStorage.getItem(CLAVE_CACHE);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarCache(datos) {
+  try {
+    localStorage.setItem(CLAVE_CACHE, JSON.stringify(datos));
+  } catch {
+    // Storage can be unavailable or full without blocking the application.
+  }
+}
+
+export default function useDatosRedTrejo({ onError }) {
+  const [cacheInicial] = useState(() => leerCache());
+  const [cargando, setCargando] = useState(() => !cacheInicial);
+  const [profesionales, setProfesionales] = useState(() => cacheInicial?.profesionales ?? []);
+  const [clasificados, setClasificados] = useState(() => cacheInicial?.clasificados ?? []);
+  const [patrocinios, setPatrocinios] = useState(() => cacheInicial?.patrocinios ?? []);
+  const [farmacia, setFarmacia] = useState(() => cacheInicial?.farmacia ?? null);
+  const [colectivos, actualizarColectivos] = useState(() => normalizarColectivos(cacheInicial?.colectivos));
+  const [emergencias, actualizarEmergencias] = useState(() => normalizarEmergencias(cacheInicial?.emergencias));
+  const onErrorRef = useRef(onError);
+  const setColectivos = useCallback((valor) => {
+    actualizarColectivos((actuales) => normalizarColectivos(
+      typeof valor === 'function' ? valor(actuales) : valor
+    ));
+  }, []);
+  const setEmergencias = useCallback((valor) => {
+    actualizarEmergencias((actuales) => normalizarEmergencias(
+      typeof valor === 'function' ? valor(actuales) : valor
+    ));
+  }, []);
+
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+
+  useEffect(() => {
+    async function cargarTodo() {
+      try {
+        const [pueblo, banners, profs, clas] = await Promise.all([
+          api.obtenerPueblo(),
+          api.obtenerBanners(),
+          api.obtenerProfesionales(),
+          api.obtenerClasificados(),
+        ]);
+        const profsAdaptados = profs.map((p) => ({
+          ...p,
+          disponibilidad: typeof p.disponibilidad === 'string' ? JSON.parse(p.disponibilidad) : p.disponibilidad,
+        }));
+        const clasAdaptados = clas.map((c) => ({ ...c, propietario: c.vendedor }));
+
+        if (pueblo?.farmacia) setFarmacia(pueblo.farmacia);
+        if (pueblo?.colectivos) setColectivos(pueblo.colectivos);
+        if (pueblo?.emergencias) setEmergencias(pueblo.emergencias);
+        setPatrocinios(banners);
+        setProfesionales(profsAdaptados);
+        setClasificados(clasAdaptados);
+
+        guardarCache({
+          farmacia: pueblo?.farmacia ?? null,
+          colectivos: normalizarColectivos(pueblo?.colectivos),
+          emergencias: normalizarEmergencias(pueblo?.emergencias),
+          patrocinios: banners,
+          profesionales: profsAdaptados,
+          clasificados: clasAdaptados,
+        });
+      } catch (err) {
+        console.error('Error cargando datos desde Spring Boot:', err);
+        onErrorRef.current?.();
+      } finally {
+        setCargando(false);
+      }
+    }
+
+    cargarTodo();
+  }, [setColectivos, setEmergencias]);
+
+  return {
+    cargando,
+    profesionales,
+    setProfesionales,
+    clasificados,
+    setClasificados,
+    patrocinios,
+    setPatrocinios,
+    farmacia,
+    setFarmacia,
+    colectivos,
+    setColectivos,
+    emergencias,
+    setEmergencias,
+  };
+}
