@@ -49,12 +49,12 @@ export function GrillaPopulares({ populares, seleccionada, onSeleccionar, onVerT
 }
 
 export function BarraInferior({ tabActivo, onTab, onPublicar }) {
-  const boton = 'flex flex-1 flex-col items-center gap-1 whitespace-nowrap px-1 text-[11px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
+  const boton = 'flex flex-1 flex-col items-center gap-1 whitespace-nowrap px-1 text-[11px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600';
   const tab = (id, Icono, texto) => {
     const activo = tabActivo === id;
     return (
       <button type="button" onClick={() => onTab(id)} aria-current={activo ? 'page' : undefined}
-              className={`${boton} ${activo ? 'text-blue-700' : 'text-slate-600'}`}>
+              className={`${boton} ${activo ? 'text-rose-600' : 'text-slate-500 hover:text-slate-700'}`}>
         <Icono size={24} aria-hidden strokeWidth={activo ? 2.5 : 2} />
         {texto}
       </button>
@@ -67,8 +67,8 @@ export function BarraInferior({ tabActivo, onTab, onPublicar }) {
          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
       {tab('servicios', Briefcase, 'Servicios')}
       {tab('clasificados', Tag, 'Compra / Venta')}
-      <button type="button" onClick={onPublicar} className={`${boton} text-blue-700`}>
-        <span className="grid h-6 w-10 place-items-center rounded-full bg-blue-600 text-white">
+      <button type="button" onClick={onPublicar} className={`${boton} text-rose-600`}>
+        <span className="grid h-6 w-10 place-items-center rounded-full bg-rose-600 text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700">
           <Plus size={20} aria-hidden strokeWidth={3} />
         </span>
         Publicar
