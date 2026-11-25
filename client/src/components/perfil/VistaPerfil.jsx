@@ -203,17 +203,19 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
         </button>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
-        <Resumen Icono={Briefcase} numero={resServicios.numero} etiqueta={resServicios.etiqueta} />
-        <Resumen Icono={Tag} numero={resProductos.numero} etiqueta={resProductos.etiqueta} />
+      <div className="space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
+        <div className="grid grid-cols-2 gap-3">
+          <Resumen Icono={Briefcase} numero={resServicios.numero} etiqueta={resServicios.etiqueta} />
+          <Resumen Icono={Tag} numero={resProductos.numero} etiqueta={resProductos.etiqueta} />
+        </div>
+
+        <div role="tablist" aria-label="Mis publicaciones" className="flex rounded-xl bg-gray-100 p-1">
+          {boton('servicios', 'Mis Servicios', misServicios.length)}
+          {boton('productos', 'Mis Productos', misProductos.length)}
+        </div>
       </div>
 
-      <div role="tablist" aria-label="Mis publicaciones" className="flex rounded-xl bg-gray-100 p-1">
-        {boton('servicios', 'Mis Servicios', misServicios.length)}
-        {boton('productos', 'Mis Productos', misProductos.length)}
-      </div>
-
-      <div role="tabpanel" id="perfil-panel" aria-labelledby={`perfil-tab-${pestana}`} className="space-y-3">
+      <div role="tabpanel" id="perfil-panel" aria-labelledby={`perfil-tab-${pestana}`} className="space-y-3 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
         {items.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-slate-600">
             {esServicios
@@ -221,7 +223,7 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
               : 'Todavía no vendés ningún producto. Tocá Publicar para sumar el primero.'}
           </p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="space-y-2 md:col-span-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
             {items.map((it, i) => (
               <TarjetaPublicacion key={it?.id ?? i} item={it} clase={clase} onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} estaProcesando={estaProcesando} />
             ))}
@@ -269,7 +271,7 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, onLo
     };
 
     return (
-      <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center">
+      <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center md:mx-auto md:my-8 md:min-h-[60vh] md:max-w-3xl md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-sm">
         <div className="grid h-20 w-20 place-items-center rounded-2xl bg-slate-900 text-3xl font-bold text-white" aria-hidden>RT</div>
         <h1 className="mt-4 text-3xl font-bold text-slate-900">Red Trejo</h1>
         <p className="mt-3 max-w-xs text-lg text-slate-700">

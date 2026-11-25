@@ -173,7 +173,7 @@ export default function DetalleClasificado({ datos, onVolver }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
         <div className="flex items-center justify-between gap-2 px-4">
           <button type="button" onClick={onVolver} autoFocus
@@ -240,7 +240,7 @@ export default function DetalleClasificado({ datos, onVolver }) {
           </div>
         )}
 
-        <div className="relative z-10 -mt-4 rounded-t-3xl bg-white px-4 pb-24 pt-5">
+        <div className="relative z-10 -mt-4 rounded-t-3xl bg-white px-4 pb-24 pt-5 md:pb-6">
           <div>
             <p className="text-2xl font-extrabold tabular-nums text-slate-900 sm:text-3xl">
               {formatearPrecio(datos.precio)}
@@ -289,7 +289,7 @@ export default function DetalleClasificado({ datos, onVolver }) {
       </main>
 
       {linkWa && (
-        <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+        <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md md:static md:border-t md:bg-slate-50/70 md:p-5 md:pb-5 md:backdrop-blur-none">
           <div className="mx-auto max-w-md">
             <a href={linkWa} target="_blank" rel="noopener noreferrer"
                className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3.5 text-lg font-bold text-white active:bg-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">

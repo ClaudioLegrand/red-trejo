@@ -19,9 +19,10 @@ function Marco({ titulo, textoGuardar, puedeGuardar, faltantes, onCancelar, onGu
   const textoAccion = subiendoFotos ? 'Subiendo fotos...' : guardando ? 'Guardando...' : textoGuardar;
   return (
     <div role="dialog" aria-modal="true" aria-label={titulo}
-         className="fixed inset-0 z-[80] bg-white overflow-y-auto overscroll-contain">
+         className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-white md:flex md:items-center md:justify-center md:bg-slate-950/40 md:p-6">
+      <div className="md:max-h-[90vh] md:w-full md:max-w-3xl md:overflow-y-auto md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-2xl">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
-        <div className="mx-auto grid max-w-md grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-2">
+        <div className="mx-auto grid max-w-md grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-2 md:max-w-none md:px-5">
           <button type="button" onClick={onCancelar} disabled={ocupado} autoFocus
                   className="h-11 justify-self-start rounded-full px-3 text-base font-semibold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
             Cancelar
@@ -37,14 +38,15 @@ function Marco({ titulo, textoGuardar, puedeGuardar, faltantes, onCancelar, onGu
         </div>
       </header>
 
-      <div className="mx-auto max-w-md space-y-4 p-4 pb-12">
+      <div className="mx-auto max-w-md space-y-4 p-4 pb-12 md:max-w-none md:p-6 md:pb-6">
         <p className={`text-sm ${puedeGuardar ? 'text-green-800' : 'text-slate-600'}`} role="status">
           {puedeGuardar ? 'Todo listo para guardar.' : `Para guardar falta: ${faltantes.join(', ')}. (* obligatorio)`}
         </p>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
-        <fieldset disabled={ocupado} className="space-y-4 disabled:opacity-70">
+        <fieldset disabled={ocupado} className="space-y-4 disabled:opacity-70 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
           {children}
         </fieldset>
+      </div>
       </div>
     </div>
   );

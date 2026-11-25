@@ -286,7 +286,7 @@ function DetallePublicidad({ datos, onVolver }) {
   const linkExterno = enlaces[0];
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
         <button type="button" onClick={onVolver} autoFocus
                 className="flex w-full items-center gap-3 px-4 py-4 text-lg font-bold text-slate-900 active:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
@@ -312,7 +312,7 @@ function DetallePublicidad({ datos, onVolver }) {
           </div>
         )}
 
-        <div className="relative z-10 -mt-4 rounded-t-3xl bg-white px-4 pb-24 pt-5">
+        <div className="relative z-10 -mt-4 rounded-t-3xl bg-white px-4 pb-24 pt-5 md:pb-6">
           <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
             Auspiciante · Comercio local
           </span>
@@ -351,7 +351,7 @@ function DetallePublicidad({ datos, onVolver }) {
       </main>
 
       {(linkWa || linkExterno) && (
-        <footer className="sticky bottom-0 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md">
+        <footer className="sticky bottom-0 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md md:static md:bg-slate-50/70 md:p-5 md:pb-5 md:backdrop-blur-none">
           <div className="mx-auto max-w-md">
             {linkWa ? (
               <a href={linkWa} target="_blank" rel="noopener noreferrer"
@@ -476,7 +476,7 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900">
+    <div className="flex min-h-screen flex-col bg-white text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
         <div className="flex items-center justify-between gap-2 px-4">
           <button type="button" onClick={onVolver} autoFocus
@@ -496,7 +496,7 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
           : <Portada imagenes={imagenes} nombre={nombre} clave={datos.id} />}
 
         <div className={esDestacado
-          ? 'relative z-10 -mt-5 space-y-6 rounded-t-3xl bg-white px-4 pb-6 pt-5 shadow-[0_-4px_18px_rgba(15,23,42,0.06)]'
+          ? 'relative z-10 -mt-5 space-y-6 rounded-t-3xl bg-white px-4 pb-6 pt-5 shadow-[0_-4px_18px_rgba(15,23,42,0.06)] md:shadow-none'
           : 'space-y-6 p-4'}>
           <div className="space-y-2">
             <h1 className="text-2xl font-bold">{nombre}</h1>
@@ -570,7 +570,7 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
       </main>
 
       {(linkWa || esProfesional) && (
-        <footer className={`sticky bottom-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+        <footer className={`sticky bottom-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:border-t md:bg-slate-50/70 md:p-5 md:pb-5 md:backdrop-blur-none ${
           esDestacado
             ? 'border-slate-200/70 bg-white/90 backdrop-blur-md'
             : 'border-gray-200 bg-white'}`}>

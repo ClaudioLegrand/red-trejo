@@ -12,7 +12,7 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
 
     const id = setInterval(() => {
       const el = pista.current;
-      if (!el || pausa.current) return;
+      if (!el || pausa.current || window.matchMedia('(min-width: 768px)').matches) return;
       const items = Array.from(el.children);
       const centro = el.scrollLeft + el.clientWidth / 2;
       let actual = 0;
@@ -36,14 +36,14 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
   return (
     <section aria-label="Comercios que auspician Red Trejo" className="pt-3">
       <div ref={pista} onTouchStart={pausar} onTouchEnd={reanudar} onMouseEnter={pausar} onMouseLeave={reanudar}
-           className="relative flex overflow-x-auto snap-x snap-mandatory hide-scrollbar gap-3 px-4 pb-2">
+           className="relative flex gap-3 overflow-x-auto snap-x snap-mandatory px-4 pb-2 hide-scrollbar md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-3">
         {banners.map((b) => (
           <button key={b.id} type="button"
                   onClick={() => {
                     api.registrarClicBanner(b.id).catch(() => {});
                     onAbrir(b);
                   }}
-                  className="snap-center min-w-[85%] sm:min-w-[300px] shrink-0 flex items-center gap-4 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-left shadow-sm active:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  className="snap-center min-w-[85%] shrink-0 flex items-center gap-4 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-left shadow-sm active:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 sm:min-w-[300px] md:min-w-0 md:w-full md:snap-none">
             <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-blue-700 text-center text-white">
               <span className="text-xl font-bold leading-none">{b.etiqueta}
                 <span className="mt-0.5 block text-[10px] font-medium">{b.sub}</span>

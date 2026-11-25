@@ -852,26 +852,57 @@ export default function Home() {
         : tabActivo === 'clasificados' ? 'fondo-clasificados' : ''
     }`}>
 
-      <header className="fixed top-0 z-50 w-full border-b border-slate-200/70 bg-white/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-md items-center justify-between gap-2 px-3 sm:px-4">
+      <header className="fixed top-0 z-50 w-full border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:sticky">
+        <div className="mx-auto flex h-16 max-w-md items-center justify-between gap-2 px-3 sm:px-4 md:max-w-6xl md:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <img src="/icono.png?v=3" alt="" className="h-9 w-9 shrink-0 object-contain" />
             <h1 className="truncate text-lg font-bold tracking-tight text-slate-900">Red Trejo</h1>
           </div>
+          <nav aria-label="Navegación principal" className="hidden items-center gap-1 md:flex">
+            {[
+              ['servicios', 'Servicios'],
+              ['clasificados', 'Compra / Venta'],
+              ['perfil', 'Perfil'],
+            ].map(([tab, etiqueta]) => {
+              const activa = tabActivo === tab;
+              return (
+                <button key={tab} type="button" onClick={() => cambiarTab(tab)} aria-current={activa ? 'page' : undefined}
+                        className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                          activa ? 'bg-rose-50 text-rose-600' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700'
+                        }`}>
+                  {etiqueta}
+                </button>
+              );
+            })}
+          </nav>
           <div className="flex shrink-0 items-center gap-2">
+            <button type="button" onClick={alPublicar}
+                    className="hidden items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-rose-600/25 transition hover:bg-rose-700 md:inline-flex">
+              <span aria-hidden className="text-lg leading-none">+</span> Publicar
+            </button>
             <button type="button" onClick={() => setPanel('colectivos')} aria-label="Horarios de colectivos"
-                    className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                    className="hidden h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 md:grid">
               <Bus size={19} aria-hidden />
             </button>
             <button type="button" onClick={() => setPanel('sos')} aria-label="Teléfonos de emergencia"
-                    className="grid h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+                    className="hidden h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 md:grid">
               <Siren size={19} aria-hidden />
             </button>
+            <div className="flex shrink-0 items-center gap-2 md:hidden">
+              <button type="button" onClick={() => setPanel('colectivos')} aria-label="Horarios de colectivos"
+                      className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                <Bus size={19} aria-hidden />
+              </button>
+              <button type="button" onClick={() => setPanel('sos')} aria-label="Teléfonos de emergencia"
+                      className="grid h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+                <Siren size={19} aria-hidden />
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-md pb-28 pt-16">
+      <div className="mx-auto max-w-md pb-28 pt-16 md:max-w-6xl md:px-6 md:pb-12 md:pt-6">
         {esPerfil ? (
           <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos}
                        onLogin={iniciarSesion} onLogout={cerrarSesion}
@@ -905,7 +936,9 @@ export default function Home() {
               )}
 
               {cargando && filtrados.length === 0 ? (
-                <ul aria-label="Cargando publicaciones" className={esServicios ? 'space-y-2 px-4' : 'grid grid-cols-2 gap-3 px-4'}>
+                <ul aria-label="Cargando publicaciones" className={esServicios
+                  ? 'space-y-2 px-4 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3'
+                  : 'grid grid-cols-2 gap-3 px-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3'}>
                   {[1, 2, 3, 4].map((n) => (
                     <li key={n} className={`animate-pulse rounded-2xl border border-gray-200 bg-white p-4 ${esServicios ? 'h-14' : 'h-56'}`}>
                       <div className="h-4 w-2/3 rounded bg-gray-200" />
@@ -923,7 +956,7 @@ export default function Home() {
                             {grupo.nombre}
                             <span className="font-medium text-slate-400">· {grupo.items.length}</span>
                           </h3>
-                          <ul className="space-y-3">
+                          <ul className="space-y-3 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3">
                             {grupo.itemsVisibles.map((item) => (
                               <li key={item.id}>{renderServicio(item)}</li>
                             ))}
@@ -933,7 +966,9 @@ export default function Home() {
                       {hayMas && <li ref={centinela} aria-hidden className="h-8" />}
                     </ul>
                   ) : (
-                    <ul className={esServicios ? 'space-y-3 px-4' : 'grid grid-cols-2 gap-3 px-4'}>
+                    <ul className={esServicios
+                      ? 'space-y-3 px-4 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3'
+                      : 'grid grid-cols-2 gap-3 px-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3'}>
                       {filtrados.slice(0, visibles).map((item) => (
                         <li key={item.id}>
                           {esServicios

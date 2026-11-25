@@ -3,7 +3,7 @@ import { Briefcase, ChevronRight, LayoutGrid, Package, Plus, Search, Tag, User, 
 
 export function Buscador({ valor, onCambio, placeholder }) {
   return (
-    <div className="relative px-4 pt-3">
+    <div className="relative px-4 pt-3 md:mx-auto md:max-w-2xl">
       <Search size={20} aria-hidden className="pointer-events-none absolute left-7 top-1/2 mt-1.5 -translate-y-1/2 text-slate-500" />
       <input type="text" value={valor} onChange={(e) => onCambio(e.target.value)}
              aria-label={placeholder} placeholder={placeholder}
@@ -23,7 +23,7 @@ export function GrillaPopulares({ populares, seleccionada, onSeleccionar, onVerT
   const base = 'flex h-full w-full flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-center active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
   return (
     <nav aria-label="Categorías populares" className="px-4 pt-3">
-      <ul className="grid grid-cols-4 gap-2">
+      <ul className="grid grid-cols-4 gap-2 md:grid-cols-8 md:gap-3">
         {populares.map((c) => {
           const Icono = c.Icono;
           const activa = seleccionada === c.slug;
@@ -63,7 +63,7 @@ export function BarraInferior({ tabActivo, onTab, onPublicar }) {
 
   return (
     <nav aria-label="Navegación principal"
-         className="fixed bottom-0 w-full bg-white border-t border-gray-200 z-50 flex justify-around py-3"
+         className="fixed bottom-0 z-50 flex w-full justify-around border-t border-gray-200 bg-white py-3 md:hidden"
          style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
       {tab('servicios', Briefcase, 'Servicios')}
       {tab('clasificados', Tag, 'Compra / Venta')}
@@ -91,8 +91,9 @@ export function HojaPublicar({ onElegir, onCerrar }) {
     <>
       <div className="fixed inset-0 bg-black/50 z-[60]" onClick={onCerrar} aria-hidden />
       <section role="dialog" aria-modal="true" aria-label="¿Qué querés publicar?"
-               className="fixed bottom-0 w-full bg-white rounded-t-2xl z-[70] p-6">
-        <div className="mx-auto max-w-md space-y-3" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+               onClick={(event) => event.stopPropagation()}
+               className="fixed bottom-0 z-[70] w-full rounded-t-2xl bg-white p-6 md:bottom-auto md:left-1/2 md:top-1/2 md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:shadow-2xl">
+        <div className="mx-auto max-w-md space-y-3 md:max-w-lg" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="mx-auto h-1.5 w-10 rounded-full bg-gray-300" aria-hidden />
           <h2 className="pb-1 text-center text-xl font-bold text-slate-900">¿Qué querés publicar?</h2>
 

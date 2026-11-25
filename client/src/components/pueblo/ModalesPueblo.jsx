@@ -15,10 +15,10 @@ export function Hoja({ titulo, subtitulo, Icono, tono = 'azul', onCerrar, childr
   }, [onCerrar]);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center" onClick={onCerrar}>
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center md:items-center md:p-4" onClick={onCerrar}>
       <section role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} ref={ref}
                onClick={(e) => e.stopPropagation()}
-               className="max-h-[85vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-8 shadow-2xl outline-none sm:rounded-3xl">
+               className="max-h-[85vh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-8 shadow-2xl outline-none sm:rounded-3xl md:max-w-lg md:rounded-3xl">
         <div className="mb-5 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             {Icono && (
