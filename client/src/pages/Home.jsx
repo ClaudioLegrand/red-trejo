@@ -21,6 +21,10 @@ import VistaPerfil from '../components/perfil/VistaPerfil';
 import PanelAdmin from '../components/admin/PanelAdmin';
 import { FormularioServicio, FormularioProducto } from '../components/servicios/FormulariosPublicacion';
 
+const esProfesionalDestacado = (profesional) => (
+  profesional?.verificado === true || profesional?.plan === 'premium'
+);
+
 export default function Home() {
   const { estaProcesando, ejecutar } = useEstadoCarga();
   const [usuario, setUsuario] = useState(() => {
@@ -409,9 +413,49 @@ export default function Home() {
       return palabras.every((w) => texto.includes(w));
     });
     return [...base].sort(tabDatos === 'servicios'
-      ? (a, b) => (b.plan === 'premium') - (a.plan === 'premium') || (b.promedio ?? 0) - (a.promedio ?? 0)
+      ? (a, b) => Number(esProfesionalDestacado(b)) - Number(esProfesionalDestacado(a))
+        || (b.promedio ?? 0) - (a.promedio ?? 0)
       : (a, b) => String(b.fecha ?? '').localeCompare(String(a.fecha ?? '')));
   }, [itemsTab, tabDatos, categoriaSel, busqueda]);
+
+  const gruposServicios = useMemo(() => {
+    if (tabDatos !== 'servicios' || categoriaSel) return [];
+
+    const porCategoria = new Map();
+    filtrados.forEach((profesional) => {
+      const slug = profesional.categoriaSlug || 'sin-categoria';
+      if (!porCategoria.has(slug)) {
+        porCategoria.set(slug, {
+          nombre: seccion.porSlug[slug]?.nombre || profesional.categoria || 'Otros servicios',
+          items: [],
+        });
+      }
+      porCategoria.get(slug).items.push(profesional);
+    });
+
+    return [...porCategoria.entries()]
+      .map(([slug, grupo]) => ({
+        slug,
+        nombre: grupo.nombre,
+        tieneDestacado: grupo.items.some(esProfesionalDestacado),
+        items: [...grupo.items].sort((a, b) => (
+          Number(esProfesionalDestacado(b)) - Number(esProfesionalDestacado(a))
+          || (b.promedio ?? 0) - (a.promedio ?? 0)
+        )),
+      }))
+      .sort((a, b) => Number(b.tieneDestacado) - Number(a.tieneDestacado)
+        || a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+  }, [tabDatos, categoriaSel, filtrados, seccion]);
+
+  const gruposServiciosVisibles = useMemo(() => {
+    return gruposServicios.map((grupo, indice) => {
+      const offset = gruposServicios.slice(0, indice)
+        .reduce((cantidad, anterior) => cantidad + anterior.items.length, 0);
+      const cantidadVisible = Math.max(0, Math.min(grupo.items.length, visibles - offset));
+      const itemsVisibles = grupo.items.slice(0, cantidadVisible);
+      return itemsVisibles.length ? { ...grupo, itemsVisibles } : null;
+    }).filter(Boolean);
+  }, [gruposServicios, visibles]);
 
   const conteos = useMemo(() => {
     const c = {};
@@ -625,6 +669,9 @@ export default function Home() {
   const hayBusqueda = busqueda.trim().length > 0;
   const esServicios = tabDatos === 'servicios';
   const botonIcono = 'grid h-10 w-10 place-items-center rounded-full border border-gray-300 text-slate-800 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
+  const renderServicio = (item) => (
+    <TarjetaProfesional profesional={conCategoria('servicios', item)} onAbrir={(p) => abrir('profesional', p.id)} />
+  );
 
   return (
     <div className="min-h-screen bg-gray-50 text-slate-900">
@@ -699,18 +746,35 @@ export default function Home() {
                 </ul>
               ) : (
                 <>
-                  <ul className={esServicios ? 'space-y-2 px-4' : 'grid grid-cols-2 gap-3 px-4'}>
-                    {filtrados.slice(0, visibles).map((item) => (
-                      <li key={item.id}>
-                        {esServicios ? (
-                          <TarjetaProfesional profesional={conCategoria('servicios', item)} onAbrir={(p) => abrir('profesional', p.id)} />
-                        ) : (
-                          <TarjetaClasificado clasificado={conCategoria('clasificados', item)} onAbrir={(c) => abrir('clasificado', c.id)} />
-                        )}
-                      </li>
-                    ))}
-                    {hayMas && <li ref={centinela} aria-hidden className="col-span-2 h-8" />}
-                  </ul>
+                  {esServicios && !categoriaSel ? (
+                    <ul className="space-y-6 px-4">
+                      {gruposServiciosVisibles.map((grupo) => (
+                        <li key={grupo.slug}>
+                          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-700">
+                            {grupo.nombre}
+                            <span className="font-medium text-slate-400">· {grupo.items.length}</span>
+                          </h3>
+                          <ul className="space-y-3">
+                            {grupo.itemsVisibles.map((item) => (
+                              <li key={item.id}>{renderServicio(item)}</li>
+                            ))}
+                          </ul>
+                        </li>
+                      ))}
+                      {hayMas && <li ref={centinela} aria-hidden className="h-8" />}
+                    </ul>
+                  ) : (
+                    <ul className={esServicios ? 'space-y-3 px-4' : 'grid grid-cols-2 gap-3 px-4'}>
+                      {filtrados.slice(0, visibles).map((item) => (
+                        <li key={item.id}>
+                          {esServicios
+                            ? renderServicio(item)
+                            : <TarjetaClasificado clasificado={conCategoria('clasificados', item)} onAbrir={(c) => abrir('clasificado', c.id)} />}
+                        </li>
+                      ))}
+                      {hayMas && <li ref={centinela} aria-hidden className="col-span-2 h-8" />}
+                    </ul>
+                  )}
 
                   {filtrados.length === 0 && (
                     <p className="mx-4 rounded-xl border border-gray-200 bg-white p-5 text-center text-slate-700">

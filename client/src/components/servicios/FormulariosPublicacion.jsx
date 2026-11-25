@@ -292,7 +292,10 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
       </SeccionForm>
 
       <SeccionForm numero={4} titulo="Imágenes">
-        <ZonaFotos fotos={fotos} onCambio={setFotos} max={1} textoSubir="Subir foto principal (Atrae más clientes)" onSubiendoCambio={setSubiendoFotos} />
+        <p className="text-sm text-slate-600">
+          La foto se guarda en tu perfil. La portada visual en el listado está disponible para profesionales verificados/Premium.
+        </p>
+        <ZonaFotos fotos={fotos} onCambio={setFotos} max={1} textoSubir="Subir foto del perfil" onSubiendoCambio={setSubiendoFotos} />
       </SeccionForm>
 
       <section aria-label="Opciones Premium" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">

@@ -7,3 +7,47 @@
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+.borde-dorado-animado {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 2px;
+  border-radius: 1rem;
+  background: #fbbf24;
+}
+
+.borde-dorado-animado::before {
+  position: absolute;
+  z-index: 0;
+  inset: -100%;
+  content: "";
+  background: conic-gradient(
+    from 0deg,
+    #fbbf24 0deg 145deg,
+    #f59e0b 160deg 195deg,
+    #fffbeb 205deg 218deg,
+    #fbbf24 232deg 360deg
+  );
+  animation: borde-dorado-gira 7s linear infinite;
+}
+
+.borde-dorado-animado__contenido {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: calc(1rem - 2px);
+  background: #fff;
+}
+
+@keyframes borde-dorado-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .borde-dorado-animado::before {
+    animation-play-state: paused;
+  }
+}

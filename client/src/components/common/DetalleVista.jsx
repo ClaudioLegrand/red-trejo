@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { ArrowLeft, BadgeCheck, Clock, MapPin, MessageCircle, Phone, Star } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, Clock, MapPin, MessageCircle, Phone, Star } from 'lucide-react';
 import { linkWhatsApp, formatearPrecio } from '../../utils/formatos';
+import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
 import Spinner from './Spinner';
 import Estrellas from '../servicios/Estrellas';
 
-const COLORES = ['bg-slate-700', 'bg-emerald-700', 'bg-blue-700', 'bg-amber-700', 'bg-rose-700', 'bg-indigo-700'];
+const COLORES_PORTADA_SIMPLE = ['bg-slate-700', 'bg-emerald-700', 'bg-blue-700', 'bg-amber-700', 'bg-rose-700', 'bg-indigo-700'];
 
-const iniciales = (nombre = '') =>
-  String(nombre).trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
-
-const colorDe = (clave) =>
-  COLORES[[...String(clave ?? '')].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORES.length];
+const colorPortadaSimple = (clave) =>
+  COLORES_PORTADA_SIMPLE[[...String(clave ?? '')].reduce((suma, letra) => suma + letra.charCodeAt(0), 0) % COLORES_PORTADA_SIMPLE.length];
 
 const fechaCorta = (f) => {
   const [y, m, d] = String(f ?? '').slice(0, 10).split('-').map(Number);
@@ -29,6 +27,33 @@ function EstrellasFijas({ valor = 0, size = 16 }) {
   );
 }
 
+function CalificacionCompacta({ profesional }) {
+  const promedio = Number(profesional.promedio) || 0;
+  const total = Number(profesional.totalVotos) || 0;
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-semibold text-slate-800">
+      <Star size={15} aria-hidden className="fill-amber-400 text-amber-500" />
+      {promedio.toFixed(1)} · {total} {total === 1 ? 'reseña' : 'reseñas'}
+    </span>
+  );
+}
+
+function BloqueInformacion({ Icono, titulo, children }) {
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
+      <div className="flex items-start gap-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-blue-700 shadow-sm">
+          <Icono size={18} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="mb-1 text-sm font-bold text-slate-900">{titulo}</h2>
+          {children}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Portada({ imagenes, nombre, clave }) {
   if (imagenes.length > 0) {
     return (
@@ -41,13 +66,59 @@ function Portada({ imagenes, nombre, clave }) {
     );
   }
   return (
-    <div className={`flex h-40 items-center justify-center ${colorDe(clave ?? nombre)}`} aria-hidden>
-      <span className="text-5xl font-bold text-white">{iniciales(nombre)}</span>
+    <div className={`flex h-40 items-center justify-center ${colorPortadaSimple(clave ?? nombre)}`} aria-hidden>
+      <span className="text-5xl font-bold text-white">{inicialesProfesional(nombre)}</span>
     </div>
   );
 }
 
-function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onIniciarSesion }) {
+function PortadaProfesionalVerificado({ imagenes, nombre, identificador }) {
+  const [indiceActivo, setIndiceActivo] = useState(0);
+  const [imagenFallida, setImagenFallida] = useState(false);
+  const imagen = imagenes[indiceActivo];
+
+  const seleccionarImagen = (indice) => {
+    setIndiceActivo(indice);
+    setImagenFallida(false);
+  };
+
+  return (
+    <div>
+      <div className={`relative aspect-[16/10] overflow-hidden ${fondoProfesionalPorId(identificador ?? nombre)}`}>
+        {imagen && !imagenFallida ? (
+          <img src={imagen} alt={`${nombre}, foto ${indiceActivo + 1}`}
+               onError={() => setImagenFallida(true)}
+               className="h-full w-full object-cover" />
+        ) : (
+          <div aria-hidden className="grid h-full w-full place-items-center">
+            <span className="grid h-20 w-20 place-items-center rounded-full border border-white/30 bg-white/20 text-2xl font-bold text-white shadow-sm backdrop-blur-sm">
+              {inicialesProfesional(nombre)}
+            </span>
+          </div>
+        )}
+        {imagen && !imagenFallida && (
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950/45 to-transparent" />
+        )}
+      </div>
+      {imagenes.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto px-4 py-3" aria-label="Fotos del profesional">
+          {imagenes.map((src, indice) => (
+            <button key={`${src}-${indice}`} type="button"
+                    aria-label={`Ver foto ${indice + 1} de ${imagenes.length}`}
+                    aria-pressed={indiceActivo === indice}
+                    onClick={() => seleccionarImagen(indice)}
+                    className={`h-14 w-16 shrink-0 overflow-hidden rounded-xl border-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                      indiceActivo === indice ? 'border-blue-600' : 'border-slate-200'}`}>
+              <img src={src} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onIniciarSesion, moderno = false }) {
   const [escribiendo, setEscribiendo] = useState(false);
   const [puntaje, setPuntaje] = useState(0);
   const [hover, setHover] = useState(0);
@@ -88,7 +159,10 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
         <h2 id="titulo-resenas" className="text-lg font-bold">Reseñas de Vecinos</h2>
         {!escribiendo && (
           <button type="button" onClick={usuario ? abrir : onIniciarSesion}
-                  className="shrink-0 rounded-full border border-slate-800 px-4 py-2 text-center text-sm font-semibold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  className={`shrink-0 rounded-full px-4 py-2 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                    moderno
+                      ? 'border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100'
+                      : 'border border-slate-800 text-slate-900 active:bg-gray-100'}`}>
             {usuario ? 'Dejar una reseña' : 'Iniciá sesión para reseñar'}
           </button>
         )}
@@ -150,13 +224,23 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
           ) : (
             <ul className="space-y-2">
               {lista.map((c, i) => (
-                <li key={c.id ?? i} className="rounded-xl border border-gray-200 bg-white p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate font-semibold text-slate-900">{c.nombre || 'Vecino anónimo'}</span>
-                    {fechaCorta(c.fecha) && <span className="shrink-0 text-xs text-slate-500">{fechaCorta(c.fecha)}</span>}
+                <li key={c.id ?? i} className={`rounded-2xl border bg-white p-3 ${
+                  moderno ? 'border-slate-200/80 shadow-sm' : 'border-gray-200 rounded-xl'}`}>
+                  <div className="flex items-start gap-3">
+                    {moderno && (
+                      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-700">
+                        {inicialesProfesional(c.nombre || 'Vecino anónimo')}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-semibold text-slate-900">{c.nombre || 'Vecino anónimo'}</span>
+                        {fechaCorta(c.fecha) && <span className="shrink-0 text-xs text-slate-500">{fechaCorta(c.fecha)}</span>}
+                      </div>
+                      <EstrellasFijas valor={c.calificacion} size={16} />
+                      {c.texto && <p className="mt-1.5 leading-relaxed text-slate-700">{c.texto}</p>}
+                    </div>
                   </div>
-                  <EstrellasFijas valor={c.calificacion} size={16} />
-                  {c.texto && <p className="mt-1.5 leading-relaxed text-slate-700">{c.texto}</p>}
                 </li>
               ))}
             </ul>
@@ -175,7 +259,7 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   const esProfesional = !esPublicidad && !esClasificado;
   const nombre = (esPublicidad ? datos.anunciante : esClasificado ? datos.titulo : datos.nombre)
     || (esClasificado ? 'Sin título' : 'Sin nombre');
-  const esPremium = esProfesional && datos.plan === 'premium';
+  const esDestacado = esProfesional && (datos.plan === 'premium' || datos.verificado === true);
 
   const imagenes = esPublicidad
     ? [datos.imagen].filter(Boolean)
@@ -185,7 +269,7 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
     ? linkWhatsApp(datos.whatsapp, `Hola ${nombre}, vi la promoción en Red Trejo y quiero aprovecharla.`)
     : esClasificado
       ? linkWhatsApp(datos.whatsapp, `Hola, vi tu publicación "${nombre}" en Red Trejo y me interesa.`)
-      : esPremium
+      : esDestacado
         ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
         : null;
 
@@ -201,9 +285,13 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
       </header>
 
       <main className="flex-1">
-        <Portada imagenes={imagenes} nombre={nombre} clave={datos.id} />
+        {esDestacado
+          ? <PortadaProfesionalVerificado imagenes={imagenes} nombre={nombre} identificador={datos.id ?? nombre} />
+          : <Portada imagenes={imagenes} nombre={nombre} clave={datos.id} />}
 
-        <div className="space-y-6 p-4">
+        <div className={esDestacado
+          ? 'relative z-10 -mt-5 space-y-6 rounded-t-3xl bg-white px-4 pb-6 pt-5 shadow-[0_-4px_18px_rgba(15,23,42,0.06)]'
+          : 'space-y-6 p-4'}>
           <div className="space-y-2">
             {esPublicidad && datos.etiqueta && (
               <span className="inline-flex rounded-full bg-blue-700 px-3 py-1 text-sm font-bold text-white">
@@ -213,7 +301,11 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
             {esClasificado && <p className="text-3xl font-bold">{formatearPrecio(datos.precio)}</p>}
             <h1 className={esClasificado ? 'text-xl font-semibold' : 'text-2xl font-bold'}>{nombre}</h1>
             {esPublicidad && datos.titulo && <p className="text-lg text-slate-700">{datos.titulo}</p>}
-            {!esPublicidad && datos.categoria && <p className="text-slate-600">{datos.categoria}</p>}
+            {!esPublicidad && datos.categoria && (
+              esDestacado
+                ? <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">{datos.categoria}</span>
+                : <p className="text-slate-600">{datos.categoria}</p>
+            )}
 
             {esClasificado && (
               <div className="flex flex-wrap items-center gap-2">
@@ -230,32 +322,43 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
               </div>
             )}
 
-            {esPremium && datos.verificado && (
+            {esDestacado && datos.verificado === true && (
               <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">
                 <BadgeCheck size={14} aria-hidden /> Profesional verificado
               </span>
             )}
-            {esProfesional && (
+            {esDestacado && (
+              <div><CalificacionCompacta profesional={datos} /></div>
+            )}
+            {esProfesional && !esDestacado && (
               <div><Estrellas promedio={Number(datos.promedio) || 0} total={Number(datos.totalVotos) || 0} size={20} /></div>
             )}
           </div>
 
           {datos.descripcion && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold">
-                {esPublicidad ? 'Sobre la promoción' : esClasificado ? 'Descripción' : 'Sobre el servicio'}
-              </h2>
-              <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
-            </section>
+            esDestacado
+              ? <BloqueInformacion Icono={BriefcaseBusiness} titulo="Sobre el servicio">
+                  <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
+                </BloqueInformacion>
+              : <section>
+                  <h2 className="mb-1 text-sm font-semibold">
+                    {esPublicidad ? 'Sobre la promoción' : esClasificado ? 'Descripción' : 'Sobre el servicio'}
+                  </h2>
+                  <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
+                </section>
           )}
 
           {esProfesional && datos.horarios && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold">Horarios de atención</h2>
-              <p className="flex items-start gap-2 text-slate-700">
-                <Clock size={18} aria-hidden className="mt-0.5 shrink-0" /> {datos.horarios}
-              </p>
-            </section>
+            esDestacado
+              ? <BloqueInformacion Icono={Clock} titulo="Horarios de atención">
+                  <p className="leading-relaxed text-slate-700">{datos.horarios}</p>
+                </BloqueInformacion>
+              : <section>
+                  <h2 className="mb-1 text-sm font-semibold">Horarios de atención</h2>
+                  <p className="flex items-start gap-2 text-slate-700">
+                    <Clock size={18} aria-hidden className="mt-0.5 shrink-0" /> {datos.horarios}
+                  </p>
+                </section>
           )}
 
           {esProfesional && datos.urgencias24 && (
@@ -265,12 +368,16 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
           )}
 
           {esProfesional && datos.direccion && (
-            <section>
-              <h2 className="mb-1 text-sm font-semibold">Dirección</h2>
-              <p className="flex items-start gap-2 text-slate-700">
-                <MapPin size={18} aria-hidden className="mt-0.5 shrink-0" /> {datos.direccion}
-              </p>
-            </section>
+            esDestacado
+              ? <BloqueInformacion Icono={MapPin} titulo="Dirección">
+                  <p className="leading-relaxed text-slate-700">{datos.direccion}</p>
+                </BloqueInformacion>
+              : <section>
+                  <h2 className="mb-1 text-sm font-semibold">Dirección</h2>
+                  <p className="flex items-start gap-2 text-slate-700">
+                    <MapPin size={18} aria-hidden className="mt-0.5 shrink-0" /> {datos.direccion}
+                  </p>
+                </section>
           )}
 
           {esClasificado && (datos.vendedor || fechaCorta(datos.fecha)) && (
@@ -291,13 +398,16 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
 
           {esProfesional && (
             <ResenasVecinos profesionalId={datos.id} comentarios={datos.comentarios} onResena={onResena}
-                            usuario={usuario} onIniciarSesion={onIniciarSesion} />
+                            usuario={usuario} onIniciarSesion={onIniciarSesion} moderno={esDestacado} />
           )}
         </div>
       </main>
 
       {(linkWa || esProfesional) && (
-        <footer className="sticky bottom-0 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <footer className={`sticky bottom-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] ${
+          esDestacado
+            ? 'border-slate-200/70 bg-white/90 backdrop-blur-md'
+            : 'border-gray-200 bg-white'}`}>
           {linkWa ? (
             <a href={linkWa} target="_blank" rel="noopener noreferrer"
                className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-4 text-lg font-bold text-white active:bg-green-700">
