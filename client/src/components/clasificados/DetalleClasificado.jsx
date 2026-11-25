@@ -136,10 +136,14 @@ export default function DetalleClasificado({ datos, onVolver }) {
   }, [avisoCompartir]);
 
   const compartir = async () => {
-    const url = window.location.href;
+    const url = `${window.location.origin}/?producto=${encodeURIComponent(datos.id)}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: nombre, url });
+        await navigator.share({
+          title: nombre,
+          text: datos.descripcion || `Mirá "${nombre}" en Compra / Venta de Red Trejo.`,
+          url,
+        });
         return;
       } catch (error) {
         if (error?.name === 'AbortError') return;
@@ -161,7 +165,7 @@ export default function DetalleClasificado({ datos, onVolver }) {
         campo.remove();
         if (!copiado) throw new Error('No se pudo copiar el enlace');
       }
-      setAvisoCompartir('Enlace copiado');
+      setAvisoCompartir('Enlace del producto copiado');
     } catch (error) {
       console.error('No se pudo compartir el producto:', error);
       setAvisoCompartir('No se pudo copiar el enlace');

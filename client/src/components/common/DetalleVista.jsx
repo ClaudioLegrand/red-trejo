@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, BadgeCheck, BriefcaseBusiness, Check, Clock, Copy, ExternalLink, MapPin,
-  MessageCircle, Phone, Star, Store,
+  MessageCircle, Phone, Share2, Star, Store,
 } from 'lucide-react';
 import { linkWhatsApp } from '../../utils/formatos';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
@@ -374,9 +374,14 @@ function DetallePublicidad({ datos, onVolver }) {
 export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesion }) {
   const [telefonoCopiado, setTelefonoCopiado] = useState(false);
   const [errorCopiar, setErrorCopiar] = useState(false);
+  const [avisoCompartir, setAvisoCompartir] = useState('');
   const temporizadorCopiado = useRef(null);
+  const temporizadorCompartir = useRef(null);
 
-  useEffect(() => () => window.clearTimeout(temporizadorCopiado.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(temporizadorCopiado.current);
+    window.clearTimeout(temporizadorCompartir.current);
+  }, []);
 
   if (!datos || typeof datos !== 'object') return null;
   if (tipo === 'clasificado') {
@@ -395,6 +400,45 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   const linkWa = esDestacado
     ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
     : null;
+
+  const compartir = async () => {
+    const url = `${window.location.origin}/?servicio=${encodeURIComponent(datos.id)}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: nombre,
+          text: datos.descripcion || `Mirá el servicio de ${nombre} en Red Trejo.`,
+          url,
+        });
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const campo = document.createElement('textarea');
+        campo.value = url;
+        campo.setAttribute('readonly', '');
+        campo.style.position = 'fixed';
+        campo.style.opacity = '0';
+        document.body.appendChild(campo);
+        campo.select();
+        const copiado = document.execCommand('copy');
+        campo.remove();
+        if (!copiado) throw new Error('No se pudo copiar el enlace');
+      }
+      setAvisoCompartir('Enlace del servicio copiado');
+      window.clearTimeout(temporizadorCompartir.current);
+      temporizadorCompartir.current = window.setTimeout(() => setAvisoCompartir(''), 2200);
+    } catch (error) {
+      console.error('No se pudo compartir el servicio:', error);
+      setAvisoCompartir('No se pudo copiar el enlace');
+    }
+  };
 
   const copiarTelefono = async () => {
     const telefono = String(datos.telefono);
@@ -434,10 +478,16 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900">
       <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
-        <button type="button" onClick={onVolver} autoFocus
-                className="flex w-full items-center gap-3 px-4 py-4 text-lg font-bold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-          <ArrowLeft size={26} aria-hidden /> Volver
-        </button>
+        <div className="flex items-center justify-between gap-2 px-4">
+          <button type="button" onClick={onVolver} autoFocus
+                  className="flex items-center gap-3 py-4 text-lg font-bold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+            <ArrowLeft size={26} aria-hidden /> Volver
+          </button>
+          <button type="button" onClick={compartir}
+                  className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+            <Share2 size={17} aria-hidden /> Compartir
+          </button>
+        </div>
       </header>
 
       <main className="flex-1">
@@ -556,6 +606,11 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
             </div>
           )}
         </footer>
+      )}
+      {avisoCompartir && (
+        <p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
+          {avisoCompartir}
+        </p>
       )}
     </div>
   );

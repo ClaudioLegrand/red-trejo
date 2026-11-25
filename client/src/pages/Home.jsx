@@ -1,5 +1,5 @@
 // src/pages/Home.jsx
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bus, Siren } from 'lucide-react';
 import { api } from '../services/api';
 import { BarraInferior, Buscador, GrillaPopulares, HojaPublicar } from '../components/common/ControlesHome';
@@ -60,6 +60,7 @@ export default function Home() {
   const centinela = useRef(null);
   const scrollGuardado = useRef(0);
   const scrollAdmin = useRef(0);
+  const enlaceDirectoProcesado = useRef(false);
 
   const estadoNavegacion = {
     tabActivo,
@@ -89,6 +90,63 @@ export default function Home() {
       usuarioId: estado.admin?.usuarioId ?? null,
     }));
   });
+
+  const abrirEnlaceDirecto = (tipo, item) => {
+    setTabActivo(tipo === 'clasificado' ? 'clasificados' : 'servicios');
+    setVistaActual({ tipo, id: item.id });
+    scrollGuardado.current = 0;
+  };
+
+  useEffect(() => {
+    if (enlaceDirectoProcesado.current) return;
+    const parametros = new URLSearchParams(window.location.search);
+    const productoId = parametros.get('producto');
+    const servicioId = parametros.get('servicio');
+
+    if (!productoId && !servicioId) {
+      enlaceDirectoProcesado.current = true;
+      return;
+    }
+    if (cargando) return;
+
+    const producto = productoId
+      ? clasificados.find((item) => String(item.id) === productoId)
+      : null;
+    const servicio = !producto && servicioId
+      ? profesionales.find((item) => String(item.id) === servicioId)
+      : null;
+
+    enlaceDirectoProcesado.current = true;
+    if (producto) {
+      startTransition(() => abrirEnlaceDirecto('clasificado', producto));
+    } else if (servicio) {
+      startTransition(() => abrirEnlaceDirecto('profesional', servicio));
+    } else {
+      parametros.delete('producto');
+      parametros.delete('servicio');
+      const busqueda = parametros.toString();
+      const url = `${window.location.pathname}${busqueda ? `?${busqueda}` : ''}${window.location.hash}`;
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, [cargando, clasificados, profesionales]);
+
+  useLayoutEffect(() => {
+    if (!enlaceDirectoProcesado.current) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('producto');
+    url.searchParams.delete('servicio');
+    if (vistaActual?.tipo === 'clasificado') {
+      url.searchParams.set('producto', String(vistaActual.id));
+    } else if (vistaActual?.tipo === 'profesional') {
+      url.searchParams.set('servicio', String(vistaActual.id));
+    }
+    const busqueda = url.searchParams.toString();
+    const siguienteUrl = `${url.pathname}${busqueda ? `?${busqueda}` : ''}${url.hash}`;
+    const actualUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (siguienteUrl !== actualUrl) {
+      window.history.replaceState(window.history.state, '', siguienteUrl);
+    }
+  }, [vistaActual]);
 
   const cargarDatosAdmin = async () => {
     try {
