@@ -26,6 +26,15 @@ public interface ProfesionalRepository extends JpaRepository<Profesional, Intege
         SELECT p FROM Profesional p
         JOIN FETCH p.categoria
         LEFT JOIN FETCH p.usuario
+        WHERE p.usuario.id = :usuarioId
+        ORDER BY p.id DESC
+    """)
+    List<Profesional> findByUsuarioIdConRelaciones(@Param("usuarioId") Integer usuarioId);
+
+    @Query("""
+        SELECT p FROM Profesional p
+        JOIN FETCH p.categoria
+        LEFT JOIN FETCH p.usuario
         WHERE p.id = :id
     """)
     Optional<Profesional> findByIdConRelaciones(@Param("id") Integer id);

@@ -3,6 +3,8 @@ import {
   ArrowLeft, ChevronLeft, ChevronRight, Expand, MapPin, MessageCircle, Share2, X,
 } from 'lucide-react';
 import { formatearPrecio, linkWhatsApp } from '../../utils/formatos';
+import { SECCIONES } from '../../utils/catalogo';
+import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import { inicialesProfesional } from '../../utils/visualProfesional';
 import PortadaClasificado from './PortadaClasificado';
 
@@ -104,9 +106,11 @@ export default function DetalleClasificado({ datos, onVolver }) {
   const [fotoActiva, setFotoActiva] = useState(imagenes[0] ?? null);
   const [visorAbierto, setVisorAbierto] = useState(false);
   const [avisoCompartir, setAvisoCompartir] = useState('');
-  const nombre = datos.titulo || 'Sin título';
-  const categoria = datos.categoria || '';
+  const textoTitulo = separarRubroDelTitulo(datos.titulo);
+  const nombre = textoTitulo.titulo || 'Sin título';
+  const categoria = textoTitulo.rubro || datos.categoria || '';
   const vendedor = datos.vendedor || 'Un vecino';
+  const ubicacion = String(datos.barrio ?? '').trim();
   const fecha = fechaCorta(datos.fecha);
   const indiceActivo = Math.max(0, imagenes.indexOf(fotoActiva));
   const imagenPrincipal = imagenes[indiceActivo];
@@ -198,6 +202,7 @@ export default function DetalleClasificado({ datos, onVolver }) {
                 imagen={imagenPrincipal}
                 titulo={nombre}
                 categoria={categoria}
+                categoriaPersonalizada={Boolean(textoTitulo.rubro) || !SECCIONES.clasificados.porSlug[datos.categoriaSlug]}
                 identificador={datos.id ?? nombre}
                 proporciones="h-full"
                 ajusteImagen="object-contain"
@@ -217,6 +222,7 @@ export default function DetalleClasificado({ datos, onVolver }) {
           <PortadaClasificado
             titulo={nombre}
             categoria={categoria}
+            categoriaPersonalizada={Boolean(textoTitulo.rubro) || !SECCIONES.clasificados.porSlug[datos.categoriaSlug]}
             identificador={datos.id ?? nombre}
             proporciones="h-72 sm:h-80"
           />
@@ -260,12 +266,14 @@ export default function DetalleClasificado({ datos, onVolver }) {
                   {datos.estado === 'nuevo' ? 'Nuevo' : 'Usado'}
                 </span>
               )}
-              {datos.barrio && (
-                <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                  <MapPin size={14} aria-hidden /> {datos.barrio}
-                </span>
-              )}
             </div>
+            {ubicacion && (
+              <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-600">
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin size={15} aria-hidden /> {ubicacion}
+                </span>
+              </div>
+            )}
           </div>
 
           {datos.descripcion && (

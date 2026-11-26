@@ -23,7 +23,7 @@ public record ProfesionalRequest(
         @Size(max = 1500)
         String descripcion,
 
-        @Size(max = 150)
+        @Size(max = 120)
         String direccion,
 
         @Size(max = 120)
@@ -37,5 +37,8 @@ public record ProfesionalRequest(
         Boolean activo,
 
         @Size(max = 5)
-        List<@Size(max = 500) String> fotos
+        List<@Size(max = 500) String> fotos,
+
+        @Size(max = 60)
+        String categoriaNombre
 ) {}

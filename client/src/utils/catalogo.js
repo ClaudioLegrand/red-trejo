@@ -102,14 +102,17 @@ export const mensajeGuardado = (activo, edicion) => (edicion
 
 export const normalizar = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-export const conCategoria = (tab, item) => ({ ...item, categoria: SECCIONES[tab].porSlug[item.categoriaSlug]?.nombre ?? '' });
+export const conCategoria = (tab, item) => ({
+  ...item,
+  categoria: SECCIONES[tab].porSlug[item.categoriaSlug]?.nombre ?? item.categoria ?? '',
+});
 
 export const textoBuscable = (tab, item) => {
   const cat = SECCIONES[tab].porSlug[item.categoriaSlug];
   const partes = tab === 'servicios'
     ? [item.nombre, item.descripcion]
     : [item.titulo, item.descripcion, item.barrio, item.estado];
-  return normalizar([...partes, cat?.nombre, cat?.grupo, ...(cat?.claves ?? [])].join(' '));
+  return normalizar([...partes, item.categoria, cat?.nombre, cat?.grupo, ...(cat?.claves ?? [])].join(' '));
 };
 
 /* ═════════ COMPONENTES DEL HOME ═════════ */

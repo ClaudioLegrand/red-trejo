@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/+$/, '');
 
 async function request(ruta, opciones = {}) {
   const token = localStorage.getItem('redtrejo_token');
@@ -33,6 +33,7 @@ export const api = {
   obtenerProfesionales: () => request('/profesionales'),
   obtenerProfesional: (id) => request(`/profesionales/${id}`),
   obtenerClasificados: () => request('/clasificados'),
+  obtenerPerfil: () => request('/perfil'),
 
   // Servicios / Profesionales
   crearProfesional: (datos) =>

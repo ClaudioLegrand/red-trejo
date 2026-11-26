@@ -4,6 +4,7 @@ import {
   MessageCircle, Phone, Share2, Star, Store,
 } from 'lucide-react';
 import { linkWhatsApp } from '../../utils/formatos';
+import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
 import DetalleClasificado from '../clasificados/DetalleClasificado';
 import Spinner from './Spinner';
@@ -392,7 +393,10 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   }
 
   const esProfesional = true;
-  const nombre = datos.nombre || 'Sin nombre';
+  const textoTitulo = separarRubroDelTitulo(datos.nombre);
+  const nombre = textoTitulo.titulo || 'Sin nombre';
+  const categoriaVisible = textoTitulo.rubro || datos.categoria;
+  const ubicacion = String(datos.direccion ?? '').trim();
   const esDestacado = esProfesional && (datos.plan === 'premium' || datos.verificado === true);
 
   const imagenes = [...new Set([...(Array.isArray(datos.fotos) ? datos.fotos : []), datos.imagen].filter(Boolean))].slice(0, 3);
@@ -500,10 +504,10 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
           : 'space-y-6 p-4'}>
           <div className="space-y-2">
             <h1 className="text-2xl font-bold">{nombre}</h1>
-            {datos.categoria && (
+            {categoriaVisible && (
               esDestacado
-                ? <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">{datos.categoria}</span>
-                : <p className="text-slate-600">{datos.categoria}</p>
+                ? <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">{categoriaVisible}</span>
+                : <p className="text-slate-600">{categoriaVisible}</p>
             )}
 
             {esDestacado && datos.verificado === true && (
@@ -549,15 +553,16 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
             </p>
           )}
 
-          {esProfesional && datos.direccion && (
+          {esProfesional && ubicacion && (
             esDestacado
               ? <BloqueInformacion Icono={MapPin} titulo="Dirección">
-                  <p className="leading-relaxed text-slate-700">{datos.direccion}</p>
+                  <p className="leading-relaxed text-slate-700">{ubicacion}</p>
                 </BloqueInformacion>
               : <section>
                   <h2 className="mb-1 text-sm font-semibold">Dirección</h2>
                   <p className="flex items-start gap-2 text-slate-700">
-                    <MapPin size={18} aria-hidden className="mt-0.5 shrink-0" /> {datos.direccion}
+                    <MapPin size={18} aria-hidden className="mt-0.5 shrink-0" />
+                    {ubicacion}
                   </p>
                 </section>
           )}

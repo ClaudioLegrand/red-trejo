@@ -28,7 +28,7 @@ public class ProfesionalService {
     private final ProfesionalRepository profesionalRepository;
     private final ProfesionalFotoRepository fotoRepository;
     private final CalificacionRepository calificacionRepository;
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaService categoriaService;
     private final UsuarioRepository usuarioRepository;
     private final EntityManager entityManager;
     private final ApplicationEventPublisher eventPublisher;
@@ -37,7 +37,7 @@ public class ProfesionalService {
             ProfesionalRepository profesionalRepository,
             ProfesionalFotoRepository fotoRepository,
             CalificacionRepository calificacionRepository,
-            CategoriaRepository categoriaRepository,
+            CategoriaService categoriaService,
             UsuarioRepository usuarioRepository,
             EntityManager entityManager,
             ApplicationEventPublisher eventPublisher
@@ -45,7 +45,7 @@ public class ProfesionalService {
         this.profesionalRepository = profesionalRepository;
         this.fotoRepository = fotoRepository;
         this.calificacionRepository = calificacionRepository;
-        this.categoriaRepository = categoriaRepository;
+        this.categoriaService = categoriaService;
         this.usuarioRepository = usuarioRepository;
         this.entityManager = entityManager;
         this.eventPublisher = eventPublisher;
@@ -94,8 +94,8 @@ public class ProfesionalService {
     public ProfesionalDto crear(ProfesionalRequest req, Integer usuarioId) {
         Usuario usuario = obtenerUsuarioAutenticado(usuarioId);
 
-        Categoria cat = categoriaRepository.findByTipoAndSlug("servicio", req.categoriaSlug())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de servicio no válida"));
+        Categoria cat = categoriaService.obtenerParaPublicacion(
+                "servicio", req.categoriaSlug(), req.categoriaNombre(), "Categoría de servicio no válida");
 
         Profesional p = new Profesional();
         p.setUsuario(usuario);
@@ -119,8 +119,8 @@ public class ProfesionalService {
 
         verificarPermiso(p, actual);
 
-        Categoria cat = categoriaRepository.findByTipoAndSlug("servicio", req.categoriaSlug())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de servicio no válida"));
+        Categoria cat = categoriaService.obtenerParaPublicacion(
+                "servicio", req.categoriaSlug(), req.categoriaNombre(), "Categoría de servicio no válida");
 
         p.setCategoria(cat);
         aplicarDatos(p, req);

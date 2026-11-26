@@ -15,6 +15,7 @@ import {
   POR_PAGINA, SECCIONES, conCategoria, hoyLocal,
   mensajeGuardado, normalizar, textoBuscable,
 } from '../utils/catalogo';
+import { separarRubroDelTitulo } from '../utils/textoPublicacion';
 import { useEstadoCarga } from '../hooks/useEstadoCarga';
 import useDatosRedTrejo from '../hooks/useDatosRedTrejo';
 import useHistorialNavegacion from '../hooks/useHistorialNavegacion';
@@ -42,6 +43,8 @@ export default function Home() {
   const [publicarAbierto, setPublicarAbierto] = useState(false);
   const [avisoPerfil, setAvisoPerfil] = useState('');
   const [toast, setToast] = useState('');
+  const [serviciosPerfil, setServiciosPerfil] = useState([]);
+  const [productosPerfil, setProductosPerfil] = useState([]);
   const {
     cargando, profesionales, setProfesionales, clasificados, setClasificados,
     patrocinios, setPatrocinios, farmacia, setFarmacia, colectivos,
@@ -61,6 +64,29 @@ export default function Home() {
   const scrollGuardado = useRef(0);
   const scrollAdmin = useRef(0);
   const enlaceDirectoProcesado = useRef(false);
+
+  useEffect(() => {
+    let vigente = true;
+    const token = localStorage.getItem('redtrejo_token');
+    if (!usuario?.id || !token) return undefined;
+
+    api.obtenerPerfil()
+      .then((perfil) => {
+        if (!vigente) return;
+        if (!Array.isArray(perfil.servicios) || !Array.isArray(perfil.productos)) return;
+        setServiciosPerfil(perfil.servicios.map((p) => ({
+          ...p,
+          disponibilidad: typeof p.disponibilidad === 'string' ? JSON.parse(p.disponibilidad) : p.disponibilidad,
+        })));
+        setProductosPerfil(perfil.productos);
+      })
+      .catch((err) => {
+        console.error('Error cargando publicaciones del perfil:', err);
+        if (vigente) setToast('No se pudieron cargar tus publicaciones');
+      });
+
+    return () => { vigente = false; };
+  }, [usuario]);
 
   const estadoNavegacion = {
     tabActivo,
@@ -186,8 +212,12 @@ export default function Home() {
     if (!vistaActual) return null;
     const { tipo, id } = vistaActual;
     if (tipo === 'categorias' || tipo === 'admin') return {};
-    if (tipo === 'form-servicio') return id == null ? {} : (profesionales.find((x) => x.id === id) ?? null);
-    if (tipo === 'form-producto') return id == null ? {} : (clasificados.find((x) => x.id === id) ?? null);
+    if (tipo === 'form-servicio') {
+      return id == null ? {} : (profesionales.find((x) => x.id === id) ?? serviciosPerfil.find((x) => x.id === id) ?? null);
+    }
+    if (tipo === 'form-producto') {
+      return id == null ? {} : (clasificados.find((x) => x.id === id) ?? productosPerfil.find((x) => x.id === id) ?? null);
+    }
     if (tipo === 'publicidad') return patrocinios.find((x) => x.id === id) ?? null;
     if (tipo === 'clasificado') {
       const c = clasificados.find((x) => x.id === id);
@@ -195,7 +225,7 @@ export default function Home() {
     }
     const p = profesionales.find((x) => x.id === id);
     return p ? conCategoria('servicios', p) : null;
-  }, [vistaActual, profesionales, clasificados, patrocinios]);
+  }, [vistaActual, profesionales, clasificados, patrocinios, serviciosPerfil, productosPerfil]);
   const enOtraVista = Boolean(vistaActual && datosVista);
 
   const abrir = async (tipo, id) => {
@@ -289,6 +319,8 @@ export default function Home() {
     localStorage.removeItem('redtrejo_token');
     localStorage.removeItem('redtrejo_usuario');
     setUsuario(null);
+    setServiciosPerfil([]);
+    setProductosPerfil([]);
     setPublicarAbierto(false);
   };
 
@@ -306,6 +338,7 @@ export default function Home() {
   const guardarServicio = async (v, id) => {
     const payload = {
       categoriaSlug: v.categoriaSlug,
+      categoriaNombre: v.categoriaNombre || null,
       nombre: v.nombre,
       telefono: v.telefono,
       whatsapp: v.telefono,
@@ -338,8 +371,15 @@ export default function Home() {
         fotos: v.foto ? [v.foto] : guardado.fotos ?? [],
       };
 
-      if (id != null) setProfesionales((l) => l.map((p) => (p.id === id ? { ...p, ...adaptado } : p)));
+      if (id != null) setProfesionales((l) => l.some((p) => p.id === id)
+        ? l.map((p) => (p.id === id ? { ...p, ...adaptado } : p))
+        : adaptado.activo ? [adaptado, ...l] : l);
       else setProfesionales((l) => [adaptado, ...l]);
+      if (adaptado.propietarioId === usuario?.id) {
+        setServiciosPerfil((l) => id != null && l.some((p) => p.id === id)
+          ? l.map((p) => (p.id === id ? { ...p, ...adaptado } : p))
+          : [adaptado, ...l]);
+      }
 
       setToast(mensajeGuardado(v.activo, id != null));
       registrar(`${id != null ? 'Servicio editado' : 'Nuevo servicio publicado'}: ${v.nombre}`);
@@ -355,10 +395,12 @@ export default function Home() {
   const guardarProducto = async (v, id) => {
     const payload = {
       categoriaSlug: v.categoriaSlug,
+      categoriaNombre: v.categoriaNombre || null,
       titulo: v.titulo,
       precio: v.precio,
       estado: v.estado,
       descripcion: v.descripcion || null,
+      barrio: v.barrio || null,
       whatsapp: v.telefono || null,
       activo: Boolean(v.activo),
       fotos: Array.isArray(v.fotos) ? v.fotos : [],
@@ -385,8 +427,15 @@ export default function Home() {
         fotos: v.fotos.length ? v.fotos : guardado.fotos ?? [],
       };
 
-      if (id != null) setClasificados((l) => l.map((c) => (c.id === id ? { ...c, ...adaptado } : c)));
+      if (id != null) setClasificados((l) => l.some((c) => c.id === id)
+        ? l.map((c) => (c.id === id ? { ...c, ...adaptado } : c))
+        : adaptado.activo ? [adaptado, ...l] : l);
       else setClasificados((l) => [adaptado, ...l]);
+      if (adaptado.vendedorId === usuario?.id) {
+        setProductosPerfil((l) => id != null && l.some((c) => c.id === id)
+          ? l.map((c) => (c.id === id ? { ...c, ...adaptado } : c))
+          : [adaptado, ...l]);
+      }
 
       setToast(mensajeGuardado(v.activo, id != null));
       registrar(`${id != null ? 'Producto editado' : 'Producto publicado'}: ${v.titulo}`);
@@ -400,35 +449,44 @@ export default function Home() {
   };
 
   /* ── Perfil: lo que el usuario tiene publicado ── */
-  const filasServicios = useMemo(() => (!usuario ? [] : profesionales
-    .filter((p) => p.propietarioId === usuario.id || (!p.propietarioId && p.propietario === usuario.nombre))
+  const filasServicios = useMemo(() => (!usuario ? [] : serviciosPerfil
     .map((p) => {
       const cat = SECCIONES.servicios.porSlug[p.categoriaSlug];
-      return { id: p.id, titulo: p.nombre || 'Sin nombre', detalle: cat?.nombre ?? '',
+      const titulo = separarRubroDelTitulo(p.nombre);
+      return { id: p.id, titulo: titulo.titulo || 'Sin nombre', detalle: titulo.rubro || cat?.nombre || p.categoria || '',
                imagen: Array.isArray(p.fotos) ? p.fotos[0] : undefined, Icono: cat?.Icono, esGratis: p.plan !== 'premium',
                activo: p.activo === true };
     })),
-  [usuario, profesionales]);
+  [usuario, serviciosPerfil]);
 
-  const filasProductos = useMemo(() => (!usuario ? [] : clasificados
-    .filter((c) => c.vendedorId === usuario.id || (!c.vendedorId && c.propietario === usuario.nombre))
-    .map((c) => ({ id: c.id, titulo: c.titulo || 'Sin título',
-                   detalle: `${formatearPrecio(c.precio)}${c.estado ? ` · ${c.estado === 'nuevo' ? 'Nuevo' : 'Usado'}` : ''}`,
+  const filasProductos = useMemo(() => (!usuario ? [] : productosPerfil
+    .map((c) => {
+      const titulo = separarRubroDelTitulo(c.titulo);
+      return { id: c.id, titulo: titulo.titulo || 'Sin título',
+                   detalle: `${titulo.rubro ? `${titulo.rubro} · ` : ''}${formatearPrecio(c.precio)}${c.estado ? ` · ${c.estado === 'nuevo' ? 'Nuevo' : 'Usado'}` : ''}`,
                    imagen: c.imagen ?? (Array.isArray(c.fotos) ? c.fotos[0] : undefined),
-                   Icono: SECCIONES.clasificados.porSlug[c.categoriaSlug]?.Icono, activo: c.activo === true }))),
-  [usuario, clasificados]);
+                   Icono: SECCIONES.clasificados.porSlug[c.categoriaSlug]?.Icono, activo: c.activo === true };
+    })),
+  [usuario, productosPerfil]);
 
   const alternarActivo = async (clase, id) => {
     return ejecutar(`activo-${clase}-${id}`, async () => {
-      const actual = (clase === 'servicio' ? profesionales : clasificados).find((x) => x.id === id);
+      const actual = (clase === 'servicio' ? profesionales : clasificados).find((x) => x.id === id)
+        ?? (clase === 'servicio' ? serviciosPerfil : productosPerfil).find((x) => x.id === id);
       const nuevoValor = !actual?.activo;
       try {
         if (clase === 'servicio') {
           await api.cambiarActivoProfesional(id, nuevoValor);
-          setProfesionales((l) => l.map((x) => (x.id === id ? { ...x, activo: nuevoValor } : x)));
+          setProfesionales((l) => l.some((x) => x.id === id)
+            ? l.map((x) => (x.id === id ? { ...x, activo: nuevoValor } : x))
+            : nuevoValor ? [actual, ...l] : l);
+          setServiciosPerfil((l) => l.map((x) => (x.id === id ? { ...x, activo: nuevoValor } : x)));
         } else {
           await api.cambiarActivoClasificado(id, nuevoValor);
-          setClasificados((l) => l.map((x) => (x.id === id ? { ...x, activo: nuevoValor } : x)));
+          setClasificados((l) => l.some((x) => x.id === id)
+            ? l.map((x) => (x.id === id ? { ...x, activo: nuevoValor } : x))
+            : nuevoValor ? [actual, ...l] : l);
+          setProductosPerfil((l) => l.map((x) => (x.id === id ? { ...x, activo: nuevoValor } : x)));
         }
         setToast(nuevoValor ? 'Publicación activada: ya se ve en Red Trejo' : 'Publicación pausada: ya no se ve en Red Trejo');
         registrar(`${clase === 'servicio' ? 'Servicio' : 'Producto'} ${nuevoValor ? 'activado' : 'pausado'}: ${actual?.nombre ?? actual?.titulo ?? ''}`);
@@ -442,14 +500,17 @@ export default function Home() {
 
   const eliminarPublicacion = async (clase, id) => {
     return ejecutar(`eliminar-${clase}-${id}`, async () => {
-      const quitada = (clase === 'servicio' ? profesionales : clasificados).find((x) => x.id === id);
+      const quitada = (clase === 'servicio' ? profesionales : clasificados).find((x) => x.id === id)
+        ?? (clase === 'servicio' ? serviciosPerfil : productosPerfil).find((x) => x.id === id);
       try {
         if (clase === 'servicio') {
           await api.eliminarProfesional(id);
           setProfesionales((l) => l.filter((p) => p.id !== id));
+          setServiciosPerfil((l) => l.filter((p) => p.id !== id));
         } else {
           await api.eliminarClasificado(id);
           setClasificados((l) => l.filter((c) => c.id !== id));
+          setProductosPerfil((l) => l.filter((c) => c.id !== id));
         }
         registrar(`${clase === 'servicio' ? 'Servicio' : 'Producto'} eliminado: ${quitada?.nombre ?? quitada?.titulo ?? ''}`);
         setToast('Publicación eliminada');
@@ -801,7 +862,12 @@ export default function Home() {
   };
   const datosAdmin = {
     usuarios, profesionales, clasificados, patrocinios, registros, farmacia, colectivos, emergencias,
-    hoy: hoyLocal(), nombreCategoria: (slug) => SECCIONES.servicios.porSlug[slug]?.nombre ?? '',
+    hoy: hoyLocal(), nombreCategoria: (slug) => (
+      SECCIONES.servicios.porSlug[slug]?.nombre
+      ?? profesionales.find((p) => p.categoriaSlug === slug)?.categoria
+      ?? clasificados.find((c) => c.categoriaSlug === slug)?.categoria
+      ?? ''
+    ),
   };
   const cambiarEstadoAdmin = (parche) => {
     setAdmin((a) => ({ ...a, ...parche }));

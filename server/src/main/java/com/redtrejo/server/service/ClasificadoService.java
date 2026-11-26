@@ -6,7 +6,6 @@ import com.redtrejo.server.entity.Categoria;
 import com.redtrejo.server.entity.Clasificado;
 import com.redtrejo.server.entity.ClasificadoFoto;
 import com.redtrejo.server.entity.Usuario;
-import com.redtrejo.server.repository.CategoriaRepository;
 import com.redtrejo.server.repository.ClasificadoFotoRepository;
 import com.redtrejo.server.repository.ClasificadoRepository;
 import com.redtrejo.server.repository.UsuarioRepository;
@@ -32,20 +31,20 @@ public class ClasificadoService {
 
     private final ClasificadoRepository clasificadoRepository;
     private final ClasificadoFotoRepository fotoRepository;
-    private final CategoriaRepository categoriaRepository;
+    private final CategoriaService categoriaService;
     private final UsuarioRepository usuarioRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public ClasificadoService(
             ClasificadoRepository clasificadoRepository,
             ClasificadoFotoRepository fotoRepository,
-            CategoriaRepository categoriaRepository,
+            CategoriaService categoriaService,
             UsuarioRepository usuarioRepository,
             ApplicationEventPublisher eventPublisher
     ) {
         this.clasificadoRepository = clasificadoRepository;
         this.fotoRepository = fotoRepository;
-        this.categoriaRepository = categoriaRepository;
+        this.categoriaService = categoriaService;
         this.usuarioRepository = usuarioRepository;
         this.eventPublisher = eventPublisher;
     }
@@ -71,8 +70,8 @@ public class ClasificadoService {
     public ClasificadoDto crear(ClasificadoRequest req, Integer usuarioId) {
         Usuario usuario = obtenerUsuarioAutenticado(usuarioId);
 
-        Categoria cat = categoriaRepository.findByTipoAndSlug("clasificado", req.categoriaSlug())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría no válida"));
+        Categoria cat = categoriaService.obtenerParaPublicacion(
+                "clasificado", req.categoriaSlug(), req.categoriaNombre(), "Categoría no válida");
 
         Clasificado c = new Clasificado();
         c.setUsuario(usuario);
@@ -95,8 +94,8 @@ public class ClasificadoService {
 
         verificarPermiso(c, actual);
 
-        Categoria cat = categoriaRepository.findByTipoAndSlug("clasificado", req.categoriaSlug())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoría de clasificado no válida"));
+        Categoria cat = categoriaService.obtenerParaPublicacion(
+                "clasificado", req.categoriaSlug(), req.categoriaNombre(), "Categoría de clasificado no válida");
 
         c.setCategoria(cat);
         aplicarDatos(c, req);

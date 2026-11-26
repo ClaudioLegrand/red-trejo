@@ -1,10 +1,42 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Star, X } from 'lucide-react';
 import { subirImagen } from '../../services/cloudinary';
+import { guardarTituloConRubro, longitudMaximaTitulo, separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
 
-const entrada = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600';
+const entrada = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-600';
+const OTRA_CATEGORIA = '__otra__';
+const clasesEntrada = (error) => `${entrada}${error ? ' border-rose-400 ring-2 ring-rose-500/15' : ''}`;
+
+function limpiarTelefono(valor) {
+  return String(valor ?? '').replace(/\D/g, '');
+}
+
+function enfocarPrimerCampo(ids) {
+  const campo = document.getElementById(ids[0]);
+  if (!campo) return;
+  campo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const enfocables = campo.matches('input, textarea, select, button')
+    ? campo
+    : campo.querySelector('input, textarea, select, button');
+  enfocables?.focus({ preventScroll: true });
+}
+
+function useAvisoValidacion() {
+  const [aviso, setAviso] = useState('');
+  const temporizador = useRef(null);
+
+  useEffect(() => () => window.clearTimeout(temporizador.current), []);
+
+  const avisar = () => {
+    setAviso('Completá los campos marcados con *');
+    window.clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(() => setAviso(''), 2400);
+  };
+
+  return [aviso, avisar];
+}
 
 function telefonoValido(t) {
   let d = String(t ?? '').replace(/\D/g, '');
@@ -14,7 +46,7 @@ function telefonoValido(t) {
   return d.length === 10;
 }
 
-function Marco({ titulo, textoGuardar, puedeGuardar, faltantes, onCancelar, onGuardar, guardando, subiendoFotos, error, children }) {
+function Marco({ titulo, textoGuardar, onCancelar, onGuardar, guardando, subiendoFotos, error, aviso, children }) {
   const ocupado = guardando || subiendoFotos;
   const textoAccion = subiendoFotos ? 'Subiendo fotos...' : guardando ? 'Guardando...' : textoGuardar;
   return (
@@ -28,8 +60,8 @@ function Marco({ titulo, textoGuardar, puedeGuardar, faltantes, onCancelar, onGu
             Cancelar
           </button>
           <h1 className="truncate text-center text-base font-bold text-slate-900">{titulo}</h1>
-          <button type="button" onClick={onGuardar} disabled={!puedeGuardar || ocupado}
-                  className="h-11 justify-self-end whitespace-nowrap rounded-full bg-slate-900 px-4 text-base font-bold text-white active:bg-slate-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900">
+          <button type="button" onClick={onGuardar} disabled={ocupado}
+                  className="h-11 justify-self-end whitespace-nowrap rounded-full bg-rose-600 px-4 text-base font-bold text-white active:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
             <span className="inline-flex items-center gap-1.5">
               {ocupado && <Spinner />}
               {textoAccion}
@@ -39,14 +71,16 @@ function Marco({ titulo, textoGuardar, puedeGuardar, faltantes, onCancelar, onGu
       </header>
 
       <div className="mx-auto max-w-md space-y-4 p-4 pb-12 md:max-w-none md:p-6 md:pb-6">
-        <p className={`text-sm ${puedeGuardar ? 'text-green-800' : 'text-slate-600'}`} role="status">
-          {puedeGuardar ? 'Todo listo para guardar.' : `Para guardar falta: ${faltantes.join(', ')}. (* obligatorio)`}
-        </p>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
         <fieldset disabled={ocupado} className="space-y-4 disabled:opacity-70 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
           {children}
         </fieldset>
       </div>
+      {aviso && (
+        <p role="status" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
+          {aviso}
+        </p>
+      )}
       </div>
     </div>
   );
@@ -61,28 +95,136 @@ function SeccionForm({ numero, titulo, children }) {
   );
 }
 
-function Campo({ id, etiqueta, ayuda, error, children }) {
+function Campo({ id, etiqueta, obligatorio = false, ayuda, error, children }) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1 block text-sm font-semibold text-slate-900">{etiqueta}</label>
+      <label htmlFor={id} className="mb-1 block text-sm font-semibold text-slate-900">
+        {etiqueta}{obligatorio && <span className="ml-0.5 font-bold text-rose-600">*</span>}
+      </label>
       {children}
-      {error ? <p role="alert" className="mt-1 text-sm font-semibold text-red-700">{error}</p>
+      {error ? <p id={`${id}-error`} role="alert" className="mt-1 text-xs text-rose-600">{error}</p>
              : ayuda && <p className="mt-1 text-xs text-slate-600">{ayuda}</p>}
     </div>
   );
 }
 
-function SelectorCategoria({ id, grupos, valor, onCambio }) {
+function normalizarCategoria(valor) {
+  return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+function SelectorCategoria({ id, grupos, valor, nombrePersonalizado, onCambio, error }) {
   const lista = Array.isArray(grupos) ? grupos : [];
+  const categorias = lista.flatMap((grupo) => grupo.categorias ?? []);
+  const elegida = categorias.find((categoria) => categoria.slug === valor);
+  const [busqueda, setBusqueda] = useState(() => elegida?.nombre ?? nombrePersonalizado ?? '');
+  const mostrandoOtra = valor === OTRA_CATEGORIA;
+  const limpiarSeleccion = () => {
+    setBusqueda('');
+    onCambio('', '');
+  };
+
+  if (mostrandoOtra) {
+    return (
+      <div className={`space-y-3 rounded-xl border p-3 ${error ? 'border-rose-400 ring-2 ring-rose-500/15' : 'border-slate-200 bg-white'}`}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-semibold text-slate-700">Categoría personalizada</p>
+          <button type="button" onClick={limpiarSeleccion}
+                  className="shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-rose-700">
+            ✕ Quitar
+          </button>
+        </div>
+        <input id={id} type="text" value={nombrePersonalizado} maxLength={60}
+               aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
+               onChange={(e) => onCambio(OTRA_CATEGORIA, e.target.value)}
+               placeholder="Escribí el nombre exacto de tu rubro"
+               className={clasesEntrada(Boolean(error))} />
+      </div>
+    );
+  }
+
+  if (elegida) {
+    const Icono = elegida.Icono;
+    return (
+      <div className={`flex items-center gap-3 rounded-xl border p-3 ${error ? 'border-rose-400 ring-2 ring-rose-500/15' : 'border-slate-200 bg-white'}`}>
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-slate-800">
+          {Icono && <Icono size={17} aria-hidden className="shrink-0 text-rose-600" />}
+          <input id={id} type="text" readOnly value={elegida.nombre}
+                 aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
+                 className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-semibold text-slate-800 focus:outline-none" />
+        </div>
+        <button type="button" onClick={limpiarSeleccion}
+                className="shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-rose-700">
+          ✕ Cambiar
+        </button>
+      </div>
+    );
+  }
+
+  const termino = normalizarCategoria(busqueda);
+  const filtrados = lista.map((grupo) => ({
+    ...grupo,
+    categorias: (grupo.categorias ?? []).filter((categoria) => (
+      !termino || normalizarCategoria(`${categoria.nombre} ${grupo.nombre} ${(categoria.claves ?? []).join(' ')}`).includes(termino)
+    )),
+  })).filter((grupo) => grupo.categorias.length > 0);
+  const sinCoincidencias = Boolean(termino) && filtrados.length === 0;
+
+  const cambiarBusqueda = (texto) => {
+    setBusqueda(texto);
+    const busca = normalizarCategoria(texto);
+    const coincidencias = lista.some((grupo) => (grupo.categorias ?? []).some((categoria) => (
+      normalizarCategoria(`${categoria.nombre} ${grupo.nombre} ${(categoria.claves ?? []).join(' ')}`).includes(busca)
+    )));
+    if (busca && !coincidencias) onCambio(OTRA_CATEGORIA, texto);
+    else onCambio('', '');
+  };
+
   return (
-    <select id={id} value={valor} onChange={(e) => onCambio(e.target.value)} className={entrada}>
-      <option value="">Elegí una categoría</option>
-      {lista.map((g) => (
-        <optgroup key={g.nombre} label={g.nombre}>
-          {g.categorias.map((c) => <option key={c.slug} value={c.slug}>{c.nombre}</option>)}
-        </optgroup>
+    <div className={`space-y-3 rounded-xl border p-3 ${error ? 'border-rose-400 ring-2 ring-rose-500/15' : 'border-slate-200 bg-white'}`}>
+      <input id={id} type="search" value={busqueda} onChange={(e) => cambiarBusqueda(e.target.value)}
+             aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
+             placeholder="Escribí para buscar tu rubro o elegí uno..." className={clasesEntrada(Boolean(error))} />
+
+      <div className="space-y-3">
+        {filtrados.map((grupo) => (
+          <div key={grupo.nombre}>
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{grupo.nombre}</p>
+            <div className="flex flex-wrap gap-2">
+              {grupo.categorias.map((categoria) => {
+                const Icono = categoria.Icono;
+                return <button key={categoria.slug} type="button"
+                          onClick={() => { setBusqueda(categoria.nombre); onCambio(categoria.slug, ''); }}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">
+                    {Icono && <Icono size={16} aria-hidden />}
+                    {categoria.nombre}
+                  </button>
+              })}
+            </div>
+          </div>
+        ))}
+        {sinCoincidencias && (
+          <p className="text-xs text-slate-500">No encontramos ese rubro. Podés usarlo como categoría personalizada.</p>
+        )}
+        <button type="button" aria-pressed={valor === OTRA_CATEGORIA}
+                onClick={() => onCambio(OTRA_CATEGORIA, busqueda)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-dashed border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">
+          + Otra categoría
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AyudasDescripcion({ frases, onElegir }) {
+  return (
+    <div className="mt-2 flex flex-wrap gap-2" aria-label="Frases sugeridas">
+      {frases.map((frase) => (
+        <button key={frase} type="button" onClick={() => onElegir(frase)}
+                className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">
+          + {frase}
+        </button>
       ))}
-    </select>
+    </div>
   );
 }
 
@@ -180,8 +322,19 @@ function armarHorarios({ dias, desde, hasta, urgencias24 }) {
 
 export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   const disp = inicial?.disponibilidad ?? {};
-  const [nombre, setNombre] = useState(inicial?.nombre ?? '');
-  const [categoria, setCategoria] = useState(inicial?.categoriaSlug ?? '');
+  const categoriasPredefinidas = (grupos ?? []).flatMap((grupo) => grupo.categorias ?? []);
+  const categoriaInicial = inicial?.categoriaSlug ?? '';
+  const categoriaInicialPredefinida = categoriasPredefinidas.some((item) => item.slug === categoriaInicial);
+  const nombreInicial = separarRubroDelTitulo(inicial?.nombre);
+  const esCategoriaGeneralServicio = ['otros', 'varios', 'otros-servicios'].includes(categoriaInicial);
+  const rubroInicial = nombreInicial.rubro
+    || (categoriaInicial && !categoriaInicialPredefinida && !esCategoriaGeneralServicio ? inicial?.categoria ?? '' : '');
+  const categoriaFormularioInicial = rubroInicial
+    ? OTRA_CATEGORIA
+    : categoriaInicialPredefinida ? categoriaInicial : '';
+  const [nombre, setNombre] = useState(nombreInicial.titulo);
+  const [categoria, setCategoria] = useState(categoriaFormularioInicial);
+  const [categoriaNombre, setCategoriaNombre] = useState(rubroInicial);
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? '');
   const [telefono, setTelefono] = useState(inicial?.telefono ?? '');
   const [direccion, setDireccion] = useState(inicial?.direccion ?? '');
@@ -196,26 +349,55 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState('');
+  const [intentoGuardar, setIntentoGuardar] = useState(false);
+  const [aviso, avisar] = useAvisoValidacion();
 
   const telOk = telefonoValido(telefono);
+  const categoriaOk = Boolean(categoria) && (categoria !== OTRA_CATEGORIA || Boolean(categoriaNombre.trim()));
+  const maxNombre = longitudMaximaTitulo(categoria === OTRA_CATEGORIA ? categoriaNombre : '', 60);
+  const errorNombre = intentoGuardar && !nombre.trim()
+    ? 'Completá el nombre.'
+    : intentoGuardar && nombre.length > maxNombre
+      ? 'Acortá el nombre para que entre junto al rubro personalizado.'
+      : '';
+  const errorCategoria = intentoGuardar && !categoriaOk ? 'Elegí una categoría o escribí el nombre del rubro.' : '';
+  const errorTelefono = intentoGuardar && !telOk
+    ? 'Ingresá un teléfono válido con código de área y número.'
+    : '';
+  const estaDestacado = inicial?.verificado === true || inicial?.destacado === true || inicial?.plan === 'premium';
   const faltantes = [
-    !nombre.trim() && 'nombre',
-    !categoria && 'categoría',
-    !telOk && 'teléfono válido',
+    (!nombre.trim() || nombre.length > maxNombre) && 'srv-nombre',
+    !categoriaOk && 'srv-categoria',
+    !telOk && 'srv-telefono',
   ].filter(Boolean);
 
   const alternarDia = (k) => setDias((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k]));
+  const cambiarCategoria = (slug, nombrePersonalizado) => {
+    setCategoria(slug);
+    setCategoriaNombre(nombrePersonalizado);
+  };
+  const agregarFrase = (frase) => setDescripcion((actual) => (
+    `${actual.trim()}${actual.trim() ? ' ' : ''}${frase}`.slice(0, 150)
+  ));
 
   const guardar = async () => {
     if (guardando || subiendoFotos) return;
-    if (faltantes.length) return;
+    setIntentoGuardar(true);
+    if (faltantes.length) {
+      avisar();
+      enfocarPrimerCampo(faltantes);
+      return;
+    }
     const hayDisponibilidad = dias.length > 0 || urgencias24 || (desde && hasta);
     setGuardando(true);
     setErrorGuardar('');
     try {
       await onGuardar({
-        nombre: nombre.trim(), categoriaSlug: categoria, descripcion: descripcion.trim(),
-        telefono: telefono.trim(), direccion: direccion.trim(),
+        nombre: guardarTituloConRubro(nombre, categoria === OTRA_CATEGORIA ? categoriaNombre : ''),
+        categoriaSlug: categoria === OTRA_CATEGORIA ? 'personalizada' : categoria,
+        categoriaNombre: categoria === OTRA_CATEGORIA ? categoriaNombre.trim() : null,
+        descripcion: descripcion.trim(),
+        telefono: limpiarTelefono(telefono), direccion: direccion.trim(),
         horarios: hayDisponibilidad ? armarHorarios({ dias, desde, hasta, urgencias24 }) : (inicial?.horarios ?? ''),
         disponibilidad: { dias, desde, hasta, urgencias24 }, urgencias24,
         foto: fotos[0] ?? '', interesPremium, activo,
@@ -229,34 +411,43 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
 
   return (
     <Marco titulo="Nuevo Servicio" textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
-           puedeGuardar={faltantes.length === 0} faltantes={faltantes}
            onCancelar={onCancelar} onGuardar={guardar} guardando={guardando}
-           subiendoFotos={subiendoFotos} error={errorGuardar}>
+           subiendoFotos={subiendoFotos} error={errorGuardar} aviso={aviso}>
       <SeccionForm numero={1} titulo="Información básica">
-        <Campo id="srv-nombre" etiqueta="Nombre del profesional o negocio *">
-          <input id="srv-nombre" type="text" value={nombre} maxLength={60} onChange={(e) => setNombre(e.target.value)}
-                 placeholder="Ej. Gómez Instalaciones" className={entrada} />
+        <Campo id="srv-nombre" etiqueta="Nombre del profesional o negocio" obligatorio error={errorNombre}>
+          <input id="srv-nombre" type="text" value={nombre} maxLength={maxNombre} onChange={(e) => setNombre(e.target.value)}
+                 aria-invalid={Boolean(errorNombre)} aria-describedby={errorNombre ? 'srv-nombre-error' : undefined}
+                 placeholder="Ej. Gómez Instalaciones" className={clasesEntrada(Boolean(errorNombre))} />
         </Campo>
-        <Campo id="srv-categoria" etiqueta="Categoría *">
-          <SelectorCategoria id="srv-categoria" grupos={grupos} valor={categoria} onCambio={setCategoria} />
+        <Campo id="srv-categoria" etiqueta="Categoría" obligatorio error={errorCategoria}>
+          <SelectorCategoria id="srv-categoria" grupos={grupos} valor={categoria}
+                             nombrePersonalizado={categoriaNombre} onCambio={cambiarCategoria} error={errorCategoria} />
         </Campo>
         <Campo id="srv-descripcion" etiqueta="Breve descripción">
           <textarea id="srv-descripcion" rows={3} value={descripcion} maxLength={150} onChange={(e) => setDescripcion(e.target.value)}
                     placeholder="Qué hacés y en qué zonas trabajás" className={`${entrada} resize-none`} />
           <p className="mt-1 text-right text-xs text-slate-600">{descripcion.length}/150</p>
+          <AyudasDescripcion
+            frases={['Atiendo a domicilio', 'Presupuesto sin cargo', 'Trabajo con garantía', 'Experiencia comprobable']}
+            onElegir={agregarFrase}
+          />
         </Campo>
       </SeccionForm>
 
       <SeccionForm numero={2} titulo="Contacto">
-        <Campo id="srv-telefono" etiqueta="Teléfono *" ayuda="Código de área + número, sin 0 ni 15 (ej. 3525412233)."
-               error={telefono && !telOk ? 'El teléfono debe tener 10 dígitos: código de área + número, sin 0 ni 15.' : ''}>
+        <Campo id="srv-telefono" etiqueta="Teléfono" obligatorio
+               ayuda={!errorTelefono ? 'Código de área + número, sin 0 ni 15 (ej. 3525412233).' : ''}
+               error={errorTelefono}>
           <input id="srv-telefono" type="tel" inputMode="tel" value={telefono} maxLength={20}
-                 aria-invalid={Boolean(telefono) && !telOk} onChange={(e) => setTelefono(e.target.value)}
-                 placeholder="3525412233" className={entrada} />
+                 aria-invalid={Boolean(errorTelefono)} aria-describedby={errorTelefono ? 'srv-telefono-error' : undefined}
+                 onChange={(e) => setTelefono(e.target.value)}
+                 placeholder="3525412233" className={clasesEntrada(Boolean(errorTelefono))} />
         </Campo>
-        <Campo id="srv-direccion" etiqueta="Dirección (opcional)">
-          <input id="srv-direccion" type="text" value={direccion} maxLength={80} onChange={(e) => setDireccion(e.target.value)}
-                 placeholder="Ej. Av. San Martín 120" className={entrada} />
+        <Campo id="srv-direccion" etiqueta="Ubicación o barrio (opcional)">
+          <input id="srv-direccion" type="text" value={direccion} maxLength={120}
+                 onChange={(e) => setDireccion(e.target.value)}
+                 placeholder="Ej: Barrio Centro, Av. San Martín..."
+                 className={entrada} />
         </Campo>
       </SeccionForm>
 
@@ -300,9 +491,10 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
         <ZonaFotos fotos={fotos} onCambio={setFotos} max={1} textoSubir="Subir foto del perfil" onSubiendoCambio={setSubiendoFotos} />
       </SeccionForm>
 
-      <section aria-label="Opciones Premium" className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-4">
+      {!estaDestacado && (
+      <section aria-label="Opciones Premium" className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400 text-slate-900">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600">
             <Star size={20} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
@@ -311,7 +503,7 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
           </div>
         </div>
         <button type="button" onClick={() => setVerPlanes((v) => !v)} aria-expanded={verPlanes}
-                className="mt-3 w-full rounded-xl border-2 border-slate-900 bg-white py-3 font-semibold text-slate-900 active:bg-gray-100">
+                className="mt-3 w-full rounded-xl border border-slate-200 bg-white py-3 font-semibold text-slate-900 active:bg-slate-50">
           Ver planes
         </button>
         {verPlanes && (
@@ -324,6 +516,7 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
           </div>
         )}
       </section>
+      )}
 
       <SeccionVisibilidad activo={activo} onCambio={setActivo} />
     </Marco>
@@ -333,33 +526,80 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
 export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const fotosIniciales = Array.isArray(inicial?.fotos) && inicial.fotos.length
     ? inicial.fotos : [inicial?.imagen].filter(Boolean);
-  const [titulo, setTitulo] = useState(inicial?.titulo ?? '');
+  const categoriasPredefinidas = (grupos ?? []).flatMap((grupo) => grupo.categorias ?? []);
+  const categoriaInicial = inicial?.categoriaSlug ?? '';
+  const categoriaInicialPredefinida = categoriasPredefinidas.some((item) => item.slug === categoriaInicial);
+  const tituloInicial = separarRubroDelTitulo(inicial?.titulo);
+  const rubroInicial = tituloInicial.rubro
+    || (categoriaInicial && !categoriaInicialPredefinida ? inicial?.categoria ?? '' : '');
+  const categoriaFormularioInicial = rubroInicial
+    ? OTRA_CATEGORIA
+    : categoriaInicialPredefinida ? categoriaInicial : '';
+  const [titulo, setTitulo] = useState(tituloInicial.titulo);
   const [precio, setPrecio] = useState(inicial?.precio != null ? String(inicial.precio) : '');
   const [estado, setEstado] = useState(inicial?.estado ?? '');
-  const [categoria, setCategoria] = useState(inicial?.categoriaSlug ?? '');
+  const [categoria, setCategoria] = useState(categoriaFormularioInicial);
+  const [categoriaNombre, setCategoriaNombre] = useState(rubroInicial);
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? '');
   const [telefono, setTelefono] = useState(inicial?.whatsapp ?? '');
+  const [barrio, setBarrio] = useState(inicial?.barrio ?? '');
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 3));
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
   const [errorGuardar, setErrorGuardar] = useState('');
+  const [intentoGuardar, setIntentoGuardar] = useState(false);
+  const [aviso, avisar] = useAvisoValidacion();
 
+  const categoriaOk = Boolean(categoria) && (categoria !== OTRA_CATEGORIA || Boolean(categoriaNombre.trim()));
+  const maxTitulo = longitudMaximaTitulo(categoria === OTRA_CATEGORIA ? categoriaNombre : '', 70);
+  const errores = {
+    titulo: intentoGuardar && !titulo.trim()
+      ? 'Completá el título del producto.'
+      : intentoGuardar && titulo.length > maxTitulo
+        ? 'Acortá el título para que entre junto al rubro personalizado.'
+        : '',
+    precio: intentoGuardar && precio === '' ? 'Ingresá un precio; si es gratis, indicá 0.' : '',
+    estado: intentoGuardar && !estado ? 'Elegí si el producto es nuevo o usado.' : '',
+    categoria: intentoGuardar && !categoriaOk ? 'Elegí una categoría o escribí el nombre del rubro.' : '',
+  };
   const faltantes = [
-    !titulo.trim() && 'título',
-    precio === '' && 'precio',
-    !estado && 'estado (nuevo o usado)',
-    !categoria && 'categoría',
+    (!titulo.trim() || titulo.length > maxTitulo) && 'prd-titulo',
+    precio === '' && 'prd-precio',
+    !estado && 'prd-estado',
+    !categoriaOk && 'prd-categoria',
   ].filter(Boolean);
+  const cambiarCategoria = (slug, nombrePersonalizado) => {
+    setCategoria(slug);
+    setCategoriaNombre(nombrePersonalizado);
+  };
+  const agregarFrase = (frase) => setDescripcion((actual) => (
+    `${actual.trim()}${actual.trim() ? ' ' : ''}${frase}`.slice(0, 400)
+  ));
 
   const guardar = async () => {
     if (guardando || subiendoFotos) return;
-    if (faltantes.length) return;
+    setIntentoGuardar(true);
+    if (faltantes.length) {
+      avisar();
+      enfocarPrimerCampo(faltantes);
+      return;
+    }
     setGuardando(true);
     setErrorGuardar('');
     try {
-      await onGuardar({ titulo: titulo.trim(), precio: Number(precio), estado, categoriaSlug: categoria,
-                        descripcion: descripcion.trim(), telefono: telefono.trim(), fotos, activo });
+      await onGuardar({
+        titulo: guardarTituloConRubro(titulo, categoria === OTRA_CATEGORIA ? categoriaNombre : ''),
+        precio: Number(precio),
+        estado,
+        categoriaSlug: categoria === OTRA_CATEGORIA ? 'personalizada' : categoria,
+        categoriaNombre: categoria === OTRA_CATEGORIA ? categoriaNombre.trim() : null,
+        descripcion: descripcion.trim(),
+        telefono: limpiarTelefono(telefono),
+        barrio: barrio.trim(),
+        fotos,
+        activo,
+      });
     } catch {
       setErrorGuardar('No se pudo guardar el producto. Tus datos siguen en el formulario; probá de nuevo.');
     } finally {
@@ -369,43 +609,56 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
 
   return (
     <Marco titulo="Nuevo Producto" textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
-           puedeGuardar={faltantes.length === 0} faltantes={faltantes}
            onCancelar={onCancelar} onGuardar={guardar} guardando={guardando}
-           subiendoFotos={subiendoFotos} error={errorGuardar}>
+           subiendoFotos={subiendoFotos} error={errorGuardar} aviso={aviso}>
       <SeccionForm numero={1} titulo="Lo que vendés">
-        <Campo id="prd-titulo" etiqueta="Título del producto *">
-          <input id="prd-titulo" type="text" value={titulo} maxLength={70} onChange={(e) => setTitulo(e.target.value)}
-                 placeholder="Ej: Bicicleta de montaña 29" className={entrada} />
+        <Campo id="prd-titulo" etiqueta="Título del producto" obligatorio error={errores.titulo}>
+          <input id="prd-titulo" type="text" value={titulo} maxLength={maxTitulo} onChange={(e) => setTitulo(e.target.value)}
+                 aria-invalid={Boolean(errores.titulo)} aria-describedby={errores.titulo ? 'prd-titulo-error' : undefined}
+                 placeholder="Ej: Bicicleta de montaña 29" className={clasesEntrada(Boolean(errores.titulo))} />
         </Campo>
-        <Campo id="prd-precio" etiqueta="Precio ($) *" ayuda="Solo números. Poné 0 si lo regalás.">
+        <Campo id="prd-precio" etiqueta="Precio ($)" obligatorio
+               ayuda={!errores.precio ? 'Solo números. Poné 0 si lo regalás.' : ''} error={errores.precio}>
           <div className="relative">
             <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 font-semibold text-slate-600">$</span>
             <input id="prd-precio" type="text" inputMode="numeric" value={precio} maxLength={10}
                    onChange={(e) => setPrecio(e.target.value.replace(/\D/g, ''))} placeholder="280000"
-                   className={`${entrada} pl-8`} />
+                   aria-invalid={Boolean(errores.precio)} aria-describedby={errores.precio ? 'prd-precio-error' : undefined}
+                   className={`${clasesEntrada(Boolean(errores.precio))} pl-8`} />
           </div>
         </Campo>
         <div>
-          <p id="prd-estado" className="mb-1 text-sm font-semibold text-slate-900">Estado *</p>
-          <div role="radiogroup" aria-labelledby="prd-estado" className="grid grid-cols-2 gap-2">
+          <p id="prd-estado-label" className="mb-1 text-sm font-semibold text-slate-900">
+            Estado<span className="ml-0.5 font-bold text-rose-600">*</span>
+          </p>
+          <div id="prd-estado" role="radiogroup" aria-labelledby="prd-estado-label"
+               aria-invalid={Boolean(errores.estado)} className={`grid grid-cols-2 gap-2 rounded-lg ${
+                 errores.estado ? 'border border-rose-400 p-1 ring-2 ring-rose-500/15' : ''
+               }`}>
             {[['nuevo', 'Nuevo'], ['usado', 'Usado']].map(([valor, texto]) => (
               <button key={valor} type="button" role="radio" aria-checked={estado === valor} onClick={() => setEstado(valor)}
-                      className={`rounded-lg border py-3 font-semibold ${estado === valor ? 'border-black bg-black text-white' : 'border-gray-300 bg-white text-slate-800'}`}>
+                      className={`rounded-lg border py-3 font-semibold ${estado === valor ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-200 bg-white text-slate-800'}`}>
                 {texto}
               </button>
             ))}
           </div>
+          {errores.estado && <p id="prd-estado-error" role="alert" className="mt-1 text-xs text-rose-600">{errores.estado}</p>}
         </div>
       </SeccionForm>
 
       <SeccionForm numero={2} titulo="Categoría y detalles">
-        <Campo id="prd-categoria" etiqueta="Categoría *">
-          <SelectorCategoria id="prd-categoria" grupos={grupos} valor={categoria} onCambio={setCategoria} />
+        <Campo id="prd-categoria" etiqueta="Categoría" obligatorio error={errores.categoria}>
+          <SelectorCategoria id="prd-categoria" grupos={grupos} valor={categoria}
+                             nombrePersonalizado={categoriaNombre} onCambio={cambiarCategoria} error={errores.categoria} />
         </Campo>
         <Campo id="prd-descripcion" etiqueta="Descripción detallada" ayuda="Contá el estado, el uso, medidas o características.">
           <textarea id="prd-descripcion" rows={5} value={descripcion} maxLength={400} onChange={(e) => setDescripcion(e.target.value)}
                     placeholder="Ej: 21 velocidades, frenos a disco, usada pocas veces." className={`${entrada} resize-none`} />
           <p className="mt-1 text-right text-xs text-slate-600">{descripcion.length}/400</p>
+          <AyudasDescripcion
+            frases={['En excelente estado', 'Precio conversable', 'Se retira por el centro', 'Pocas unidades disponibles']}
+            onElegir={agregarFrase}
+          />
         </Campo>
         <Campo id="prd-telefono" etiqueta="Teléfono para contactarte (opcional)"
                ayuda="Sin teléfono, los interesados no podrán escribirte por WhatsApp.">
@@ -414,7 +667,16 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
         </Campo>
       </SeccionForm>
 
-      <SeccionForm numero={3} titulo="Fotos">
+      <SeccionForm numero={3} titulo="Ubicación">
+        <Campo id="prd-barrio" etiqueta="Ubicación o barrio (opcional)">
+          <input id="prd-barrio" type="text" value={barrio} maxLength={80}
+                 onChange={(e) => setBarrio(e.target.value)}
+                 placeholder="Ej: Barrio Centro, Av. San Martín..."
+                 className={entrada} />
+        </Campo>
+      </SeccionForm>
+
+      <SeccionForm numero={4} titulo="Fotos">
         <ZonaFotos fotos={fotos} onCambio={setFotos} max={3} textoSubir="Subir fotos (hasta 3)" onSubiendoCambio={setSubiendoFotos} />
       </SeccionForm>
 

@@ -230,16 +230,17 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
           </ul>
         )}
 
-        {esServicios && items.length > 0 && (
-          <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
-            <p className="text-sm font-medium text-slate-900">¿Querés aparecer primero y sumar botón de WhatsApp?</p>
-            <button type="button" onClick={onMejorarPremium}
-                    className="mt-1 text-sm font-semibold text-blue-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-              Mejorar a Premium →
-            </button>
-          </div>
-        )}
       </div>
+
+      {!usuario.esAdmin && (
+        <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 shadow-sm">
+          <p className="text-sm font-medium text-slate-900">¿Querés aparecer primero y sumar botón de WhatsApp?</p>
+          <button type="button" onClick={onMejorarPremium}
+                  className="mt-1 text-sm font-semibold text-blue-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+            Mejorar a Premium →
+          </button>
+        </div>
+      )}
     </section>
   );
 }

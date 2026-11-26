@@ -36,7 +36,9 @@ public class JwtFilter extends OncePerRequestFilter {
         // Dejar pasar preflight CORS, login, lecturas públicas y conteo de clics en banners
         if ("OPTIONS".equalsIgnoreCase(method)
                 || path.startsWith("/api/auth")
-                || ("GET".equalsIgnoreCase(method) && !path.startsWith("/api/admin"))
+                || ("GET".equalsIgnoreCase(method)
+                    && !path.startsWith("/api/admin")
+                    && !path.startsWith("/api/perfil"))
                 || ("POST".equalsIgnoreCase(method) && path.matches("^/api/banners/\\d+/clic$"))) {
             filterChain.doFilter(request, response);
             return;

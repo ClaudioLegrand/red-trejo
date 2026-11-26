@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { BadgeCheck, ChevronRight, MessageCircle } from 'lucide-react';
+import { BadgeCheck, BriefcaseBusiness, ChevronRight, MessageCircle } from 'lucide-react';
 import { linkWhatsApp } from '../../utils/formatos';
+import { SECCIONES } from '../../utils/catalogo';
+import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
 import Estrellas from './Estrellas';
 
@@ -31,13 +33,22 @@ function PortadaProfesional({ foto, nombre, identificador }) {
 
 function TarjetaGratis({ profesional, onAbrir }) {
   const { nombre = 'Sin nombre', categoria = '', promedio = 0, totalVotos = 0 } = profesional;
+  const textoTitulo = separarRubroDelTitulo(nombre);
+  const nombreVisible = textoTitulo.titulo || nombre;
+  const categoriaVisible = textoTitulo.rubro || categoria;
+  const categoriaPersonalizada = Boolean(textoTitulo.rubro) || !SECCIONES.servicios.porSlug[profesional.categoriaSlug];
 
   return (
     <button type="button" onClick={() => onAbrir?.(profesional)}
             className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-300 bg-white p-4 text-left shadow-sm transition hover:border-slate-400 hover:shadow-md active:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-bold text-slate-900">{nombre}</span>
-        {categoria && <span className="mt-0.5 block truncate text-sm text-slate-600">{categoria}</span>}
+        <span className="block truncate font-bold text-slate-900">{nombreVisible}</span>
+        {categoriaVisible && (
+          <span className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate text-sm text-slate-600">
+            {categoriaPersonalizada && <BriefcaseBusiness size={14} aria-hidden className="shrink-0" />}
+            <span className="truncate">{categoriaVisible}</span>
+          </span>
+        )}
         <span className="mt-2 block">
           {totalVotos > 0
             ? <Estrellas promedio={promedio} total={totalVotos} />
@@ -59,8 +70,12 @@ function TarjetaPremium({ profesional, onAbrir }) {
     promedio = 0,
     totalVotos = 0,
   } = profesional;
+  const textoTitulo = separarRubroDelTitulo(nombre);
+  const nombreVisible = textoTitulo.titulo || nombre;
+  const categoriaVisible = textoTitulo.rubro || categoria;
+  const categoriaPersonalizada = Boolean(textoTitulo.rubro) || !SECCIONES.servicios.porSlug[profesional.categoriaSlug];
   const miniatura = fotosDe(profesional)[0] || profesional.imagen;
-  const linkWa = linkWhatsApp(whatsapp || telefono, mensajeWa(nombre));
+  const linkWa = linkWhatsApp(whatsapp || telefono, mensajeWa(nombreVisible));
   const claseTarjeta = verificado === true
     ? 'borde-dorado-animado__contenido'
     : 'overflow-hidden rounded-2xl border-2 border-amber-400 bg-white shadow-sm';
@@ -69,13 +84,16 @@ function TarjetaPremium({ profesional, onAbrir }) {
     <article className={claseTarjeta}>
       <button type="button" onClick={() => onAbrir?.(profesional)}
               className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-        <PortadaProfesional key={miniatura || 'sin-foto'} foto={miniatura} nombre={nombre}
-                            identificador={profesional.id ?? nombre} />
+        <PortadaProfesional key={miniatura || 'sin-foto'} foto={miniatura} nombre={nombreVisible}
+                            identificador={profesional.id ?? nombreVisible} />
         <div className="space-y-2 px-4 pb-4 pt-3">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <h3 className="truncate text-lg font-bold text-slate-900">{nombre}</h3>
-              <p className="truncate text-sm text-slate-600">{categoria}</p>
+              <h3 className="truncate text-lg font-bold text-slate-900">{nombreVisible}</h3>
+              <p className="flex items-center gap-1 truncate text-sm text-slate-600">
+                {categoriaPersonalizada && <BriefcaseBusiness size={14} aria-hidden className="shrink-0" />}
+                <span className="truncate">{categoriaVisible}</span>
+              </p>
             </div>
             {verificado === true && (
               <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">

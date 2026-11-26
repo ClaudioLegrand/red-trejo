@@ -12,5 +12,6 @@ public record ClasificadoRequest(
         @Size(max = 2000) String descripcion,
         @Size(max = 20) String whatsapp,
         Boolean activo,
-        @Size(max = 5) List<String> fotos
+        @Size(max = 5) List<String> fotos,
+        @Size(max = 60) String categoriaNombre
 ) {}
