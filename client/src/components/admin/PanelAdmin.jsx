@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Activity, ArrowLeft, Briefcase, Mail, Megaphone, Package, Pencil,
   Phone, Plus, Search, Shield, Star, Tag, Trash2, UserPlus, Users, X,
@@ -6,6 +6,8 @@ import {
 import Interruptor from '../common/Interruptor';
 import NotificacionToast from '../common/NotificacionToast';
 import Spinner from '../common/Spinner';
+import { subirImagen } from '../../services/cloudinary';
+import { extraerGaleriaPublicidad, guardarDescripcionConGaleria, MAX_GALERIA_PUBLICIDAD } from '../../utils/galeriaPublicidad';
 
 const entradaForm = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600';
 const botonPrimario = 'rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600';
@@ -26,21 +28,158 @@ function CampoAdmin({ id, etiqueta, children }) {
 }
 
 function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
+  const { descripcion: descripcionInicial, galeria: galeriaInicial } = extraerGaleriaPublicidad(inicial?.descripcion);
   const [v, setV] = useState({
     anunciante: inicial?.anunciante ?? '', titulo: inicial?.titulo ?? '', detalle: inicial?.detalle ?? '',
     etiqueta: inicial?.etiqueta ?? '', sub: inicial?.sub ?? '', whatsapp: inicial?.whatsapp ?? '',
-    descripcion: inicial?.descripcion ?? '', condiciones: inicial?.condiciones ?? '', vence: inicial?.vence ?? '',
+    descripcion: descripcionInicial, condiciones: inicial?.condiciones ?? '', vence: inicial?.vence ?? '',
+    imagen: inicial?.imagen ?? '',
   });
+  const [galeria, setGaleria] = useState(galeriaInicial);
+  const [subiendoGaleria, setSubiendoGaleria] = useState(false);
+  const [subiendoImagen, setSubiendoImagen] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [errorImagen, setErrorImagen] = useState('');
+  const [errorGaleria, setErrorGaleria] = useState('');
+  const [imagenNoHorizontal, setImagenNoHorizontal] = useState(false);
+  const selectorImagen = useRef(null);
+  const selectorGaleria = useRef(null);
   const poner = (campo) => (e) => setV((x) => ({ ...x, [campo]: e.target.value }));
   const completo = v.anunciante.trim() && v.titulo.trim() && v.vence;
+  const subiendo = subiendoImagen || subiendoGaleria;
+  const puedeGuardar = !subiendo && !guardando && (Boolean(v.imagen) || Boolean(completo));
+
+  const cargarImagen = async (evento) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!archivo) return;
+    setSubiendoImagen(true);
+    setErrorImagen('');
+    setImagenNoHorizontal(false);
+    try {
+      const imagen = await subirImagen(archivo);
+      setV((actual) => ({ ...actual, imagen }));
+    } catch (error) {
+      setErrorImagen(error.message || 'No se pudo subir la imagen. Intentá nuevamente.');
+    } finally {
+      setSubiendoImagen(false);
+    }
+  };
+
+  const cargarGaleria = async (evento) => {
+    const archivos = Array.from(evento.target.files ?? []);
+    evento.target.value = '';
+    if (!archivos.length) return;
+    const disponibles = MAX_GALERIA_PUBLICIDAD - galeria.length;
+    if (archivos.length > disponibles) {
+      setErrorGaleria(`Podés agregar hasta ${MAX_GALERIA_PUBLICIDAD} imágenes adicionales.`);
+      return;
+    }
+
+    setSubiendoGaleria(true);
+    setErrorGaleria('');
+    try {
+      const urls = await Promise.all(archivos.map((archivo) => subirImagen(archivo)));
+      setGaleria((actual) => [...actual, ...urls].slice(0, MAX_GALERIA_PUBLICIDAD));
+    } catch (error) {
+      setErrorGaleria(error.message || 'No se pudieron subir las imágenes adicionales.');
+    } finally {
+      setSubiendoGaleria(false);
+    }
+  };
+
+  const guardar = async () => {
+    if (!puedeGuardar) return;
+    setGuardando(true);
+    try {
+      const vencimientoPredeterminado = `${new Date().getFullYear() + 10}-12-31`;
+      const guardado = await onGuardar({
+        ...v,
+        anunciante: v.anunciante.trim() || 'Comercio local',
+        titulo: v.titulo.trim() || 'Promoción',
+        descripcion: guardarDescripcionConGaleria(v.descripcion, galeria),
+        vence: v.vence || vencimientoPredeterminado,
+        etiqueta: v.etiqueta.trim() || null,
+        imagen: v.imagen || null,
+      });
+      if (guardado) onCancelar();
+    } finally {
+      setGuardando(false);
+    }
+  };
 
   return (
     <section aria-label={inicial ? 'Editar patrocinio' : 'Nuevo patrocinio'} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4">
       <h2 className="font-bold text-slate-900">{inicial ? 'Editar patrocinio' : 'Nuevo patrocinio'}</h2>
-      <CampoAdmin id="pat-anunciante" etiqueta="Comercio *">
+      <CampoAdmin id="pat-imagen" etiqueta="Imagen (opcional)">
+        <p className="mb-2 text-xs text-slate-600">Medida ideal sin recorte: 1200 × 480 px (horizontal panorámico · JPG, PNG o WebP)</p>
+        {v.imagen ? (
+          <div className="max-w-md space-y-3">
+            <div className="w-full max-w-md h-36 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+              <img src={v.imagen} alt="Vista previa del banner publicitario"
+                   onLoad={(evento) => setImagenNoHorizontal(evento.currentTarget.naturalWidth <= evento.currentTarget.naturalHeight)}
+                   className="w-full h-full object-cover object-center" />
+            </div>
+            {imagenNoHorizontal && (
+              <p role="status" className="text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5">
+                Vista previa recortada al centro: en el inicio se verá esta franja y al tocarla se abrirá completa. Para que no se recorte usá 1200 × 480 px.
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={subiendo} onClick={() => selectorImagen.current?.click()}
+                      className={botonSecundario}>
+                {subiendoImagen ? 'Subiendo imagen...' : 'Reemplazar imagen'}
+              </button>
+              <button type="button" disabled={subiendo} onClick={() => {
+                setV((actual) => ({ ...actual, imagen: '' }));
+                setImagenNoHorizontal(false);
+              }}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50">
+                ✕ Quitar imagen
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" disabled={subiendo} onClick={() => selectorImagen.current?.click()}
+                  className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60">
+            {subiendoImagen ? <><Spinner /> Subiendo imagen...</> : 'Elegir imagen del banner'}
+          </button>
+        )}
+        <input ref={selectorImagen} id="pat-imagen" type="file" accept="image/jpeg,image/png,image/webp"
+               onChange={cargarImagen} className="sr-only" />
+        {errorImagen && <p role="alert" className="mt-2 text-xs text-rose-600">{errorImagen}</p>}
+      </CampoAdmin>
+      <CampoAdmin id="pat-galeria" etiqueta="Más imágenes / catálogo o info extra (opcional)">
+        <p className="mb-2 text-xs text-slate-600">Hasta {MAX_GALERIA_PUBLICIDAD} imágenes adicionales. JPG, PNG o WebP.</p>
+        {galeria.length > 0 && (
+          <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {galeria.map((url, indice) => (
+              <li key={url} className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <img src={url} alt={`Imagen adicional ${indice + 1}`} className="h-32 w-full object-cover" />
+                <button type="button" disabled={subiendo}
+                        onClick={() => setGaleria((actual) => actual.filter((imagen) => imagen !== url))}
+                        aria-label={`Quitar imagen adicional ${indice + 1}`}
+                        className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-700 shadow-sm hover:text-rose-700">
+                  <X size={17} aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {galeria.length < MAX_GALERIA_PUBLICIDAD && (
+          <button type="button" disabled={subiendo} onClick={() => selectorGaleria.current?.click()}
+                  className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60">
+            {subiendoGaleria ? 'Subiendo imágenes...' : 'Agregar imágenes'}
+          </button>
+        )}
+        <input ref={selectorGaleria} id="pat-galeria" type="file" accept="image/jpeg,image/png,image/webp"
+               multiple onChange={cargarGaleria} className="sr-only" />
+        {errorGaleria && <p role="alert" className="mt-2 text-xs text-rose-600">{errorGaleria}</p>}
+      </CampoAdmin>
+      <CampoAdmin id="pat-anunciante" etiqueta="Comercio (opcional)">
         <input id="pat-anunciante" className={entradaForm} value={v.anunciante} onChange={poner('anunciante')} placeholder="Ej. Ferretería Centro" />
       </CampoAdmin>
-      <CampoAdmin id="pat-titulo" etiqueta="Título *">
+      <CampoAdmin id="pat-titulo" etiqueta="Título (opcional)">
         <input id="pat-titulo" className={entradaForm} value={v.titulo} onChange={poner('titulo')} placeholder="Ej. Todo para tu instalación" />
       </CampoAdmin>
       <div className="grid grid-cols-2 gap-3">
@@ -63,14 +202,18 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
       <CampoAdmin id="pat-whatsapp" etiqueta="WhatsApp del comercio">
         <input id="pat-whatsapp" type="tel" inputMode="tel" className={entradaForm} value={v.whatsapp} onChange={poner('whatsapp')} placeholder="3525400123" />
       </CampoAdmin>
-      <CampoAdmin id="pat-vence" etiqueta="Fecha de vencimiento *">
+      <CampoAdmin id="pat-vence" etiqueta="Fecha de vencimiento (opcional)">
         <input id="pat-vence" type="date" className={entradaForm} value={v.vence} onChange={poner('vence')} />
       </CampoAdmin>
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onCancelar} className={botonSecundario}>Cancelar</button>
-        <button type="button" disabled={!completo} onClick={() => onGuardar({ ...v, etiqueta: v.etiqueta.trim() || '%' })} className={botonPrimario}>Guardar</button>
+        <button type="button" disabled={guardando || subiendo} onClick={onCancelar} className={botonSecundario}>Cancelar</button>
+        <button type="button" disabled={!puedeGuardar} onClick={guardar} className={botonPrimario}>
+          {guardando ? 'Guardando...' : 'Guardar'}
+        </button>
       </div>
-      {!completo && <p className="text-xs text-slate-600">Completá comercio, título y fecha de vencimiento (*).</p>}
+      {!v.imagen && !completo && (
+        <p className="text-xs text-slate-600">Para publicar sin imagen, completá comercio, título y fecha de vencimiento.</p>
+      )}
     </section>
   );
 }
@@ -83,7 +226,7 @@ function SeccionPublicidad({ datos, acciones }) {
     const inicial = editando === 'nuevo' ? null : patrocinios.find((b) => b.id === editando) ?? null;
     return (
       <FormularioPatrocinio inicial={inicial} onCancelar={() => setEditando(null)}
-                            onGuardar={(v) => { acciones.guardarPatrocinio(v, inicial?.id ?? null); setEditando(null); }} />
+                            onGuardar={(v) => acciones.guardarPatrocinio(v, inicial?.id ?? null)} />
     );
   }
 

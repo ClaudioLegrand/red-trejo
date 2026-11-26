@@ -43,18 +43,31 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
                     api.registrarClicBanner(b.id).catch(() => {});
                     onAbrir(b);
                   }}
-                  className="snap-center min-w-[85%] shrink-0 flex items-center gap-4 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-left shadow-sm active:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 sm:min-w-[300px] md:min-w-0 md:w-full md:snap-none">
-            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-blue-700 text-center text-white">
-              <span className="text-xl font-bold leading-none">{b.etiqueta}
-                <span className="mt-0.5 block text-[10px] font-medium">{b.sub}</span>
+                  className={`snap-center min-w-[85%] shrink-0 overflow-hidden rounded-2xl text-left shadow-md shadow-slate-900/10 transition-shadow hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 sm:min-w-[300px] md:min-w-0 md:w-full md:snap-none ${
+                    b.imagen
+                      ? 'border border-slate-200/70 ring-1 ring-black/5 bg-white'
+                      : 'flex min-h-[144px] items-center gap-4 border border-rose-200/80 bg-rose-50 p-4 active:bg-rose-100 sm:min-h-[160px]'
+                  }`}>
+            {b.imagen ? (
+              <span className="block w-full h-36 overflow-hidden bg-slate-100 sm:h-40">
+                <img src={b.imagen} alt={`Publicidad de ${b.anunciante || 'comercio local'}`}
+                     className="w-full h-full object-cover object-center" />
               </span>
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-blue-800">Auspiciante</span>
-              <span className="block truncate text-lg font-bold text-slate-900">{b.anunciante}</span>
-              <span className="block truncate text-sm text-slate-700">{b.titulo}</span>
-              <span className="block truncate text-xs text-slate-600">{b.detalle}</span>
-            </span>
+            ) : (
+              <>
+                <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-rose-600 text-center text-white">
+                  <span className="text-xl font-bold leading-none">{b.etiqueta}
+                    <span className="mt-0.5 block text-[10px] font-medium">{b.sub}</span>
+                  </span>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-rose-700">Auspiciante</span>
+                  <span className="block truncate text-lg font-bold text-slate-900">{b.anunciante || 'Comercio local'}</span>
+                  <span className="block truncate text-sm text-slate-700">{b.titulo || 'Promoción local'}</span>
+                  <span className="block truncate text-xs text-slate-600">{b.detalle}</span>
+                </span>
+              </>
+            )}
           </button>
         ))}
       </div>

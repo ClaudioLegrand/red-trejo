@@ -330,15 +330,22 @@ public class AdminService {
         Banner b = (id != null)
                 ? bannerRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner no encontrado"))
                 : new Banner();
-        b.setAnunciante(datos.getAnunciante());
-        b.setTitulo(datos.getTitulo());
+        b.setAnunciante(datos.getAnunciante() == null || datos.getAnunciante().isBlank()
+                ? (b.getAnunciante() == null ? "Comercio local" : b.getAnunciante())
+                : datos.getAnunciante().trim());
+        b.setTitulo(datos.getTitulo() == null || datos.getTitulo().isBlank()
+                ? (b.getTitulo() == null ? "Promoción" : b.getTitulo())
+                : datos.getTitulo().trim());
         b.setDetalle(datos.getDetalle());
         b.setEtiqueta(datos.getEtiqueta());
         b.setSub(datos.getSub());
         b.setDescripcion(datos.getDescripcion());
         b.setCondiciones(datos.getCondiciones());
         b.setWhatsapp(datos.getWhatsapp());
-        b.setVence(datos.getVence());
+        b.setImagen(datos.getImagen());
+        b.setVence(datos.getVence() != null
+                ? datos.getVence()
+                : b.getVence() != null ? b.getVence() : LocalDate.of(2099, 12, 31));
         if (b.getActivo() == null) b.setActivo(true);
         Banner guardado = bannerRepository.save(b);
         registrar((id != null ? "Patrocinio editado: " : "Nuevo patrocinio: ") + guardado.getAnunciante());

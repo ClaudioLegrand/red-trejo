@@ -800,8 +800,10 @@ export default function Home() {
       else setPatrocinios((l) => [...l, guardado]);
       setToast(id != null ? 'Patrocinio actualizado' : 'Patrocinio agregado');
       cargarDatosAdmin();
+      return true;
     } catch {
       setToast('Error al guardar el patrocinio');
+      return false;
     }
   };
 

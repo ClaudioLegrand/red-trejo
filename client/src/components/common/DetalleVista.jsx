@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft, BadgeCheck, BriefcaseBusiness, Check, Clock, Copy, ExternalLink, MapPin,
-  MessageCircle, Phone, Share2, Star, Store,
+  ArrowLeft, BadgeCheck, BriefcaseBusiness, CalendarDays, Check, Clock, Copy, ExternalLink, MapPin,
+  MessageCircle, Phone, Share2, Star, Store, Tag, X,
 } from 'lucide-react';
 import { linkWhatsApp } from '../../utils/formatos';
+import { extraerGaleriaPublicidad } from '../../utils/galeriaPublicidad';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
 import DetalleClasificado from '../clasificados/DetalleClasificado';
@@ -272,9 +273,17 @@ function prepararEnlace(valor, esInstagram = false) {
 
 function DetallePublicidad({ datos, onVolver }) {
   const [imagenFallida, setImagenFallida] = useState(false);
+  const [imagenAmpliada, setImagenAmpliada] = useState(false);
+  const [indiceImagen, setIndiceImagen] = useState(0);
+  const [avisoCompartir, setAvisoCompartir] = useState('');
+  const temporizadorCompartir = useRef(null);
   const comercio = datos.anunciante || 'Comercio local';
   const titulo = datos.titulo || datos.detalle || comercio;
-  const promo = datos.descripcion || datos.detalle;
+  const contenidoDescripcion = extraerGaleriaPublicidad(datos.descripcion);
+  const promo = contenidoDescripcion.descripcion || datos.detalle;
+  const imagenes = [...new Set([datos.imagen, ...contenidoDescripcion.galeria]
+    .filter((imagen) => typeof imagen === 'string' && imagen.trim()))];
+  const imagenActual = imagenes[indiceImagen];
   const linkWa = linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${comercio}, vi la promoción en Red Trejo y quiero aprovecharla.`);
   const enlaces = [
     { etiqueta: 'Instagram', valor: datos.instagram, url: prepararEnlace(datos.instagram, true) },
@@ -284,23 +293,100 @@ function DetallePublicidad({ datos, onVolver }) {
       url: prepararEnlace(datos.sitioWeb || datos.website || datos.url || datos.enlace),
     },
   ].filter((enlace) => enlace.url);
-  const linkExterno = enlaces[0];
+
+  useEffect(() => () => window.clearTimeout(temporizadorCompartir.current), []);
+
+  useEffect(() => {
+    if (!imagenAmpliada) return undefined;
+    const cerrarConEscape = (evento) => {
+      if (evento.key === 'Escape') setImagenAmpliada(false);
+      if (evento.key === 'ArrowLeft' && imagenes.length > 1) {
+        setIndiceImagen((actual) => (actual - 1 + imagenes.length) % imagenes.length);
+      }
+      if (evento.key === 'ArrowRight' && imagenes.length > 1) {
+        setIndiceImagen((actual) => (actual + 1) % imagenes.length);
+      }
+    };
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
+  }, [imagenAmpliada, imagenes.length]);
+
+  const compartir = async () => {
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: titulo,
+          text: promo || `Mirá la promoción de ${comercio} en Red Trejo.`,
+          url,
+        });
+        return;
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const campo = document.createElement('textarea');
+        campo.value = url;
+        campo.setAttribute('readonly', '');
+        campo.style.position = 'fixed';
+        campo.style.opacity = '0';
+        document.body.appendChild(campo);
+        campo.select();
+        const copiado = document.execCommand('copy');
+        campo.remove();
+        if (!copiado) throw new Error('No se pudo copiar el enlace');
+      }
+      setAvisoCompartir('Enlace copiado');
+      window.clearTimeout(temporizadorCompartir.current);
+      temporizadorCompartir.current = window.setTimeout(() => setAvisoCompartir(''), 2200);
+    } catch (error) {
+      console.error('No se pudo compartir la promoción:', error);
+      setAvisoCompartir('No se pudo copiar el enlace');
+    }
+  };
+
+  const elegirImagen = (indice) => {
+    setIndiceImagen(indice);
+    setImagenFallida(false);
+  };
+  const moverImagen = (direccion) => {
+    if (imagenes.length < 2) return;
+    elegirImagen((indiceImagen + direccion + imagenes.length) % imagenes.length);
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
-        <button type="button" onClick={onVolver} autoFocus
-                className="flex w-full items-center gap-3 px-4 py-4 text-lg font-bold text-slate-900 active:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-          <ArrowLeft size={26} aria-hidden /> Volver
-        </button>
+        <div className="flex items-center justify-between gap-2 px-4">
+          <button type="button" onClick={onVolver} autoFocus
+                  className="flex items-center gap-2.5 py-4 text-base font-semibold text-slate-800 transition hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+            <ArrowLeft size={22} aria-hidden /> Volver
+          </button>
+          <button type="button" onClick={compartir}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+            <Share2 size={16} aria-hidden /> Compartir
+          </button>
+        </div>
       </header>
 
       <main className="flex-1">
-        {datos.imagen && !imagenFallida ? (
-          <div className="flex max-h-64 min-h-44 w-full items-center justify-center bg-slate-100">
-            <img src={datos.imagen} alt={`Promoción de ${comercio}`}
-                 onError={() => setImagenFallida(true)}
-                 className="max-h-64 w-full object-contain" />
+        {imagenActual && !imagenFallida ? (
+          <div className="relative flex max-h-72 min-h-44 w-full items-center justify-center bg-slate-100/90">
+            <button type="button" onClick={() => setImagenAmpliada(true)}
+                    aria-label={`Ampliar imagen de la promoción de ${comercio}`}
+                    className="flex max-h-72 w-full items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+              <img src={imagenActual} alt={`Imagen ${indiceImagen + 1} de la promoción de ${comercio}`}
+                   onError={() => setImagenFallida(true)}
+                   className="max-h-72 w-full object-contain" />
+            </button>
+            <span className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-sm">
+              Ampliar
+            </span>
           </div>
         ) : (
           <div className={`flex h-56 items-center justify-center ${fondoProfesionalPorId(datos.id ?? comercio)}`}>
@@ -313,60 +399,134 @@ function DetallePublicidad({ datos, onVolver }) {
           </div>
         )}
 
-        <div className="relative z-10 -mt-4 rounded-t-3xl bg-white px-4 pb-24 pt-5 md:pb-6">
-          <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-            Auspiciante · Comercio local
-          </span>
-          <h1 className="mt-3 text-2xl font-bold text-slate-900">{titulo}</h1>
-          {datos.anunciante && datos.anunciante !== titulo && (
-            <p className="mt-1 text-sm font-medium text-slate-500">{datos.anunciante}</p>
+        <div className="relative z-10 -mt-4 rounded-t-3xl bg-white px-4 pt-5 pb-24 shadow-[0_-4px_20px_rgba(15,23,42,0.04)] md:pb-6">
+          {imagenes.length > 1 && (
+            <div className="mb-2 flex gap-2.5 overflow-x-auto border-b border-slate-100 pb-3" aria-label="Imágenes de la promoción">
+              {imagenes.map((imagen, indice) => (
+                <button key={`${imagen}-${indice}`} type="button"
+                        aria-label={`Ver imagen ${indice + 1} de ${imagenes.length}`}
+                        aria-pressed={indiceImagen === indice}
+                        onClick={() => elegirImagen(indice)}
+                        className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-slate-100 transition ${
+                          indiceImagen === indice
+                            ? 'border-rose-600 ring-2 ring-rose-600/20'
+                            : 'border-slate-200 opacity-80 hover:opacity-100'
+                        }`}>
+                  <img src={imagen} alt="" className="h-full w-full object-cover" />
+                </button>
+              ))}
+            </div>
           )}
+
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-rose-200/70 bg-rose-50 text-xs font-bold text-rose-600">
+              {inicialesProfesional(comercio)}
+            </span>
+            <span className="text-sm font-semibold text-slate-700">{comercio}</span>
+          </div>
+
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">{titulo}</h1>
           {datos.etiqueta && (
-            <span className="mt-3 inline-flex rounded-full bg-rose-50 px-3 py-1 text-sm font-bold text-rose-700">
-              {datos.etiqueta} {datos.sub}
+            <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-3 py-1 text-xs font-bold text-white shadow-sm shadow-rose-600/20">
+              <Tag size={13} aria-hidden /> {datos.etiqueta} {datos.sub}
             </span>
           )}
 
-          {promo && (
-            <section className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
-              <h2 className="mb-1 text-sm font-semibold text-slate-800">Sobre la promoción</h2>
-              <p className="leading-relaxed text-slate-700">{promo}</p>
+          {(promo || datos.vence) && (
+            <section className="mt-5 rounded-2xl border border-rose-200/60 bg-gradient-to-br from-rose-50/50 via-white to-slate-50/80 p-4 shadow-sm">
+              <h2 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-rose-600/90">Detalle de la promoción</h2>
+              {promo && <p className="whitespace-pre-line text-sm leading-relaxed text-slate-700">{promo}</p>}
+              {datos.vence && (
+                <p className="mt-3.5 flex items-center gap-2 border-t border-rose-100 pt-3 text-xs font-medium text-slate-500">
+                  <CalendarDays size={15} aria-hidden className="shrink-0 text-rose-600" />
+                  Válido hasta el {fechaCorta(datos.vence)}
+                </p>
+              )}
             </section>
           )}
 
-          {(datos.horarios || datos.direccion || datos.vence || enlaces.length > 0 || datos.condiciones) && (
-            <section className="mt-4 space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
-              {datos.horarios && <p className="text-sm text-slate-700"><span className="font-semibold">Horarios:</span> {datos.horarios}</p>}
-              {datos.direccion && <p className="text-sm text-slate-700"><span className="font-semibold">Dirección:</span> {datos.direccion}</p>}
-              {datos.vence && <p className="text-sm text-slate-700"><span className="font-semibold">Vigencia:</span> hasta el {fechaCorta(datos.vence)}</p>}
+          {(datos.horarios || datos.direccion || enlaces.length > 0 || datos.condiciones) && (
+            <section className="mt-3 space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3.5">
+              {datos.horarios && (
+                <p className="flex items-start gap-2 text-sm leading-relaxed text-slate-700">
+                  <Clock size={17} aria-hidden className="mt-0.5 shrink-0 text-rose-600" />
+                  <span><span className="font-semibold">Horarios:</span> {datos.horarios}</span>
+                </p>
+              )}
+              {datos.direccion && (
+                <p className="flex items-start gap-2 text-sm leading-relaxed text-slate-700">
+                  <MapPin size={17} aria-hidden className="mt-0.5 shrink-0 text-rose-600" />
+                  <span><span className="font-semibold">Dirección:</span> {datos.direccion}</span>
+                </p>
+              )}
               {enlaces.map((enlace) => (
                 <a key={enlace.etiqueta} href={enlace.url} target="_blank" rel="noopener noreferrer"
-                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline">
-                  {enlace.etiqueta}: {enlace.valor} <ExternalLink size={14} aria-hidden />
+                   className="inline-flex items-center gap-2 text-sm font-semibold text-rose-700 hover:underline">
+                  <ExternalLink size={16} aria-hidden /> {enlace.etiqueta}: {enlace.valor}
                 </a>
               ))}
-              {datos.condiciones && <p className="text-xs leading-relaxed text-slate-500">{datos.condiciones}</p>}
+              {datos.condiciones && <p className="border-t border-slate-100 pt-2 text-xs leading-relaxed text-slate-500">{datos.condiciones}</p>}
             </section>
           )}
         </div>
       </main>
 
-      {(linkWa || linkExterno) && (
-        <footer className="sticky bottom-0 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md md:static md:bg-slate-50/70 md:p-5 md:pb-5 md:backdrop-blur-none">
-          <div className="mx-auto max-w-md">
-            {linkWa ? (
+      <footer className="sticky bottom-0 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md md:static md:bg-slate-50/70 md:p-5 md:pb-5 md:backdrop-blur-none">
+        <div className="mx-auto flex max-w-md items-center gap-2.5">
+          {linkWa ? (
+            <>
               <a href={linkWa} target="_blank" rel="noopener noreferrer"
-                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3.5 text-lg font-bold text-white active:bg-green-700">
-                <MessageCircle size={22} aria-hidden /> Aprovechar oferta / WhatsApp
+                 className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-green-600 px-3 py-3 text-sm font-bold text-white transition hover:bg-green-700">
+                <MessageCircle size={19} aria-hidden /> Consultar por WhatsApp
               </a>
-            ) : (
-              <a href={linkExterno.url} target="_blank" rel="noopener noreferrer"
-                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-3.5 text-base font-bold text-white transition hover:bg-slate-800">
-                <ExternalLink size={19} aria-hidden /> Visitar enlace
-              </a>
-            )}
-          </div>
-        </footer>
+              <button type="button" onClick={compartir} aria-label="Compartir promoción"
+                      className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+                <Share2 size={19} aria-hidden />
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={compartir}
+                    className="w-full rounded-xl border border-rose-200/80 bg-rose-50 py-3 font-semibold text-rose-700 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+              Compartir esta promoción
+            </button>
+          )}
+        </div>
+      </footer>
+      {avisoCompartir && (
+        <p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
+          {avisoCompartir}
+        </p>
+      )}
+      {imagenAmpliada && imagenActual && !imagenFallida && (
+        <div role="dialog" aria-modal="true" aria-label={`Imagen ampliada de ${comercio}`}
+             onClick={() => setImagenAmpliada(false)}
+             className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/90 p-4">
+          <button type="button" aria-label="Cerrar imagen ampliada"
+                  onClick={(evento) => { evento.stopPropagation(); setImagenAmpliada(false); }}
+                  className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25">
+            <X size={22} aria-hidden />
+          </button>
+          {imagenes.length > 1 && (
+            <>
+              <button type="button" aria-label="Imagen anterior"
+                      onClick={(evento) => { evento.stopPropagation(); moverImagen(-1); }}
+                      className="absolute left-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25">
+                <ArrowLeft size={22} aria-hidden />
+              </button>
+              <button type="button" aria-label="Imagen siguiente"
+                      onClick={(evento) => { evento.stopPropagation(); moverImagen(1); }}
+                      className="absolute right-3 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25">
+                <ArrowLeft size={22} aria-hidden className="rotate-180" />
+              </button>
+              <span className="absolute bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-black/50 px-3 py-1 text-sm font-medium text-white">
+                {indiceImagen + 1} / {imagenes.length}
+              </span>
+            </>
+          )}
+          <img src={imagenActual} alt={`Imagen ${indiceImagen + 1} de la promoción de ${comercio}`}
+               onClick={(evento) => evento.stopPropagation()}
+               className="max-h-[90vh] max-w-full object-contain" />
+        </div>
       )}
     </div>
   );
