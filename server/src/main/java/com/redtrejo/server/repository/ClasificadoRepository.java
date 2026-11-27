@@ -37,4 +37,7 @@ public interface ClasificadoRepository extends JpaRepository<Clasificado, Intege
 
     @Query("SELECT c FROM Clasificado c JOIN FETCH c.categoria JOIN FETCH c.usuario ORDER BY c.id DESC")
     List<Clasificado> findAllConRelaciones();
+
+    long countByCategoria_Id(Integer categoriaId);
+    List<Clasificado> findAllByCategoria_Id(Integer categoriaId);
 }

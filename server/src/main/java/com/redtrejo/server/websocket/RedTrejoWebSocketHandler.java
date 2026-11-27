@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
 @Component
 public class RedTrejoWebSocketHandler extends TextWebSocketHandler {
 
-    private static final Set<String> TIPOS_EVENTO = Set.of("PUEBLO", "BANNERS", "PROFESIONALES", "CLASIFICADOS");
+    private static final Set<String> TIPOS_EVENTO = Set.of("PUEBLO", "BANNERS", "CATEGORIAS", "PROFESIONALES", "CLASIFICADOS");
     private static final Pattern PING = Pattern.compile("\"tipo\"\\s*:\\s*\"PING\"");
     private final Set<WebSocketSession> sesiones = ConcurrentHashMap.newKeySet();
 

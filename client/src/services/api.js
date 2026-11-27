@@ -1,3 +1,5 @@
+import { normalizarCategorias } from '../utils/catalogo';
+
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/+$/, '');
 
 async function request(ruta, opciones = {}) {
@@ -14,7 +16,14 @@ async function request(ruta, opciones = {}) {
   });
 
   if (!res.ok) {
-    const err = new Error(`Error ${res.status} en ${ruta}`);
+    let mensaje = `Error ${res.status} en ${ruta}`;
+    try {
+      const cuerpo = await res.json();
+      if (typeof cuerpo?.message === 'string' && cuerpo.message.trim()) mensaje = cuerpo.message;
+    } catch {
+      // La respuesta de error puede no tener un cuerpo JSON.
+    }
+    const err = new Error(mensaje);
     err.status = res.status;
     throw err;
   }
@@ -30,6 +39,7 @@ export const api = {
   // Lectura pública
   obtenerPueblo: () => request('/pueblo'),
   obtenerBanners: () => request('/banners'),
+  obtenerCategorias: () => request('/categorias').then(normalizarCategorias),
   obtenerProfesionales: () => request('/profesionales'),
   obtenerProfesional: (id) => request(`/profesionales/${id}`),
   obtenerClasificados: () => request('/clasificados'),
@@ -59,6 +69,49 @@ export const api = {
 
   // Panel de Administrador
   obtenerDatosAdmin: () => request('/admin/datos'),
+  obtenerCategoriasAdmin: () => request('/admin/categorias').then(normalizarCategorias),
+  crearCategoriaAdmin: (datos) =>
+    request('/admin/categorias', { method: 'POST', body: JSON.stringify(datos) }).then(normalizarCategorias),
+  editarCategoriaAdmin: (id, datos) =>
+    request(`/admin/categorias/${id}`, { method: 'PUT', body: JSON.stringify(datos) }).then(normalizarCategorias),
+  reordenarCategoriasAdmin: (contexto, ids) =>
+    request('/admin/categorias/reordenar', {
+      method: 'PATCH',
+      body: JSON.stringify({ contexto, ids }),
+    }).then(normalizarCategorias),
+  eliminarCategoriaAdmin: (id, destinoId) =>
+    request(`/admin/categorias/${id}${destinoId == null ? '' : `?destinoId=${encodeURIComponent(destinoId)}`}`, {
+      method: 'DELETE',
+    }).then(normalizarCategorias),
+  obtenerContenidoCategoriaAdmin: (id) => request(`/admin/categorias/${id}/contenido`),
+  editarContenidoCategoriaAdmin: (categoriaId, tipo, publicacionId, titulo, subcategoria) =>
+    request(`/admin/categorias/${categoriaId}/contenido/${tipo}/${publicacionId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ titulo, subcategoria }),
+    }).then(normalizarCategorias),
+  moverContenidoCategoriaAdmin: (categoriaId, tipo, publicacionId, destinoId, destinoNombre, icono) =>
+    request(`/admin/categorias/${categoriaId}/contenido/${tipo}/${publicacionId}/mover`, {
+      method: 'PATCH',
+      body: JSON.stringify({ destinoId, destinoNombre, icono }),
+    }).then(normalizarCategorias),
+  eliminarContenidoCategoriaAdmin: (categoriaId, tipo, publicacionId) =>
+    request(`/admin/categorias/${categoriaId}/contenido/${tipo}/${publicacionId}`, {
+      method: 'DELETE',
+    }).then(normalizarCategorias),
+  renombrarSubcategoriaAdmin: (id, nombreActual, nombreNuevo) =>
+    request(`/admin/categorias/${id}/subcategorias/renombrar`, {
+      method: 'PATCH',
+      body: JSON.stringify({ nombreActual, nombreNuevo }),
+    }).then(normalizarCategorias),
+  convertirSubcategoriaAdmin: (id, nombre, icono) =>
+    request(`/admin/categorias/${id}/subcategorias/convertir`, {
+      method: 'POST',
+      body: JSON.stringify({ nombre, icono }),
+    }).then(normalizarCategorias),
+  quitarSubcategoriaAdmin: (id, nombre) =>
+    request(`/admin/categorias/${id}/subcategorias?nombre=${encodeURIComponent(nombre)}`, {
+      method: 'DELETE',
+    }).then(normalizarCategorias),
   crearCuentaAdmin: (datos) =>
     request('/admin/usuarios', { method: 'POST', body: JSON.stringify(datos) }),
   editarUsuarioAdmin: (id, datos) =>

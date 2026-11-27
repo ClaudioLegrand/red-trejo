@@ -6,6 +6,7 @@ import java.util.List;
 
 public interface CalificacionRepository extends JpaRepository<Calificacion, Integer> {
     List<Calificacion> findByProfesionalIdAndEstadoOrderByCreadoEnDesc(Integer profesionalId, String estado);
+    void deleteByProfesional_Id(Integer profesionalId);
 
     List<Calificacion> findAllByOrderByCreadoEnDesc();
 

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useRef, useState } from 'react';
 import { Camera, Star, X } from 'lucide-react';
 import { subirImagen } from '../../services/cloudinary';
+import { iconoCategoria } from '../../utils/catalogo';
 import { guardarTituloConRubro, longitudMaximaTitulo, separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
@@ -112,9 +113,31 @@ function normalizarCategoria(valor) {
   return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
+function gruposCategoriasSeguros(grupos) {
+  if (!Array.isArray(grupos)) return [];
+  return grupos
+    .filter((grupo) => grupo && typeof grupo === 'object' && !Array.isArray(grupo))
+    .map((grupo) => ({
+      ...grupo,
+      nombre: typeof grupo.nombre === 'string' ? grupo.nombre : 'Otras categorías',
+      categorias: (Array.isArray(grupo.categorias) ? grupo.categorias : [])
+        .filter((categoria) => categoria && typeof categoria === 'object' && !Array.isArray(categoria)
+          && typeof categoria.slug === 'string' && typeof categoria.nombre === 'string')
+        .map((categoria) => ({
+          ...categoria,
+          Icono: iconoCategoria(categoria.Icono ?? categoria.icono, categoria.nombre),
+          claves: Array.isArray(categoria.claves)
+            ? categoria.claves.filter((clave) => typeof clave === 'string') : [],
+        })),
+    }))
+    .filter((grupo) => grupo.categorias.length > 0);
+}
+
+const categoriasDeGrupos = (grupos) => gruposCategoriasSeguros(grupos).flatMap((grupo) => grupo.categorias);
+
 function SelectorCategoria({ id, grupos, valor, nombrePersonalizado, onCambio, error }) {
-  const lista = Array.isArray(grupos) ? grupos : [];
-  const categorias = lista.flatMap((grupo) => grupo.categorias ?? []);
+  const lista = gruposCategoriasSeguros(grupos);
+  const categorias = lista.flatMap((grupo) => grupo.categorias);
   const elegida = categorias.find((categoria) => categoria.slug === valor);
   const [busqueda, setBusqueda] = useState(() => elegida?.nombre ?? nombrePersonalizado ?? '');
   const mostrandoOtra = valor === OTRA_CATEGORIA;
@@ -143,11 +166,12 @@ function SelectorCategoria({ id, grupos, valor, nombrePersonalizado, onCambio, e
   }
 
   if (elegida) {
-    const Icono = elegida.Icono;
     return (
       <div className={`flex items-center gap-3 rounded-xl border p-3 ${error ? 'border-rose-400 ring-2 ring-rose-500/15' : 'border-slate-200 bg-white'}`}>
         <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-slate-800">
-          {Icono && <Icono size={17} aria-hidden className="shrink-0 text-rose-600" />}
+          {createElement(iconoCategoria(elegida.Icono ?? elegida.icono, elegida.nombre), {
+            size: 17, 'aria-hidden': true, className: 'shrink-0 text-rose-600',
+          })}
           <input id={id} type="text" readOnly value={elegida.nombre}
                  aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
                  className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm font-semibold text-slate-800 focus:outline-none" />
@@ -191,11 +215,10 @@ function SelectorCategoria({ id, grupos, valor, nombrePersonalizado, onCambio, e
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{grupo.nombre}</p>
             <div className="flex flex-wrap gap-2">
               {grupo.categorias.map((categoria) => {
-                const Icono = categoria.Icono;
                 return <button key={categoria.slug} type="button"
                           onClick={() => { setBusqueda(categoria.nombre); onCambio(categoria.slug, ''); }}
                           className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">
-                    {Icono && <Icono size={16} aria-hidden />}
+                    {createElement(iconoCategoria(categoria.Icono ?? categoria.icono, categoria.nombre), { size: 16, 'aria-hidden': true })}
                     {categoria.nombre}
                   </button>
               })}
@@ -322,7 +345,7 @@ function armarHorarios({ dias, desde, hasta, urgencias24 }) {
 
 export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   const disp = inicial?.disponibilidad ?? {};
-  const categoriasPredefinidas = (grupos ?? []).flatMap((grupo) => grupo.categorias ?? []);
+  const categoriasPredefinidas = categoriasDeGrupos(grupos);
   const categoriaInicial = inicial?.categoriaSlug ?? '';
   const categoriaInicialPredefinida = categoriasPredefinidas.some((item) => item.slug === categoriaInicial);
   const nombreInicial = separarRubroDelTitulo(inicial?.nombre);
@@ -526,7 +549,7 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
 export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const fotosIniciales = Array.isArray(inicial?.fotos) && inicial.fotos.length
     ? inicial.fotos : [inicial?.imagen].filter(Boolean);
-  const categoriasPredefinidas = (grupos ?? []).flatMap((grupo) => grupo.categorias ?? []);
+  const categoriasPredefinidas = categoriasDeGrupos(grupos);
   const categoriaInicial = inicial?.categoriaSlug ?? '';
   const categoriaInicialPredefinida = categoriasPredefinidas.some((item) => item.slug === categoriaInicial);
   const tituloInicial = separarRubroDelTitulo(inicial?.titulo);

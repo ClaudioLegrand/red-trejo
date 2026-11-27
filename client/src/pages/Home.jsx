@@ -1,5 +1,5 @@
 // src/pages/Home.jsx
-import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bus, Siren } from 'lucide-react';
 import { api } from '../services/api';
 import { BarraInferior, Buscador, GrillaPopulares, HojaPublicar } from '../components/common/ControlesHome';
@@ -12,8 +12,8 @@ import CarruselPatrocinios from '../components/banners/CarruselPatrocinios';
 import { Hoja, ColectivosContenido, SosContenido } from '../components/pueblo/ModalesPueblo';
 import { formatearPrecio } from '../utils/formatos';
 import {
-  POR_PAGINA, SECCIONES, conCategoria, hoyLocal,
-  mensajeGuardado, normalizar, textoBuscable,
+  CATEGORIAS_BASE, POR_PAGINA, categoriasIguales, conCategoria, guardarCategoriasCache, hoyLocal,
+  leerCategoriasCache, mensajeGuardado, normalizar, seccionesConCategorias, textoBuscable,
 } from '../utils/catalogo';
 import { separarRubroDelTitulo } from '../utils/textoPublicacion';
 import { useEstadoCarga } from '../hooks/useEstadoCarga';
@@ -45,11 +45,55 @@ export default function Home() {
   const [toast, setToast] = useState('');
   const [serviciosPerfil, setServiciosPerfil] = useState([]);
   const [productosPerfil, setProductosPerfil] = useState([]);
+  const [categoriasIniciales] = useState(() => {
+    const cache = leerCategoriasCache();
+    return cache.length > 0 ? cache : CATEGORIAS_BASE;
+  });
+  const [categoriasPublicas, setCategoriasPublicas] = useState(categoriasIniciales);
+  const [categoriasAdmin, setCategoriasAdmin] = useState([]);
+  const [revisionSocket, setRevisionSocket] = useState(0);
+  const revisionCategoriasRef = useRef(0);
+  const cargarDatosAdminRef = useRef(null);
+  const recibirCategoriasActualizadas = useCallback((categorias) => {
+    revisionCategoriasRef.current += 1;
+    setRevisionSocket((revision) => revision + 1);
+    const lista = Array.isArray(categorias) && categorias.length > 0 ? categorias : CATEGORIAS_BASE;
+    guardarCategoriasCache(lista);
+    setCategoriasPublicas((actuales) => (
+      categoriasIguales(actuales, lista) ? actuales : lista
+    ));
+    setCategoriasAdmin((actuales) => (
+      categoriasIguales(actuales, lista) ? actuales : lista
+    ));
+  }, []);
+  const recibirPublicacionesActualizadas = useCallback(() => {
+    setRevisionSocket((revision) => revision + 1);
+    const token = localStorage.getItem('redtrejo_token');
+    if (usuario?.id && token) {
+      api.obtenerPerfil()
+        .then((perfil) => {
+          if (!Array.isArray(perfil?.servicios) || !Array.isArray(perfil?.productos)) return;
+          setServiciosPerfil(perfil.servicios.map((publicacion) => ({
+            ...publicacion,
+            disponibilidad: typeof publicacion.disponibilidad === 'string'
+              ? JSON.parse(publicacion.disponibilidad)
+              : publicacion.disponibilidad,
+          })));
+          setProductosPerfil(perfil.productos);
+        })
+        .catch((error) => console.error('Error sincronizando publicaciones del perfil:', error));
+    }
+    if (usuario?.esAdmin) void cargarDatosAdminRef.current?.();
+  }, [usuario]);
   const {
     cargando, profesionales, setProfesionales, clasificados, setClasificados,
     patrocinios, setPatrocinios, farmacia, setFarmacia, colectivos,
     setColectivos, emergencias, setEmergencias,
-  } = useDatosRedTrejo({ onError: () => setToast('No se pudo conectar con el servidor Java') });
+  } = useDatosRedTrejo({
+    onError: () => setToast('No se pudo conectar con el servidor Java'),
+    onCategoriasActualizadas: recibirCategoriasActualizadas,
+    onPublicacionesActualizadas: recibirPublicacionesActualizadas,
+  });
   const [filtros, setFiltros] = useState({
     servicios: { categoria: null, busqueda: '' },
     clasificados: { categoria: null, busqueda: '' },
@@ -64,6 +108,20 @@ export default function Home() {
   const scrollGuardado = useRef(0);
   const scrollAdmin = useRef(0);
   const enlaceDirectoProcesado = useRef(false);
+
+  useEffect(() => {
+    let vigente = true;
+    const revisionInicial = revisionCategoriasRef.current;
+    api.obtenerCategorias()
+      .then((categorias) => {
+        if (!vigente || revisionCategoriasRef.current !== revisionInicial) return;
+        recibirCategoriasActualizadas(categorias);
+      })
+      .catch((error) => {
+        console.error('Error cargando el catálogo de categorías:', error);
+      });
+    return () => { vigente = false; };
+  }, [recibirCategoriasActualizadas]);
 
   useEffect(() => {
     let vigente = true;
@@ -175,8 +233,12 @@ export default function Home() {
   }, [vistaActual]);
 
   const cargarDatosAdmin = async () => {
+    const revisionInicial = revisionCategoriasRef.current;
     try {
-      const data = await api.obtenerDatosAdmin();
+      const [data, categorias] = await Promise.all([
+        api.obtenerDatosAdmin(),
+        api.obtenerCategoriasAdmin().catch(() => api.obtenerCategorias().catch(() => [])),
+      ]);
       setUsuarios(data.usuarios ?? []);
       setProfesionales(
         (data.profesionales ?? []).map((p) => ({
@@ -187,14 +249,22 @@ export default function Home() {
       setClasificados((data.clasificados ?? []).map((c) => ({ ...c, propietario: c.vendedor })));
       setPatrocinios(data.patrocinios ?? []);
       setRegistros(data.registros ?? []);
+      const listaCategorias = Array.isArray(categorias) ? categorias : [];
+      if (listaCategorias.length > 0 && revisionCategoriasRef.current === revisionInicial) {
+        recibirCategoriasActualizadas(listaCategorias);
+      }
     } catch (err) {
       console.error('Error cargando datos de admin:', err);
       setToast('No se pudieron cargar los datos de administración');
     }
   };
+  useEffect(() => {
+    cargarDatosAdminRef.current = cargarDatosAdmin;
+  });
 
   const tabDatos = tabActivo === 'clasificados' ? 'clasificados' : 'servicios';
-  const seccion = SECCIONES[tabDatos];
+  const seccionesCatalogo = useMemo(() => seccionesConCategorias(categoriasPublicas), [categoriasPublicas]);
+  const seccion = seccionesCatalogo[tabDatos];
   const { categoria: categoriaSel, busqueda } = filtros[tabDatos];
   const setFiltro = (parche) => setFiltros((f) => ({ ...f, [tabDatos]: { ...f[tabDatos], ...parche } }));
   const esPerfil = tabActivo === 'perfil';
@@ -221,11 +291,11 @@ export default function Home() {
     if (tipo === 'publicidad') return patrocinios.find((x) => x.id === id) ?? null;
     if (tipo === 'clasificado') {
       const c = clasificados.find((x) => x.id === id);
-      return c ? conCategoria('clasificados', c) : null;
+      return c ? conCategoria('clasificados', c, seccionesCatalogo) : null;
     }
     const p = profesionales.find((x) => x.id === id);
-    return p ? conCategoria('servicios', p) : null;
-  }, [vistaActual, profesionales, clasificados, patrocinios, serviciosPerfil, productosPerfil]);
+    return p ? conCategoria('servicios', p, seccionesCatalogo) : null;
+  }, [vistaActual, profesionales, clasificados, patrocinios, serviciosPerfil, productosPerfil, seccionesCatalogo]);
   const enOtraVista = Boolean(vistaActual && datosVista);
 
   const abrir = async (tipo, id) => {
@@ -451,13 +521,14 @@ export default function Home() {
   /* ── Perfil: lo que el usuario tiene publicado ── */
   const filasServicios = useMemo(() => (!usuario ? [] : serviciosPerfil
     .map((p) => {
-      const cat = SECCIONES.servicios.porSlug[p.categoriaSlug];
+      const cat = seccionesCatalogo.servicios.porSlug[p.categoriaSlug];
       const titulo = separarRubroDelTitulo(p.nombre);
-      return { id: p.id, titulo: titulo.titulo || 'Sin nombre', detalle: titulo.rubro || cat?.nombre || p.categoria || '',
+      return { id: p.id, titulo: titulo.titulo || 'Sin nombre',
+               detalle: titulo.rubro || cat?.nombre || (typeof p.categoria === 'string' ? p.categoria : ''),
                imagen: Array.isArray(p.fotos) ? p.fotos[0] : undefined, Icono: cat?.Icono, esGratis: p.plan !== 'premium',
                activo: p.activo === true };
     })),
-  [usuario, serviciosPerfil]);
+  [usuario, serviciosPerfil, seccionesCatalogo]);
 
   const filasProductos = useMemo(() => (!usuario ? [] : productosPerfil
     .map((c) => {
@@ -465,9 +536,9 @@ export default function Home() {
       return { id: c.id, titulo: titulo.titulo || 'Sin título',
                    detalle: `${titulo.rubro ? `${titulo.rubro} · ` : ''}${formatearPrecio(c.precio)}${c.estado ? ` · ${c.estado === 'nuevo' ? 'Nuevo' : 'Usado'}` : ''}`,
                    imagen: c.imagen ?? (Array.isArray(c.fotos) ? c.fotos[0] : undefined),
-                   Icono: SECCIONES.clasificados.porSlug[c.categoriaSlug]?.Icono, activo: c.activo === true };
+                   Icono: seccionesCatalogo.clasificados.porSlug[c.categoriaSlug]?.Icono, activo: c.activo === true };
     })),
-  [usuario, productosPerfil]);
+  [usuario, productosPerfil, seccionesCatalogo]);
 
   const alternarActivo = async (clase, id) => {
     return ejecutar(`activo-${clase}-${id}`, async () => {
@@ -630,14 +701,14 @@ export default function Home() {
     const base = itemsTab.filter((it) => {
       if (categoriaSel && it.categoriaSlug !== categoriaSel) return false;
       if (palabras.length === 0) return true;
-      const texto = textoBuscable(tabDatos, it);
+      const texto = textoBuscable(tabDatos, it, seccion);
       return palabras.every((w) => texto.includes(w));
     });
     return [...base].sort(tabDatos === 'servicios'
       ? (a, b) => Number(esProfesionalDestacado(b)) - Number(esProfesionalDestacado(a))
         || (b.promedio ?? 0) - (a.promedio ?? 0)
       : (a, b) => String(b.fecha ?? '').localeCompare(String(a.fecha ?? '')));
-  }, [itemsTab, tabDatos, categoriaSel, busqueda]);
+  }, [itemsTab, tabDatos, categoriaSel, busqueda, seccion]);
 
   const gruposServicios = useMemo(() => {
     if (tabDatos !== 'servicios' || categoriaSel) return [];
@@ -840,6 +911,123 @@ export default function Home() {
     }
   };
 
+  const actualizarCategorias = (categorias) => {
+    const lista = Array.isArray(categorias) && categorias.length > 0 ? categorias : CATEGORIAS_BASE;
+    revisionCategoriasRef.current += 1;
+    guardarCategoriasCache(lista);
+    setCategoriasAdmin((actuales) => categoriasIguales(actuales, lista) ? actuales : lista);
+    setCategoriasPublicas((actuales) => categoriasIguales(actuales, lista) ? actuales : lista);
+    const slugsServicios = new Set(lista
+      .filter((categoria) => categoria.activa !== false
+        && ['SERVICIO', 'AMBOS'].includes(categoria.contexto))
+      .map((categoria) => categoria.slug));
+    const slugsProductos = new Set(lista
+      .filter((categoria) => categoria.activa !== false
+        && ['PRODUCTO', 'AMBOS'].includes(categoria.contexto))
+      .map((categoria) => categoria.slug));
+    setFiltros((actuales) => ({
+      servicios: {
+        ...actuales.servicios,
+        categoria: slugsServicios.has(actuales.servicios.categoria) ? actuales.servicios.categoria : null,
+      },
+      clasificados: {
+        ...actuales.clasificados,
+        categoria: slugsProductos.has(actuales.clasificados.categoria) ? actuales.clasificados.categoria : null,
+      },
+    }));
+  };
+
+  const guardarCategoria = async (datos, id) => {
+    try {
+      const categorias = id == null
+        ? await api.crearCategoriaAdmin(datos)
+        : await api.editarCategoriaAdmin(id, datos);
+      actualizarCategorias(categorias);
+      setToast(id == null ? 'Categoría creada' : 'Categoría actualizada');
+      return true;
+    } catch (error) {
+      setToast(error.message || 'No se pudo guardar la categoría');
+      return false;
+    }
+  };
+
+  const reordenarCategorias = async (contexto, ids) => {
+    try {
+      const categorias = await api.reordenarCategoriasAdmin(contexto, ids);
+      return categorias;
+    } catch (error) {
+      setToast(`Error al reordenar las categorías: ${error.message || 'No se pudo guardar el nuevo orden.'}`);
+      throw error;
+    }
+  };
+  const confirmarOrdenCategorias = (categorias) => {
+    actualizarCategorias(categorias);
+    setToast('Orden de categorías actualizado');
+  };
+
+  const eliminarCategoria = async (id, destinoId) => {
+    try {
+      const categorias = await api.eliminarCategoriaAdmin(id, destinoId);
+      actualizarCategorias(categorias);
+      setToast('Categoría eliminada');
+      return true;
+    } catch (error) {
+      setToast(`Error al eliminar la categoría: ${error.message || 'No se pudo completar la operación.'}`);
+      return false;
+    }
+  };
+
+  const actualizarSubcategoriaAdmin = async (operacion, mensajeError) => {
+    try {
+      const categorias = await operacion();
+      actualizarCategorias(categorias);
+      setToast('Subcategoría actualizada');
+      return true;
+    } catch (error) {
+      setToast(`Error: ${error.message || mensajeError}`);
+      return false;
+    }
+  };
+  const renombrarSubcategoria = (id, nombreActual, nombreNuevo) => actualizarSubcategoriaAdmin(
+    () => api.renombrarSubcategoriaAdmin(id, nombreActual, nombreNuevo),
+    'No se pudo renombrar la subcategoría.'
+  );
+  const convertirSubcategoria = (id, nombre, icono) => actualizarSubcategoriaAdmin(
+    () => api.convertirSubcategoriaAdmin(id, nombre, icono),
+    'No se pudo convertir la subcategoría.'
+  );
+  const quitarSubcategoria = (id, nombre) => actualizarSubcategoriaAdmin(
+    () => api.quitarSubcategoriaAdmin(id, nombre),
+    'No se pudo quitar la subcategoría.'
+  );
+
+  const actualizarContenidoCategoria = async (operacion, mensaje) => {
+    try {
+      const categorias = await operacion();
+      actualizarCategorias(categorias);
+      setToast(mensaje);
+      return true;
+    } catch (error) {
+      setToast(`Error: ${error.message || mensaje}`);
+      return false;
+    }
+  };
+  const editarContenidoCategoria = (categoriaId, tipo, publicacionId, titulo, subcategoria) =>
+    actualizarContenidoCategoria(
+      () => api.editarContenidoCategoriaAdmin(categoriaId, tipo, publicacionId, titulo, subcategoria),
+      'Publicación actualizada'
+    );
+  const moverContenidoCategoria = (categoriaId, tipo, publicacionId, destinoId, destinoNombre, icono) =>
+    actualizarContenidoCategoria(
+      () => api.moverContenidoCategoriaAdmin(categoriaId, tipo, publicacionId, destinoId, destinoNombre, icono),
+      'Publicación movida a otra categoría'
+    );
+  const eliminarContenidoCategoria = (categoriaId, tipo, publicacionId) =>
+    actualizarContenidoCategoria(
+      () => api.eliminarContenidoCategoriaAdmin(categoriaId, tipo, publicacionId),
+      'Publicación eliminada'
+    );
+
   const accionesAdmin = {
     estaProcesando,
     alternarActivo, alternarPremium, eliminar: eliminarPublicacion,
@@ -861,11 +1049,17 @@ export default function Home() {
     suspender: alternarSuspension, eliminarResena,
     alternarPatrocinio, guardarPatrocinio,
     guardarFarmacia, guardarColectivos, guardarSos,
+    guardarCategoria, reordenarCategorias, eliminarCategoria,
+    renombrarSubcategoria, convertirSubcategoria, quitarSubcategoria,
+    obtenerContenidoCategoria: (id) => api.obtenerContenidoCategoriaAdmin(id),
+    editarContenidoCategoria, moverContenidoCategoria, eliminarContenidoCategoria,
+    actualizarCategorias, confirmarOrdenCategorias,
   };
   const datosAdmin = {
     usuarios, profesionales, clasificados, patrocinios, registros, farmacia, colectivos, emergencias,
+    categorias: categoriasAdmin,
     hoy: hoyLocal(), nombreCategoria: (slug) => (
-      SECCIONES.servicios.porSlug[slug]?.nombre
+      seccionesCatalogo.servicios.porSlug[slug]?.nombre
       ?? profesionales.find((p) => p.categoriaSlug === slug)?.categoria
       ?? clasificados.find((c) => c.categoriaSlug === slug)?.categoria
       ?? ''
@@ -889,14 +1083,14 @@ export default function Home() {
         )}
         {tipo === 'admin' && (
           <PanelAdmin estado={admin} onEstado={cambiarEstadoAdmin} datos={datosAdmin} acciones={accionesAdmin}
-                      aviso={toast} onVolver={() => setVistaActual(null)} />
+                      aviso={toast} revisionSocket={revisionSocket} onVolver={() => setVistaActual(null)} />
         )}
         {tipo === 'form-servicio' && (
-          <FormularioServicio grupos={SECCIONES.servicios.grupos} inicial={inicial}
+          <FormularioServicio grupos={seccionesCatalogo.servicios.grupos} inicial={inicial}
                               onCancelar={volver} onGuardar={(v) => guardarServicio(v, id)} />
         )}
         {tipo === 'form-producto' && (
-          <FormularioProducto grupos={SECCIONES.clasificados.grupos} inicial={inicial}
+          <FormularioProducto grupos={seccionesCatalogo.clasificados.grupos} inicial={inicial}
                               onCancelar={volver} onGuardar={(v) => guardarProducto(v, id)} />
         )}
         {['profesional', 'clasificado', 'publicidad'].includes(tipo) && (
@@ -911,7 +1105,7 @@ export default function Home() {
   const hayBusqueda = busqueda.trim().length > 0;
   const esServicios = tabDatos === 'servicios';
   const renderServicio = (item) => (
-    <TarjetaProfesional profesional={conCategoria('servicios', item)} onAbrir={(p) => abrir('profesional', p.id)} />
+    <TarjetaProfesional profesional={conCategoria('servicios', item, seccionesCatalogo)} onAbrir={(p) => abrir('profesional', p.id)} />
   );
 
   return (
@@ -1041,7 +1235,7 @@ export default function Home() {
                         <li key={item.id}>
                           {esServicios
                             ? renderServicio(item)
-                            : <TarjetaClasificado clasificado={conCategoria('clasificados', item)} onAbrir={(c) => abrir('clasificado', c.id)} />}
+                            : <TarjetaClasificado clasificado={conCategoria('clasificados', item, seccionesCatalogo)} onAbrir={(c) => abrir('clasificado', c.id)} />}
                         </li>
                       ))}
                       {hayMas && <li ref={centinela} aria-hidden className="col-span-2 h-8" />}

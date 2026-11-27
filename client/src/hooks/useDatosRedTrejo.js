@@ -53,7 +53,7 @@ function actualizarCache(cambios) {
   });
 }
 
-export default function useDatosRedTrejo({ onError }) {
+export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, onPublicacionesActualizadas }) {
   const [cacheInicial] = useState(() => leerCache());
   const [cargando, setCargando] = useState(() => !cacheInicial);
   const [profesionales, setProfesionales] = useState(() => cacheInicial?.profesionales ?? []);
@@ -63,6 +63,8 @@ export default function useDatosRedTrejo({ onError }) {
   const [colectivos, actualizarColectivos] = useState(() => normalizarColectivos(cacheInicial?.colectivos));
   const [emergencias, actualizarEmergencias] = useState(() => normalizarEmergencias(cacheInicial?.emergencias));
   const onErrorRef = useRef(onError);
+  const onCategoriasActualizadasRef = useRef(onCategoriasActualizadas);
+  const onPublicacionesActualizadasRef = useRef(onPublicacionesActualizadas);
   const setColectivos = useCallback((valor) => {
     actualizarColectivos((actuales) => normalizarColectivos(
       typeof valor === 'function' ? valor(actuales) : valor
@@ -77,6 +79,11 @@ export default function useDatosRedTrejo({ onError }) {
   useEffect(() => {
     onErrorRef.current = onError;
   }, [onError]);
+
+  useEffect(() => {
+    onCategoriasActualizadasRef.current = onCategoriasActualizadas;
+    onPublicacionesActualizadasRef.current = onPublicacionesActualizadas;
+  }, [onCategoriasActualizadas, onPublicacionesActualizadas]);
 
   useEffect(() => {
     async function cargarTodo() {
@@ -123,7 +130,10 @@ export default function useDatosRedTrejo({ onError }) {
     const temporizadores = new Map();
     const refrescar = async (tipo) => {
       try {
-        if (tipo === 'PUEBLO') {
+        if (tipo === 'CATEGORIAS') {
+          const categorias = await api.obtenerCategorias();
+          onCategoriasActualizadasRef.current?.(categorias);
+        } else if (tipo === 'PUEBLO') {
           const datos = await api.obtenerPueblo();
           const nuevosColectivos = normalizarColectivos(datos?.colectivos);
           const nuevasEmergencias = normalizarEmergencias(datos?.emergencias);
@@ -149,11 +159,13 @@ export default function useDatosRedTrejo({ onError }) {
           }));
           setProfesionales(lista);
           actualizarCache({ profesionales: lista });
+          onPublicacionesActualizadasRef.current?.(tipo);
         } else if (tipo === 'CLASIFICADOS') {
           const lista = (await api.obtenerClasificados())
             .map((clasificado) => ({ ...clasificado, propietario: clasificado.vendedor }));
           setClasificados(lista);
           actualizarCache({ clasificados: lista });
+          onPublicacionesActualizadasRef.current?.(tipo);
         }
       } catch (error) {
         console.error(`Error actualizando ${tipo} desde WebSocket:`, error);
@@ -161,12 +173,18 @@ export default function useDatosRedTrejo({ onError }) {
     };
 
     const desconectar = conectarSocket(({ tipo }) => {
-      const temporizadorActual = temporizadores.get(tipo);
-      if (temporizadorActual !== undefined) window.clearTimeout(temporizadorActual);
-      temporizadores.set(tipo, window.setTimeout(() => {
-        temporizadores.delete(tipo);
-        refrescar(tipo);
-      }, 300));
+      const programar = (tipoARefrescar) => {
+        const temporizadorActual = temporizadores.get(tipoARefrescar);
+        if (temporizadorActual !== undefined) window.clearTimeout(temporizadorActual);
+        temporizadores.set(tipoARefrescar, window.setTimeout(() => {
+          temporizadores.delete(tipoARefrescar);
+          refrescar(tipoARefrescar);
+        }, 300));
+      };
+      programar(tipo);
+      if (tipo === 'PROFESIONALES' || tipo === 'CLASIFICADOS') {
+        programar('CATEGORIAS');
+      }
     });
 
     return () => {

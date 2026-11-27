@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { createElement, useEffect } from 'react';
 import { Briefcase, ChevronRight, LayoutGrid, Package, Plus, Search, Tag, User, Wrench, X } from 'lucide-react';
+import { iconoCategoria } from '../../utils/catalogo';
 
 export function Buscador({ valor, onCambio, placeholder }) {
   return (
@@ -21,18 +22,27 @@ export function Buscador({ valor, onCambio, placeholder }) {
 
 export function GrillaPopulares({ populares, seleccionada, onSeleccionar, onVerTodas }) {
   const base = 'flex h-full w-full flex-col items-center justify-center gap-1 rounded-xl border px-1 py-3 text-center active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
+  const lista = Array.isArray(populares) ? populares.filter((categoria) => categoria
+    && typeof categoria.slug === 'string' && typeof categoria.nombre === 'string') : [];
+  const normalizar = (valor) => String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const esGeneral = (categoria) => /\b(varios|otros)\b/.test(
+    normalizar(`${categoria.slug} ${categoria.nombre}`)
+  );
+  const ordenadas = [
+    ...lista.filter((categoria) => !esGeneral(categoria)),
+    ...lista.filter(esGeneral),
+  ];
   return (
     <nav aria-label="Categorías populares" className="px-4 pt-3">
       <ul className="grid grid-cols-4 gap-2 md:grid-cols-8 md:gap-3">
-        {populares.map((c) => {
-          const Icono = c.Icono;
+        {ordenadas.map((c) => {
           const activa = seleccionada === c.slug;
           return (
             <li key={c.slug}>
               <button type="button" aria-pressed={activa} onClick={() => onSeleccionar(c.slug)}
                       className={`${base} ${activa ? 'border-black bg-black text-white' : 'border-gray-200 bg-white text-slate-800'}`}>
-                <Icono size={22} aria-hidden />
-                <span className="break-words text-xs font-medium leading-tight">{c.nombre}</span>
+                {createElement(iconoCategoria(c.Icono ?? c.icono, c.nombre), { size: 22, 'aria-hidden': true })}
+                <span className="line-clamp-2 break-words px-1 text-center text-[11px] leading-tight font-medium">{c.nombre}</span>
               </button>
             </li>
           );

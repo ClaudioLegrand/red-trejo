@@ -1,5 +1,5 @@
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
-const TIPOS_EVENTO = new Set(['PUEBLO', 'BANNERS', 'PROFESIONALES', 'CLASIFICADOS']);
+const TIPOS_EVENTO = new Set(['PUEBLO', 'BANNERS', 'CATEGORIAS', 'PROFESIONALES', 'CLASIFICADOS']);
 const HEARTBEAT_MS = 25_000;
 
 function obtenerUrlSocket() {

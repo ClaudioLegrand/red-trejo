@@ -1,6 +1,6 @@
 package com.redtrejo.server.controller;
 
-import com.redtrejo.server.entity.Categoria;
+import com.redtrejo.server.dto.CategoriaDto;
 import com.redtrejo.server.service.CategoriaService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,7 +18,7 @@ public class CategoriaController {
     }
 
     @GetMapping
-    public List<Categoria> listar() {
+    public List<CategoriaDto> listar() {
         return categoriaService.obtenerActivas();
     }
 }
