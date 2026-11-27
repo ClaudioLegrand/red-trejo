@@ -181,9 +181,11 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
     <section className="space-y-4 px-4 pb-4 pt-4">
       <div className="flex items-center justify-between rounded-2xl bg-gray-50 p-4">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-blue-600 text-lg font-bold text-white" aria-hidden>
-            {inicialesDe(usuario.nombre)}
-          </span>
+          {usuario.avatar
+            ? <img src={usuario.avatar} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+            : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-blue-600 text-lg font-bold text-white" aria-hidden>
+                {inicialesDe(usuario.nombre)}
+              </span>}
           <div className="min-w-0">
             <h1 className="truncate font-bold text-slate-900">{usuario.nombre || 'Vecino'}</h1>
             {usuario.email && <p className="truncate text-sm text-slate-500">{usuario.email}</p>}
@@ -300,6 +302,14 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, onLo
             />
           )}
         </div>
+        <aside className="mt-5 w-full max-w-sm rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-left">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <Shield size={17} aria-hidden className="text-blue-700" /> Tu cuenta está protegida con Google
+          </h2>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+            Red Trejo nunca te pedirá contraseñas ni datos bancarios. Si ya figurás en el directorio y querés administrar tu perfil, pedile al administrador que vincule tu Gmail para tomar el control al instante.
+          </p>
+        </aside>
         <div className="mt-6 w-full max-w-sm">
           <OfertaInstalacion instalacion={instalacion} />
         </div>

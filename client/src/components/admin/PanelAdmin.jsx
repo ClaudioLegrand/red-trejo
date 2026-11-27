@@ -480,7 +480,7 @@ function ModalCrearCuenta({ onCerrar, onCrear }) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="crear-cuenta-titulo" className="text-lg font-bold text-slate-900">Crear cuenta</h2>
-            <p className="mt-1 text-sm text-slate-500">La persona iniciará sesión con este correo de Google.</p>
+            <p className="mt-1 text-sm text-slate-500">Podés crear el perfil solo con su nombre y vincular el Gmail después.</p>
           </div>
           <button type="button" onClick={onCerrar} aria-label="Cerrar"
                   className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
@@ -489,8 +489,8 @@ function ModalCrearCuenta({ onCerrar, onCrear }) {
           <input id="crear-usuario-nombre" autoFocus maxLength={120} required value={nombre}
                  onChange={(event) => setNombre(event.target.value)} className={entradaForm} placeholder="Nombre y apellido" />
         </CampoAdmin>
-        <CampoAdmin id="crear-usuario-email" etiqueta="Gmail">
-          <input id="crear-usuario-email" type="email" autoComplete="email" required value={email}
+        <CampoAdmin id="crear-usuario-email" etiqueta="Gmail (opcional)">
+          <input id="crear-usuario-email" type="email" autoComplete="email" value={email}
                  onChange={(event) => setEmail(event.target.value)} className={entradaForm} placeholder="persona@gmail.com" />
         </CampoAdmin>
         <label className="flex items-center gap-2 text-sm text-slate-700">
@@ -500,9 +500,58 @@ function ModalCrearCuenta({ onCerrar, onCrear }) {
         </label>
         <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
           <button type="button" onClick={onCerrar} className={botonSecundario}>Cancelar</button>
-          <button type="submit" disabled={guardando || !nombre.trim() || !email.trim()}
+          <button type="submit" disabled={guardando || !nombre.trim()}
                   className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 hover:bg-rose-700 disabled:opacity-50">
             {guardando && <Spinner />} Crear cuenta
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function ModalVincularGmail({ usuario, onCerrar, onGuardar }) {
+  const correoInterno = usuario.email?.toLowerCase().endsWith('@redtrejo.local');
+  const [email, setEmail] = useState(correoInterno ? '' : usuario.email ?? '');
+  const [guardando, setGuardando] = useState(false);
+
+  const enviar = async (event) => {
+    event.preventDefault();
+    setGuardando(true);
+    try {
+      if (await onGuardar(usuario.id, email.trim())) onCerrar();
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onCerrar(); }}
+         className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm">
+      <form role="dialog" aria-modal="true" aria-labelledby="vincular-gmail-titulo" onSubmit={enviar}
+            className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="vincular-gmail-titulo" className="text-lg font-bold text-slate-900">
+              {correoInterno ? 'Vincular Gmail' : 'Editar Gmail'}
+            </h2>
+            <p className="mt-1 truncate text-sm text-slate-500">{usuario.nombre}</p>
+          </div>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar"
+                  className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
+        </div>
+        <CampoAdmin id="vincular-gmail-email" etiqueta="Correo de Gmail">
+          <input id="vincular-gmail-email" type="email" autoComplete="email" autoFocus required value={email}
+                 onChange={(event) => setEmail(event.target.value)} className={entradaForm} placeholder="persona@gmail.com" />
+        </CampoAdmin>
+        <p role="note" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">
+          Revisá bien el correo antes de guardar: cuando esa persona ingrese con Google usando este Gmail, pasará a administrar y editar todas las publicaciones asociadas a este perfil.
+        </p>
+        <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+          <button type="button" onClick={onCerrar} className={botonSecundario}>Cancelar</button>
+          <button type="submit" disabled={guardando || !email.trim()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
+            {guardando && <Spinner />} Guardar Gmail
           </button>
         </div>
       </form>
@@ -1005,6 +1054,7 @@ function SeccionUsuarios({ datos, acciones, estado, onEstado }) {
   const { usuarios, profesionales, clasificados } = datos;
   const [filtro, setFiltro] = useState('todos');
   const [crearAbierto, setCrearAbierto] = useState(false);
+  const [usuarioGmail, setUsuarioGmail] = useState(null);
   const publicacionesDe = (u) => ({
     servicios: profesionales.filter((p) => p.propietarioId === u.id),
     productos: clasificados.filter((c) => c.vendedorId === u.id),
@@ -1059,23 +1109,37 @@ function SeccionUsuarios({ datos, acciones, estado, onEstado }) {
           {usuariosFiltrados.map((u) => {
             const { servicios, productos } = publicacionesDe(u);
             const iniciales = u.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((parte) => parte[0]).join('').toUpperCase() || '?';
+            const correoInterno = u.email?.toLowerCase().endsWith('@redtrejo.local');
             return (
               <li key={u.id}>
-                <button type="button" onClick={() => onEstado({ usuarioId: u.id })}
-                        className="group flex h-full w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 font-bold text-rose-700">{iniciales}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-bold text-slate-900">{u.nombre}</span>
-                      {u.esAdmin && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">Admin</span>}
+                <div className="space-y-2">
+                  <button type="button" onClick={() => onEstado({ usuarioId: u.id })}
+                          className="group flex w-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-rose-200 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-rose-50 font-bold text-rose-700">{iniciales}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-bold text-slate-900">{u.nombre}</span>
+                        {u.esAdmin && <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[10px] font-semibold text-white">Admin</span>}
+                      </span>
+                      <span className="mt-1 flex items-center gap-1.5 truncate text-sm text-slate-500"><Mail size={13} aria-hidden />{u.email}</span>
+                      <span className={`mt-2 inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        correoInterno ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-800'
+                      }`}>
+                        {correoInterno ? 'Sin Gmail (Cuenta gestionada)' : 'Gmail vinculado'}
+                      </span>
+                      <span className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
+                        <span className="rounded-lg bg-slate-100 px-2 py-1">{servicios.length} {servicios.length === 1 ? 'servicio' : 'servicios'}</span>
+                        <span className="rounded-lg bg-slate-100 px-2 py-1">{productos.length} {productos.length === 1 ? 'producto' : 'productos'}</span>
+                      </span>
                     </span>
-                    <span className="mt-1 flex items-center gap-1.5 truncate text-sm text-slate-500"><Mail size={13} aria-hidden />{u.email}</span>
-                    <span className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
-                      <span className="rounded-lg bg-slate-100 px-2 py-1">{servicios.length} {servicios.length === 1 ? 'servicio' : 'servicios'}</span>
-                      <span className="rounded-lg bg-slate-100 px-2 py-1">{productos.length} {productos.length === 1 ? 'producto' : 'productos'}</span>
-                    </span>
-                  </span>
-                </button>
+                  </button>
+                  {!u.esAdmin && (
+                    <button type="button" onClick={() => setUsuarioGmail(u)}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-blue-200 hover:bg-blue-50 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                      {correoInterno ? 'Vincular Gmail' : 'Editar Gmail'}
+                    </button>
+                  )}
+                </div>
               </li>
             );
           })}
@@ -1084,6 +1148,9 @@ function SeccionUsuarios({ datos, acciones, estado, onEstado }) {
         <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">No encontramos cuentas con esos filtros.</p>
       )}
       {crearAbierto && <ModalCrearCuenta onCerrar={() => setCrearAbierto(false)} onCrear={acciones.crearCuenta} />}
+      {usuarioGmail && (
+        <ModalVincularGmail usuario={usuarioGmail} onCerrar={() => setUsuarioGmail(null)} onGuardar={acciones.vincularGmail} />
+      )}
     </section>
   );
 }

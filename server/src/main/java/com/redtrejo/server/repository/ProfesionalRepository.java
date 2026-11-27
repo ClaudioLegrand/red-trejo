@@ -1,11 +1,13 @@
 package com.redtrejo.server.repository;
 
 import com.redtrejo.server.entity.Profesional;
+import com.redtrejo.server.entity.Usuario;
 
 import jakarta.persistence.LockModeType;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
@@ -44,6 +46,10 @@ public interface ProfesionalRepository extends JpaRepository<Profesional, Intege
 
     long countByCategoria_Id(Integer categoriaId);
     List<Profesional> findAllByCategoria_Id(Integer categoriaId);
+
+    @Modifying
+    @Query("UPDATE Profesional p SET p.usuario = :destino WHERE p.usuario.id = :origenId")
+    int transferirUsuario(@Param("origenId") Integer origenId, @Param("destino") Usuario destino);
 
     // En ProfesionalRepository.java
     @Lock(LockModeType.PESSIMISTIC_WRITE)

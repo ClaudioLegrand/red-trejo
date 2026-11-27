@@ -23,6 +23,7 @@ public record ProfesionalDto(
         boolean activo,
         String propietario,
         Integer propietarioId,
+        boolean cuentaGestionada,
         List<String> fotos,
         List<ResenaDto> comentarios
 ) {

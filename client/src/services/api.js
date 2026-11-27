@@ -19,7 +19,9 @@ async function request(ruta, opciones = {}) {
     let mensaje = `Error ${res.status} en ${ruta}`;
     try {
       const cuerpo = await res.json();
-      if (typeof cuerpo?.message === 'string' && cuerpo.message.trim()) mensaje = cuerpo.message;
+      const mensajeCuerpo = [cuerpo?.message, cuerpo?.detail]
+        .find((valor) => typeof valor === 'string' && valor.trim());
+      if (mensajeCuerpo) mensaje = mensajeCuerpo;
     } catch {
       // La respuesta de error puede no tener un cuerpo JSON.
     }
@@ -116,6 +118,8 @@ export const api = {
     request('/admin/usuarios', { method: 'POST', body: JSON.stringify(datos) }),
   editarUsuarioAdmin: (id, datos) =>
     request(`/admin/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+  vincularEmailAdmin: (id, email) =>
+    request(`/admin/usuarios/${id}/email`, { method: 'PUT', body: JSON.stringify({ email }) }),
   cambiarRolAdmin: (id, esAdmin) =>
     request(`/admin/usuarios/${id}/admin`, { method: 'PATCH', body: JSON.stringify({ esAdmin }) }),
   asignarServicioAdmin: (id, datos) =>

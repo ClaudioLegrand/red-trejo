@@ -5,6 +5,7 @@ import com.redtrejo.server.entity.Banner;
 import com.redtrejo.server.entity.Emergencia;
 import com.redtrejo.server.entity.Farmacia;
 import com.redtrejo.server.service.AdminService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -35,6 +36,17 @@ public class AdminController {
     @PatchMapping("/usuarios/{id}")
     public Map<String, Object> editarUsuario(@PathVariable Integer id, @RequestBody Map<String, String> body) {
         return adminService.editarUsuario(id, body == null ? null : body.get("nombre"));
+    }
+
+    @PutMapping("/usuarios/{id}/email")
+    public Map<String, Object> vincularEmail(
+            @PathVariable Integer id,
+            @RequestBody Map<String, String> body,
+            HttpServletRequest request
+    ) {
+        Object usuarioAutenticado = request.getAttribute("usuarioId");
+        Integer administradorId = usuarioAutenticado instanceof Integer valor ? valor : null;
+        return adminService.vincularEmail(id, body == null ? null : body.get("email"), administradorId);
     }
 
     @PatchMapping("/usuarios/{id}/admin")

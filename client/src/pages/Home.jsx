@@ -598,7 +598,9 @@ export default function Home() {
         ? lista.map((u) => u.id === creado.id ? { ...u, ...creado } : u)
         : [creado, ...lista]);
       if (abrirPerfil) setAdmin((actual) => ({ ...actual, usuarioId: creado.id }));
-      setToast('Cuenta lista para iniciar sesión con Google');
+      setToast(creado.email?.toLowerCase().endsWith('@redtrejo.local')
+        ? 'Cuenta creada sin Gmail. Podés vincularlo más adelante.'
+        : 'Cuenta lista para iniciar sesión con Google');
       return creado;
     } catch (error) {
       setToast(error.status === 400 ? 'Revisá el nombre y el correo ingresados' : 'No se pudo crear la cuenta');
@@ -616,6 +618,44 @@ export default function Home() {
       return true;
     } catch {
       setToast('No se pudo actualizar el perfil');
+      return false;
+    }
+  };
+
+  const vincularGmailAdmin = async (id, email) => {
+    try {
+      const actualizado = await api.vincularEmailAdmin(id, email);
+      setUsuarios((lista) => [
+        actualizado,
+        ...lista.filter((usuarioActual) => usuarioActual.id !== id && usuarioActual.id !== actualizado.id),
+      ]);
+      setProfesionales((lista) => lista.map((profesional) => (
+        profesional.propietarioId === id
+          ? { ...profesional, propietarioId: actualizado.id, propietario: actualizado.nombre, cuentaGestionada: false }
+          : profesional
+      )));
+      setClasificados((lista) => lista.map((clasificado) => (
+        clasificado.vendedorId === id
+          ? {
+              ...clasificado,
+              vendedorId: actualizado.id,
+              propietarioId: actualizado.id,
+              propietario: actualizado.nombre,
+              vendedor: actualizado.nombre,
+              cuentaGestionada: false,
+            }
+          : clasificado
+      )));
+      setAdmin((actual) => actual.usuarioId === id ? { ...actual, usuarioId: actualizado.id } : actual);
+      void cargarDatosAdmin();
+      setToast(actualizado.fusionada
+        ? 'Gmail vinculado y cuentas fusionadas; se conservaron las publicaciones y reseñas.'
+        : 'Gmail vinculado correctamente.');
+      return true;
+    } catch (error) {
+      setToast(error?.status === 400
+        ? 'Ingresá un correo válido.'
+        : error?.message || 'No se pudo vincular el Gmail.');
       return false;
     }
   };
@@ -1044,6 +1084,7 @@ export default function Home() {
     },
     crearCuenta: crearCuentaAdmin,
     editarUsuario: editarUsuarioAdmin,
+    vincularGmail: vincularGmailAdmin,
     cambiarRolUsuario: cambiarRolUsuarioAdmin,
     asignarPublicacion: asignarPublicacionAdmin,
     suspender: alternarSuspension, eliminarResena,

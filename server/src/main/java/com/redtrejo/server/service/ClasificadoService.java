@@ -179,6 +179,8 @@ public class ClasificadoService {
                 c.getCreadoEn() != null ? c.getCreadoEn().format(FECHA_FMT) : null,
                 c.getUsuario().getNombre(),
                 c.getUsuario().getId(),
+                c.getUsuario().getEmail() != null
+                        && c.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                 fotos.isEmpty() ? null : fotos.get(0),
                 fotos
         );

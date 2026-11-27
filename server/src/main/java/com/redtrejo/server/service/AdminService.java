@@ -19,12 +19,14 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.concurrent.atomic.AtomicLong;
 
 @Service
 public class AdminService {
 
     private static final DateTimeFormatter FECHA_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final String EMAIL_VALIDO = "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$";
+    private static final AtomicLong EMAIL_INTERNO_TIMESTAMP = new AtomicLong();
 
     private final UsuarioRepository usuarioRepository;
     private final ProfesionalRepository profesionalRepository;
@@ -110,6 +112,7 @@ public class AdminService {
                         Boolean.TRUE.equals(p.getActivo()),
                         p.getUsuario() != null ? p.getUsuario().getNombre() : null,
                         p.getUsuario() != null ? p.getUsuario().getId() : null,
+                        p.getUsuario() != null && esCuentaGestionada(p.getUsuario().getEmail()),
                         fotosProf.getOrDefault(p.getId(), List.of()),
                         resenasPorProf.getOrDefault(p.getId(), List.of())
                 )).toList();
@@ -128,6 +131,7 @@ public class AdminService {
                             c.getCreadoEn() != null ? c.getCreadoEn().format(FECHA_FMT) : null,
                             c.getUsuario().getNombre(),
                             c.getUsuario().getId(),
+                            esCuentaGestionada(c.getUsuario().getEmail()),
                             fotos.isEmpty() ? null : fotos.get(0), fotos
                     );
                 }).toList();
@@ -163,16 +167,21 @@ public class AdminService {
     @Transactional
     public Map<String, Object> crearOEncontrarUsuario(String nombre, String emailRecibido) {
         String email = normalizarEmail(emailRecibido);
-        validarEmail(email);
         String nombreLimpio = nombre == null ? "" : nombre.trim();
-        if (nombreLimpio.length() > 120) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre no puede superar 120 caracteres");
+        if (nombreLimpio.isBlank() || nombreLimpio.length() > 120) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre es obligatorio y no puede superar 120 caracteres");
         }
+        if (email.isBlank()) {
+            email = crearEmailInternoUnico();
+        } else {
+            validarEmail(email);
+        }
+        String emailFinal = email;
 
-        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
+        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(emailFinal).orElseGet(() -> {
             Usuario nuevo = new Usuario();
-            nuevo.setEmail(email);
-            nuevo.setNombre(nombreLimpio.isBlank() ? email : nombreLimpio);
+            nuevo.setEmail(emailFinal);
+            nuevo.setNombre(nombreLimpio);
             nuevo.setGoogleId("precreated:" + UUID.randomUUID());
             nuevo.setEsAdmin(false);
             nuevo.setSuspendido(false);
@@ -184,6 +193,55 @@ public class AdminService {
             usuario = usuarioRepository.save(usuario);
         }
         return usuarioDto(usuario);
+    }
+
+    @Transactional
+    @CacheEvict(value = {"profesionales", "clasificados"}, allEntries = true)
+    public Map<String, Object> vincularEmail(Integer id, String emailRecibido, Integer administradorId) {
+        validarAdministradorSolicitante(administradorId);
+        Usuario cuentaPrecreada = usuarioRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        if (Boolean.TRUE.equals(cuentaPrecreada.getEsAdmin())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No se puede editar el correo de una cuenta administradora");
+        }
+
+        String email = normalizarEmail(emailRecibido);
+        validarEmail(email);
+
+        Optional<Usuario> cuentaExistente = usuarioRepository.findByEmailIgnoreCase(email);
+        Usuario resultado;
+        boolean fusionada = false;
+        if (cuentaExistente.isPresent() && !cuentaExistente.get().getId().equals(cuentaPrecreada.getId())) {
+            Usuario cuentaReal = cuentaExistente.get();
+            if (Boolean.TRUE.equals(cuentaReal.getEsAdmin())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese Gmail pertenece a una cuenta administradora y no se puede fusionar");
+            }
+            if ((cuentaReal.getNombre() == null || cuentaReal.getNombre().isBlank())
+                    && cuentaPrecreada.getNombre() != null && !cuentaPrecreada.getNombre().isBlank()) {
+                cuentaReal.setNombre(cuentaPrecreada.getNombre());
+            }
+
+            profesionalRepository.transferirUsuario(cuentaPrecreada.getId(), cuentaReal);
+            clasificadoRepository.transferirUsuario(cuentaPrecreada.getId(), cuentaReal);
+            calificacionRepository.transferirUsuario(cuentaPrecreada.getId(), cuentaReal);
+            usuarioRepository.save(cuentaReal);
+            usuarioRepository.delete(cuentaPrecreada);
+            resultado = cuentaReal;
+            fusionada = true;
+        } else {
+            cuentaPrecreada.setEmail(email);
+            if (cuentaPrecreada.getGoogleId() != null && cuentaPrecreada.getGoogleId().startsWith("precreated:")) {
+                cuentaPrecreada.setGoogleId(null);
+            }
+            resultado = usuarioRepository.save(cuentaPrecreada);
+        }
+
+        registrar("Gmail vinculado a la cuenta de " + resultado.getNombre());
+        publicarCambio("PROFESIONALES");
+        publicarCambio("CLASIFICADOS");
+        Map<String, Object> respuesta = usuarioDto(resultado);
+        respuesta.put("fusionada", fusionada);
+        return respuesta;
     }
 
     @Transactional
@@ -269,6 +327,33 @@ public class AdminService {
 
     private String normalizarEmail(String emailRecibido) {
         return emailRecibido == null ? "" : emailRecibido.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private String crearEmailInternoUnico() {
+        long timestamp = EMAIL_INTERNO_TIMESTAMP.updateAndGet(anterior ->
+                Math.max(System.currentTimeMillis(), anterior + 1));
+        String email = "sin-gmail-" + timestamp + "@redtrejo.local";
+        while (usuarioRepository.existsByEmailIgnoreCase(email)) {
+            timestamp++;
+            email = "sin-gmail-" + timestamp + "@redtrejo.local";
+        }
+        EMAIL_INTERNO_TIMESTAMP.accumulateAndGet(timestamp, Math::max);
+        return email;
+    }
+
+    private boolean esCuentaGestionada(String email) {
+        return email != null && email.toLowerCase(Locale.ROOT).endsWith("@redtrejo.local");
+    }
+
+    private void validarAdministradorSolicitante(Integer administradorId) {
+        if (administradorId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Falta la sesión del administrador");
+        }
+        Usuario administrador = usuarioRepository.findById(administradorId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Administrador no encontrado"));
+        if (!Boolean.TRUE.equals(administrador.getEsAdmin())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Requiere permisos de administrador");
+        }
     }
 
     private void validarEmail(String email) {

@@ -1,7 +1,9 @@
 package com.redtrejo.server.repository;
 
 import com.redtrejo.server.entity.Clasificado;
+import com.redtrejo.server.entity.Usuario;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.util.List;
@@ -40,4 +42,8 @@ public interface ClasificadoRepository extends JpaRepository<Clasificado, Intege
 
     long countByCategoria_Id(Integer categoriaId);
     List<Clasificado> findAllByCategoria_Id(Integer categoriaId);
+
+    @Modifying
+    @Query("UPDATE Clasificado c SET c.usuario = :destino WHERE c.usuario.id = :origenId")
+    int transferirUsuario(@Param("origenId") Integer origenId, @Param("destino") Usuario destino);
 }

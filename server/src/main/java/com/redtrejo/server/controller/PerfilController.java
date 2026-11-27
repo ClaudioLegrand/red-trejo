@@ -75,6 +75,8 @@ public class PerfilController {
                         Boolean.TRUE.equals(profesional.getActivo()),
                         profesional.getUsuario().getNombre(),
                         profesional.getUsuario().getId(),
+                        profesional.getUsuario().getEmail() != null
+                                && profesional.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                         fotosProfesionales.getOrDefault(profesional.getId(), List.of()),
                         List.of()
                 ))
@@ -105,6 +107,8 @@ public class PerfilController {
                                     ? clasificado.getCreadoEn().format(FECHA_FMT) : null,
                             clasificado.getUsuario().getNombre(),
                             clasificado.getUsuario().getId(),
+                            clasificado.getUsuario().getEmail() != null
+                                    && clasificado.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                             fotos.isEmpty() ? null : fotos.get(0),
                             fotos
                     );

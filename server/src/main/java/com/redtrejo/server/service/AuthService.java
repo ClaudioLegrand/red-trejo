@@ -56,25 +56,42 @@ public class AuthService {
         String email = payload.getEmail() == null ? null : payload.getEmail().trim().toLowerCase(Locale.ROOT);
         String nombre = (String) payload.get("name");
         String googleId = payload.getSubject();
+        String avatar = (String) payload.get("picture");
+        if (email == null || email.isBlank() || googleId == null || googleId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La cuenta de Google no incluye los datos necesarios");
+        }
 
-        Usuario usuario = usuarioRepository.findByEmailIgnoreCase(email).orElseGet(() -> {
+        Usuario usuario = usuarioRepository.findByGoogleId(googleId).orElse(null);
+        boolean encontradoPorEmail = false;
+        if (usuario == null) {
+            usuario = usuarioRepository.findByEmailIgnoreCase(email).orElse(null);
+            encontradoPorEmail = usuario != null;
+        }
+        if (usuario == null) {
             Usuario nuevo = new Usuario();
             nuevo.setEmail(email);
             nuevo.setNombre(nombre != null && !nombre.isBlank() ? nombre : email);
             nuevo.setGoogleId(googleId);
             nuevo.setEsAdmin(false);
             nuevo.setSuspendido(false);
-            Usuario guardado = usuarioRepository.save(nuevo);
-            adminService.registrar("Nuevo usuario registrado: " + guardado.getNombre());
-            return guardado;
-        });
-
-        if (usuario.getGoogleId() == null || usuario.getGoogleId().startsWith("precreated:")) {
+            usuario = usuarioRepository.save(nuevo);
+            adminService.registrar("Nuevo usuario registrado: " + usuario.getNombre());
+        } else if (encontradoPorEmail) {
+            String idActual = usuario.getGoogleId();
+            if (idActual != null && !idActual.isBlank() && !idActual.startsWith("precreated:")
+                    && !idActual.equals(googleId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo ya está vinculado a otra cuenta de Google");
+            }
             usuario.setGoogleId(googleId);
-            if (usuario.getNombre() == null || usuario.getNombre().isBlank() || usuario.getNombre().equals(usuario.getEmail())) {
+            if (usuario.getNombre() == null || usuario.getNombre().isBlank()) {
                 usuario.setNombre(nombre != null && !nombre.isBlank() ? nombre : usuario.getEmail());
             }
-            usuarioRepository.save(usuario);
+            usuario = usuarioRepository.save(usuario);
+        } else {
+            if (usuario.getNombre() == null || usuario.getNombre().isBlank()) {
+                usuario.setNombre(nombre != null && !nombre.isBlank() ? nombre : email);
+                usuarioRepository.save(usuario);
+            }
         }
 
         if (Boolean.TRUE.equals(usuario.getSuspendido())) {
@@ -88,6 +105,7 @@ public class AuthService {
         userDto.put("nombre", usuario.getNombre());
         userDto.put("email", usuario.getEmail());
         userDto.put("esAdmin", Boolean.TRUE.equals(usuario.getEsAdmin()));
+        userDto.put("avatar", avatar);
 
         return Map.of("token", token, "usuario", userDto);
     }

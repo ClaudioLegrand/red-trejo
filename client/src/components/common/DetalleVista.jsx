@@ -758,6 +758,11 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
             <ResenasVecinos profesionalId={datos.id} comentarios={datos.comentarios} onResena={onResena}
                             usuario={usuario} onIniciarSesion={onIniciarSesion} moderno={esDestacado} />
           )}
+          {datos.cuentaGestionada === true && (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
+              Perfil cargado por Red Trejo para el directorio local. Si sos el titular, contactanos para vincular tu Gmail y gestionarlo.
+            </p>
+          )}
         </div>
       </main>
 

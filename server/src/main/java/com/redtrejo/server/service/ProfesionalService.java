@@ -254,6 +254,8 @@ public class ProfesionalService {
                 Boolean.TRUE.equals(p.getActivo()),
                 p.getUsuario() != null ? p.getUsuario().getNombre() : null,
                 p.getUsuario() != null ? p.getUsuario().getId() : null,
+                p.getUsuario() != null && p.getUsuario().getEmail() != null
+                        && p.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                 fotos,
                 comentarios
         );

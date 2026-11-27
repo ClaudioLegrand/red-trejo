@@ -293,6 +293,11 @@ export default function DetalleClasificado({ datos, onVolver }) {
               <p className="text-xs text-slate-500">{fecha}</p>
             </div>
           </section>
+          {datos.cuentaGestionada === true && (
+            <p className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
+              Perfil cargado por Red Trejo para el directorio local. Si sos el titular, contactanos para vincular tu Gmail y gestionarlo.
+            </p>
+          )}
         </div>
       </main>
 

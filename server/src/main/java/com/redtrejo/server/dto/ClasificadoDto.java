@@ -16,6 +16,7 @@ public record ClasificadoDto(
         String fecha,
         String vendedor,
         Integer vendedorId,
+        boolean cuentaGestionada,
         String imagen,
         List<String> fotos
 ) {}
