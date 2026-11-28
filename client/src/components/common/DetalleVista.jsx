@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, BadgeCheck, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight, Clock,
-  Copy, ExternalLink, MapPin, MessageCircle, Phone, Share2, Star, Store, Tag, X,
+  Copy, ExternalLink, Images, MapPin, MessageCircle, Phone, Share2, Sparkles, Star, Store, Tag, X,
 } from 'lucide-react';
 import { linkWhatsApp } from '../../utils/formatos';
 import { extraerGaleriaPublicidad } from '../../utils/galeriaPublicidad';
@@ -33,88 +33,254 @@ function EstrellasFijas({ valor = 0, size = 16 }) {
   );
 }
 
-function CalificacionCompacta({ profesional }) {
-  const promedio = Number(profesional.promedio) || 0;
-  const total = Number(profesional.totalVotos) || 0;
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1.5 text-sm font-semibold text-slate-800">
-      <Star size={15} aria-hidden className="fill-amber-400 text-amber-500" />
-      {promedio.toFixed(1)} · {total} {total === 1 ? 'reseña' : 'reseñas'}
-    </span>
-  );
-}
+function CabeceraGratuita({ foto, nombre, categoriaVisible, promedio, totalVotos, clave }) {
+  const [fotoFallida, setFotoFallida] = useState(false);
 
-function BloqueInformacion({ Icono, titulo, children }) {
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
-      <div className="flex items-start gap-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-blue-700 shadow-sm">
-          <Icono size={18} aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="mb-1 text-sm font-bold text-slate-900">{titulo}</h2>
-          {children}
+    <div className="flex items-center gap-4 border-b border-slate-100 bg-slate-50/70 px-4 py-5">
+      {foto && !fotoFallida ? (
+        <img
+          src={foto}
+          alt={nombre}
+          onError={() => setFotoFallida(true)}
+          className="h-16 w-16 shrink-0 rounded-2xl border border-slate-200 object-cover shadow-2xs"
+        />
+      ) : (
+        <div
+          aria-hidden
+          className={`grid h-16 w-16 shrink-0 place-items-center rounded-2xl text-xl font-bold text-white shadow-2xs ${colorPortadaSimple(clave ?? nombre)}`}
+        >
+          {inicialesProfesional(nombre)}
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-1">
+        <h1 className="text-xl font-bold leading-snug text-slate-900">{nombre}</h1>
+        {categoriaVisible && <p className="text-sm font-medium text-slate-600">{categoriaVisible}</p>}
+        <div className="pt-0.5">
+          <Estrellas promedio={promedio} total={totalVotos} size={17} />
         </div>
       </div>
-    </section>
-  );
-}
-
-function Portada({ imagenes, nombre, clave }) {
-  if (imagenes.length > 0) {
-    return (
-      <div className="flex snap-x snap-mandatory overflow-x-auto hide-scrollbar">
-        {imagenes.map((src, i) => (
-          <img key={src + i} src={src} alt={`${nombre}, imagen ${i + 1} de ${imagenes.length}`}
-               className="aspect-[4/3] w-full shrink-0 snap-center object-cover" />
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className={`flex h-40 items-center justify-center ${colorPortadaSimple(clave ?? nombre)}`} aria-hidden>
-      <span className="text-5xl font-bold text-white">{inicialesProfesional(nombre)}</span>
     </div>
   );
 }
 
-function PortadaProfesionalVerificado({ imagenes, nombre, identificador }) {
-  const [indiceActivo, setIndiceActivo] = useState(0);
-  const [imagenFallida, setImagenFallida] = useState(false);
-  const imagen = imagenes[indiceActivo];
-
-  const seleccionarImagen = (indice) => {
-    setIndiceActivo(indice);
-    setImagenFallida(false);
-  };
+function GaleriaTrabajosMosaico({ trabajos, nombre, onAbrirFoto }) {
+  if (!trabajos.length) return null;
 
   return (
-    <div>
-      <div className={`relative aspect-[16/10] overflow-hidden ${fondoProfesionalPorId(identificador ?? nombre)}`}>
-        {imagen && !imagenFallida ? (
-          <img src={imagen} alt={`${nombre}, foto ${indiceActivo + 1}`}
-               onError={() => setImagenFallida(true)}
-               className="h-full w-full object-cover" />
-        ) : (
-          <div aria-hidden className="grid h-full w-full place-items-center">
-            <span className="grid h-20 w-20 place-items-center rounded-full border border-white/30 bg-white/20 text-2xl font-bold text-white shadow-sm backdrop-blur-sm">
-              {inicialesProfesional(nombre)}
-            </span>
-          </div>
-        )}
-        {imagen && !imagenFallida && (
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-slate-950/45 to-transparent" />
-        )}
+    <section aria-labelledby="titulo-trabajos" className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="titulo-trabajos" className="flex items-center gap-2 text-base font-bold text-slate-900">
+          <Images size={18} aria-hidden className="text-rose-600" /> Trabajos realizados
+        </h2>
+        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600">
+          {trabajos.length} {trabajos.length === 1 ? 'foto' : 'fotos'}
+        </span>
       </div>
-      {imagenes.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto px-4 py-3" aria-label="Fotos del profesional">
-          {imagenes.map((src, indice) => (
-            <button key={`${src}-${indice}`} type="button"
-                    aria-label={`Ver foto ${indice + 1} de ${imagenes.length}`}
-                    aria-pressed={indiceActivo === indice}
-                    onClick={() => seleccionarImagen(indice)}
-                    className={`h-14 w-16 shrink-0 overflow-hidden rounded-xl border-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
-                      indiceActivo === indice ? 'border-blue-600' : 'border-slate-200'}`}>
+
+      {trabajos.length === 1 && (
+        <button
+          type="button"
+          onClick={() => onAbrirFoto(1)}
+          aria-label={`Ampliar trabajo 1 de ${nombre}`}
+          className="group relative block aspect-[16/10] w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+        >
+          <img
+            src={trabajos[0]}
+            alt={`Trabajo realizado 1 de ${nombre}`}
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+          />
+          <span className="absolute bottom-2.5 right-2.5 rounded-full bg-slate-950/70 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+            Ampliar
+          </span>
+        </button>
+      )}
+
+      {trabajos.length === 2 && (
+        <div className="grid grid-cols-2 gap-2.5">
+          {trabajos.map((src, idx) => (
+            <button
+              key={`${src}-${idx}`}
+              type="button"
+              onClick={() => onAbrirFoto(idx + 1)}
+              aria-label={`Ampliar trabajo ${idx + 1} de ${nombre}`}
+              className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+            >
+              <img
+                src={src}
+                alt={`Trabajo realizado ${idx + 1} de ${nombre}`}
+                className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {trabajos.length >= 3 && (
+        <div className="grid h-56 grid-cols-3 grid-rows-2 gap-2 sm:h-64">
+          <button
+            type="button"
+            onClick={() => onAbrirFoto(1)}
+            aria-label={`Ampliar trabajo 1 de ${nombre}`}
+            className="group relative col-span-2 row-span-2 overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+          >
+            <img
+              src={trabajos[0]}
+              alt={`Trabajo realizado 1 de ${nombre}`}
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onAbrirFoto(2)}
+            aria-label={`Ampliar trabajo 2 de ${nombre}`}
+            className="group relative col-span-1 row-span-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+          >
+            <img
+              src={trabajos[1]}
+              alt={`Trabajo realizado 2 de ${nombre}`}
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onAbrirFoto(3)}
+            aria-label={trabajos.length > 3 ? `Ver las ${trabajos.length} fotos de trabajos` : `Ampliar trabajo 3 de ${nombre}`}
+            className="group relative col-span-1 row-span-1 overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+          >
+            <img
+              src={trabajos[2]}
+              alt={`Trabajo realizado 3 de ${nombre}`}
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+            />
+            {trabajos.length > 3 && (
+              <span className="absolute inset-0 grid place-items-center bg-slate-950/65 text-base font-extrabold text-white backdrop-blur-[1px] transition group-hover:bg-slate-950/55">
+                +{trabajos.length - 3}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function VisorGaleriaPantallaCompleta({ imagenes, indiceInicial, nombre, onCerrar }) {
+  const [indice, setIndice] = useState(indiceInicial);
+  const toqueInicioX = useRef(null);
+
+  const total = imagenes.length;
+  const indiceSeguro = total > 0 ? ((indice % total) + total) % total : 0;
+  const imagenActual = imagenes[indiceSeguro];
+
+  const mover = (delta) => {
+    if (total < 2) return;
+    setIndice((actual) => (((actual + delta) % total) + total) % total);
+  };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onCerrar();
+      else if (e.key === 'ArrowLeft' && total > 1) {
+        setIndice((actual) => (((actual - 1) % total) + total) % total);
+      } else if (e.key === 'ArrowRight' && total > 1) {
+        setIndice((actual) => (((actual + 1) % total) + total) % total);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onCerrar, total]);
+
+  const alTocarInicio = (e) => {
+    toqueInicioX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const alTocarFin = (e) => {
+    if (toqueInicioX.current == null || total < 2) return;
+    const finX = e.changedTouches[0]?.clientX;
+    const inicioX = toqueInicioX.current;
+    toqueInicioX.current = null;
+    if (typeof finX !== 'number') return;
+    const deltaX = finX - inicioX;
+    if (Math.abs(deltaX) > 45) {
+      mover(deltaX < 0 ? 1 : -1);
+    }
+  };
+
+  if (!imagenActual) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Galería de ${nombre}`}
+      onClick={onCerrar}
+      onTouchStart={alTocarInicio}
+      onTouchEnd={alTocarFin}
+      className="fixed inset-0 z-[100] flex select-none flex-col justify-between bg-slate-950 p-4"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white">
+          {indiceSeguro === 0 ? `Portada · 1 / ${total}` : `Trabajo ${indiceSeguro} · ${indiceSeguro + 1} / ${total}`}
+        </span>
+        <button
+          type="button"
+          aria-label="Cerrar galería"
+          onClick={(e) => { e.stopPropagation(); onCerrar(); }}
+          className="grid h-10 w-10 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+        >
+          <X size={21} aria-hidden />
+        </button>
+      </div>
+
+      <div className="relative flex flex-1 items-center justify-center overflow-hidden py-3">
+        {total > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label="Foto anterior"
+              onClick={(e) => { e.stopPropagation(); mover(-1); }}
+              className="absolute left-1 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+            >
+              <ChevronLeft size={24} aria-hidden />
+            </button>
+            <button
+              type="button"
+              aria-label="Foto siguiente"
+              onClick={(e) => { e.stopPropagation(); mover(1); }}
+              className="absolute right-1 top-1/2 z-10 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full bg-white/15 text-white transition hover:bg-white/25"
+            >
+              <ChevronRight size={24} aria-hidden />
+            </button>
+          </>
+        )}
+
+        <img
+          src={imagenActual}
+          alt={`${nombre}, imagen ${indiceSeguro + 1}`}
+          onClick={(e) => e.stopPropagation()}
+          className="max-h-[72vh] max-w-full rounded-xl object-contain"
+        />
+      </div>
+
+      {total > 1 && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="no-scrollbar hide-scrollbar mx-auto flex max-w-full gap-2 overflow-x-auto pb-1"
+        >
+          {imagenes.map((src, idx) => (
+            <button
+              key={`${src}-visor-${idx}`}
+              type="button"
+              aria-label={idx === 0 ? 'Ver portada' : `Ver trabajo ${idx}`}
+              aria-pressed={indiceSeguro === idx}
+              onClick={() => setIndice(idx)}
+              className={`h-14 w-16 shrink-0 overflow-hidden rounded-xl border-2 transition ${
+                indiceSeguro === idx ? 'border-rose-500 opacity-100' : 'border-transparent opacity-50 hover:opacity-85'
+              }`}
+            >
               <img src={src} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
@@ -162,33 +328,43 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
   return (
     <section aria-labelledby="titulo-resenas">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id="titulo-resenas" className="text-lg font-bold">Reseñas de Vecinos</h2>
+        <h2 id="titulo-resenas" className="text-base font-bold text-slate-900">Reseñas de Vecinos</h2>
         {!escribiendo && (
-          <button type="button" onClick={usuario ? abrir : onIniciarSesion}
-                  className={`shrink-0 rounded-full px-4 py-2 text-center text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
-                    moderno
-                      ? 'border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100'
-                      : 'border border-slate-800 text-slate-900 active:bg-gray-100'}`}>
+          <button
+            type="button"
+            onClick={usuario ? abrir : onIniciarSesion}
+            className={`shrink-0 rounded-full px-4 py-2 text-center text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              moderno
+                ? 'border border-slate-200 bg-slate-900 text-white hover:bg-slate-800'
+                : 'border border-slate-800 text-slate-900 active:bg-gray-100'
+            }`}
+          >
             {usuario ? 'Dejar una reseña' : 'Iniciá sesión para reseñar'}
           </button>
         )}
       </div>
 
       {escribiendo ? (
-        <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50 p-4">
+        <div className="space-y-4 rounded-2xl border border-gray-200 bg-gray-50 p-4">
           <p className="text-sm text-slate-600">
             Publicando como <span className="font-semibold text-slate-900">{usuario?.nombre}</span>
           </p>
-          {/* De acá para abajo dejás exactamente igual las estrellas, el textarea, los botones y la lista */}
 
           <div>
             <p id="resena-puntaje" className="mb-1 text-sm font-semibold">Tu puntuación</p>
             <div role="radiogroup" aria-labelledby="resena-puntaje" className="flex" onMouseLeave={() => setHover(0)}>
               {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={puntaje === n}
-                        aria-label={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`}
-                        disabled={enviando} onClick={() => { setPuntaje(n); setError(''); }} onMouseEnter={() => !enviando && setHover(n)}
-                        className="p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={puntaje === n}
+                  aria-label={`${n} ${n === 1 ? 'estrella' : 'estrellas'}`}
+                  disabled={enviando}
+                  onClick={() => { setPuntaje(n); setError(''); }}
+                  onMouseEnter={() => !enviando && setHover(n)}
+                  className="p-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+                >
                   <Star size={34} className={n <= (hover || puntaje) ? 'fill-amber-400 text-amber-400' : 'text-gray-300'} />
                 </button>
               ))}
@@ -197,21 +373,36 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
 
           <div>
             <label htmlFor="resena-texto" className="mb-1 block text-sm font-semibold">Tu comentario</label>
-            <textarea id="resena-texto" rows={4} value={texto} maxLength={300} disabled={enviando} onChange={(e) => setTexto(e.target.value)}
-                      placeholder="Contá cómo fue tu experiencia"
-                      className="w-full resize-none rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            <textarea
+              id="resena-texto"
+              rows={4}
+              value={texto}
+              maxLength={300}
+              disabled={enviando}
+              onChange={(e) => setTexto(e.target.value)}
+              placeholder="Contá cómo fue tu experiencia"
+              className="w-full resize-none rounded-xl border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
+            />
             <p className="mt-1 text-right text-xs text-slate-500">{texto.length}/300</p>
           </div>
 
           {error && <p role="alert" className="text-sm font-semibold text-red-700">{error}</p>}
 
           <div className="flex gap-2">
-            <button type="button" disabled={enviando} onClick={cancelar}
-                    className="flex-1 rounded-xl border border-gray-300 bg-white py-3 font-semibold text-slate-800 active:bg-gray-100 disabled:opacity-60">
+            <button
+              type="button"
+              disabled={enviando}
+              onClick={cancelar}
+              className="flex-1 rounded-xl border border-gray-300 bg-white py-3 font-semibold text-slate-800 active:bg-gray-100 disabled:opacity-60"
+            >
               Cancelar
             </button>
-            <button type="button" disabled={enviando} onClick={enviar}
-                    className="flex-1 rounded-xl bg-slate-900 py-3 font-semibold text-white active:bg-slate-700 disabled:opacity-60">
+            <button
+              type="button"
+              disabled={enviando}
+              onClick={enviar}
+              className="flex-1 rounded-xl bg-slate-900 py-3 font-semibold text-white active:bg-slate-700 disabled:opacity-60"
+            >
               <span className="inline-flex items-center justify-center gap-2">
                 {enviando && <Spinner />}
                 {enviando ? 'Enviando...' : 'Enviar'}
@@ -221,17 +412,21 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
         </div>
       ) : (
         <>
-          {aviso && <p role="status" className="mb-3 rounded-lg bg-green-100 px-3 py-2 text-sm font-semibold text-green-800">{aviso}</p>}
+          {aviso && <p role="status" className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">{aviso}</p>}
 
           {lista.length === 0 ? (
-            <p className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-slate-700">
+            <p className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm text-slate-600">
               Todavía no hay reseñas. ¡Sé el primero en opinar!
             </p>
           ) : (
-            <ul className="space-y-2">
+            <ul className="space-y-2.5">
               {lista.map((c, i) => (
-                <li key={c.id ?? i} className={`rounded-2xl border bg-white p-3 ${
-                  moderno ? 'border-slate-200/80 shadow-sm' : 'border-gray-200 rounded-xl'}`}>
+                <li
+                  key={c.id ?? i}
+                  className={`rounded-2xl border bg-white p-3.5 ${
+                    moderno ? 'border-slate-200/80 shadow-2xs' : 'border-gray-200 rounded-xl'
+                  }`}
+                >
                   <div className="flex items-start gap-3">
                     {moderno && (
                       <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-700">
@@ -243,8 +438,8 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
                         <span className="truncate font-semibold text-slate-900">{c.nombre || 'Vecino anónimo'}</span>
                         {fechaCorta(c.fecha) && <span className="shrink-0 text-xs text-slate-500">{fechaCorta(c.fecha)}</span>}
                       </div>
-                      <EstrellasFijas valor={c.calificacion} size={16} />
-                      {c.texto && <p className="mt-1.5 leading-relaxed text-slate-700">{c.texto}</p>}
+                      <EstrellasFijas valor={c.calificacion} size={15} />
+                      {c.texto && <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{c.texto}</p>}
                     </div>
                   </div>
                 </li>
@@ -377,12 +572,19 @@ function DetallePublicidad({ datos, onVolver }) {
     <div className="flex min-h-screen flex-col bg-white text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
         <div className="flex items-center justify-between gap-2 px-4">
-          <button type="button" onClick={onVolver} autoFocus
-                  className="flex items-center gap-2.5 py-4 text-base font-semibold text-slate-800 transition hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+          <button
+            type="button"
+            onClick={onVolver}
+            autoFocus
+            className="flex items-center gap-2.5 py-4 text-base font-semibold text-slate-800 transition hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+          >
             <ArrowLeft size={22} aria-hidden /> Volver
           </button>
-          <button type="button" onClick={compartir}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+          <button
+            type="button"
+            onClick={compartir}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+          >
             <Share2 size={16} aria-hidden /> Compartir
           </button>
         </div>
@@ -395,12 +597,18 @@ function DetallePublicidad({ datos, onVolver }) {
                  className="no-scrollbar hide-scrollbar flex snap-x snap-mandatory overflow-x-auto scroll-smooth">
               {imagenes.map((imagen, indice) => (
                 <div key={`${imagen}-${indice}`} className="relative flex w-full shrink-0 snap-center items-center justify-center bg-slate-50">
-                  <button type="button" onClick={() => { elegirImagen(indice); setImagenAmpliada(true); }}
-                          aria-label={`Ampliar imagen ${indice + 1} de la promoción de ${comercio}`}
-                          className="flex w-full items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
-                    <img src={imagen} alt={`Imagen ${indice + 1} de ${imagenes.length} de la promoción de ${comercio}`}
-                         onError={() => setImagenFallida(true)}
-                         className="h-auto max-h-[72vh] w-full object-contain" />
+                  <button
+                    type="button"
+                    onClick={() => { elegirImagen(indice); setImagenAmpliada(true); }}
+                    aria-label={`Ampliar imagen ${indice + 1} de la promoción de ${comercio}`}
+                    className="flex w-full items-center justify-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+                  >
+                    <img
+                      src={imagen}
+                      alt={`Imagen ${indice + 1} de ${imagenes.length} de la promoción de ${comercio}`}
+                      onError={() => setImagenFallida(true)}
+                      className="h-auto max-h-[72vh] w-full object-contain"
+                    />
                   </button>
                   {imagenes.length > 1 && (
                     <span className="absolute right-3 top-3 rounded-full bg-slate-900/65 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
@@ -415,23 +623,34 @@ function DetallePublicidad({ datos, onVolver }) {
             </div>
             {imagenes.length > 1 && (
               <>
-                <button type="button" aria-label="Imagen anterior" onClick={() => moverImagen(-1)}
-                        className="absolute left-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-700 shadow-sm transition hover:bg-white md:flex">
+                <button
+                  type="button"
+                  aria-label="Imagen anterior"
+                  onClick={() => moverImagen(-1)}
+                  className="absolute left-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-700 shadow-sm transition hover:bg-white md:flex"
+                >
                   <ChevronLeft size={22} aria-hidden />
                 </button>
-                <button type="button" aria-label="Imagen siguiente" onClick={() => moverImagen(1)}
-                        className="absolute right-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-700 shadow-sm transition hover:bg-white md:flex">
+                <button
+                  type="button"
+                  aria-label="Imagen siguiente"
+                  onClick={() => moverImagen(1)}
+                  className="absolute right-3 top-1/2 hidden h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-slate-700 shadow-sm transition hover:bg-white md:flex"
+                >
                   <ChevronRight size={22} aria-hidden />
                 </button>
                 <div className="flex items-center justify-center gap-1.5 py-3" aria-label="Seleccionar imagen">
                   {imagenes.map((imagen, indice) => (
-                    <button key={`${imagen}-indicador-${indice}`} type="button"
-                            aria-label={`Ver imagen ${indice + 1}`}
-                            aria-pressed={indiceImagen === indice}
-                            onClick={() => elegirImagen(indice)}
-                            className={`h-1.5 rounded-full transition-all ${
-                              indiceImagen === indice ? 'w-4 bg-rose-600' : 'w-1.5 bg-slate-300'
-                            }`} />
+                    <button
+                      key={`${imagen}-indicador-${indice}`}
+                      type="button"
+                      aria-label={`Ver imagen ${indice + 1}`}
+                      aria-pressed={indiceImagen === indice}
+                      onClick={() => elegirImagen(indice)}
+                      className={`h-1.5 rounded-full transition-all ${
+                        indiceImagen === indice ? 'w-4 bg-rose-600' : 'w-1.5 bg-slate-300'
+                      }`}
+                    />
                   ))}
                 </div>
               </>
@@ -448,7 +667,7 @@ function DetallePublicidad({ datos, onVolver }) {
           </div>
         )}
 
-        <div className="space-y-4 bg-white px-5 pt-5 pb-10">
+        <div className="space-y-4 bg-white px-5 pb-10 pt-5">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-xs font-bold text-rose-600">
               {inicialesProfesional(comercio)}
@@ -563,6 +782,8 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   const [telefonoCopiado, setTelefonoCopiado] = useState(false);
   const [errorCopiar, setErrorCopiar] = useState(false);
   const [avisoCompartir, setAvisoCompartir] = useState('');
+  const [portadaFallida, setPortadaFallida] = useState(false);
+  const [indiceLightbox, setIndiceLightbox] = useState(null);
   const temporizadorCopiado = useRef(null);
   const temporizadorCompartir = useRef(null);
 
@@ -579,14 +800,17 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
     return <DetallePublicidad datos={datos} onVolver={onVolver} />;
   }
 
-  const esProfesional = true;
   const textoTitulo = separarRubroDelTitulo(datos.nombre);
   const nombre = textoTitulo.titulo || 'Sin nombre';
   const categoriaVisible = textoTitulo.rubro || datos.categoria;
   const ubicacion = String(datos.direccion ?? '').trim();
-  const esDestacado = esProfesional && (datos.plan === 'premium' || datos.verificado === true);
+  const esDestacado = datos.plan === 'premium' || datos.verificado === true;
 
-  const imagenes = [...new Set([...(Array.isArray(datos.fotos) ? datos.fotos : []), datos.imagen].filter(Boolean))].slice(0, 3);
+  const imagenes = [...new Set([...(Array.isArray(datos.fotos) ? datos.fotos : []), datos.imagen].filter(Boolean))].slice(0, 6);
+  const portada = imagenes[0] ?? null;
+  const trabajos = imagenes.slice(1);
+  const promedio = Number(datos.promedio) || 0;
+  const totalVotos = Number(datos.totalVotos) || 0;
 
   const linkWa = esDestacado
     ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
@@ -668,142 +892,287 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
 
   return (
     <div className="flex min-h-screen flex-col bg-white text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm">
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2 px-4">
-          <button type="button" onClick={onVolver} autoFocus
-                  className="flex items-center gap-3 py-4 text-lg font-bold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-            <ArrowLeft size={26} aria-hidden /> Volver
+          <button
+            type="button"
+            onClick={onVolver}
+            autoFocus
+            className="flex items-center gap-2.5 py-3.5 text-base font-bold text-slate-900 active:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            <ArrowLeft size={22} aria-hidden /> Volver
           </button>
-          <button type="button" onClick={compartir}
-                  className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-            <Share2 size={17} aria-hidden /> Compartir
+          <button
+            type="button"
+            onClick={compartir}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+          >
+            <Share2 size={15} aria-hidden /> Compartir
           </button>
         </div>
       </header>
 
       <main className="flex-1">
-        {esDestacado
-          ? <PortadaProfesionalVerificado imagenes={imagenes} nombre={nombre} identificador={datos.id ?? nombre} />
-          : <Portada imagenes={imagenes} nombre={nombre} clave={datos.id} />}
+        {esDestacado ? (
+          <>
+            {/* Portada principal */}
+            <div className={`relative h-56 w-full overflow-hidden sm:h-64 ${fondoProfesionalPorId(datos.id ?? nombre)}`}>
+              {portada && !portadaFallida ? (
+                <button
+                  type="button"
+                  onClick={() => setIndiceLightbox(0)}
+                  aria-label={`Ampliar portada de ${nombre}`}
+                  className="h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+                >
+                  <img
+                    src={portada}
+                    alt={`${nombre}, portada`}
+                    onError={() => setPortadaFallida(true)}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ) : (
+                <div aria-hidden className="grid h-full w-full place-items-center">
+                  <span className="grid h-20 w-20 place-items-center rounded-full border border-white/30 bg-white/20 text-2xl font-bold text-white backdrop-blur-xs">
+                    {inicialesProfesional(nombre)}
+                  </span>
+                </div>
+              )}
 
-        <div className={esDestacado
-          ? 'relative z-10 -mt-5 space-y-6 rounded-t-3xl bg-white px-4 pb-6 pt-5 shadow-[0_-4px_18px_rgba(15,23,42,0.06)] md:shadow-none'
-          : 'space-y-6 p-4'}>
-          <div className="space-y-2">
-            <h1 className="text-2xl font-bold">{nombre}</h1>
-            {categoriaVisible && (
-              esDestacado
-                ? <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold text-slate-700">{categoriaVisible}</span>
-                : <p className="text-slate-600">{categoriaVisible}</p>
-            )}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-slate-950/50 to-transparent"
+              />
 
-            {esDestacado && datos.verificado === true && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">
-                <BadgeCheck size={14} aria-hidden /> Profesional verificado
-              </span>
-            )}
-            {esDestacado && (
-              <div><CalificacionCompacta profesional={datos} /></div>
-            )}
-            {esProfesional && !esDestacado && (
-              <div><Estrellas promedio={Number(datos.promedio) || 0} total={Number(datos.totalVotos) || 0} size={20} /></div>
-            )}
-          </div>
+              {imagenes.length > 0 && !portadaFallida && (
+                <button
+                  type="button"
+                  onClick={() => setIndiceLightbox(0)}
+                  className="absolute bottom-8 right-4 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-xs font-semibold text-slate-800 shadow-sm backdrop-blur-xs transition hover:bg-white"
+                >
+                  <Images size={13} aria-hidden className="text-rose-600" />
+                  {imagenes.length > 1 ? `Ver ${imagenes.length} fotos` : 'Ampliar'}
+                </button>
+              )}
+            </div>
 
-          {datos.descripcion && (
-            esDestacado
-              ? <BloqueInformacion Icono={BriefcaseBusiness} titulo="Sobre el servicio">
-                  <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
-                </BloqueInformacion>
-              : <section>
-                  <h2 className="mb-1 text-sm font-semibold">Sobre el servicio</h2>
-                  <p className="leading-relaxed text-slate-700">{datos.descripcion}</p>
+            {/* Tarjeta principal limpia */}
+            <div className="relative z-10 -mt-6 space-y-5 rounded-t-3xl bg-white px-4 pb-10 pt-5 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] md:shadow-none">
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {categoriaVisible && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                      <BriefcaseBusiness size={13} aria-hidden className="text-slate-500" />
+                      {categoriaVisible}
+                    </span>
+                  )}
+                  {datos.verificado === true && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200/80">
+                      <BadgeCheck size={14} aria-hidden className="text-emerald-600" /> Verificado
+                    </span>
+                  )}
+                  {datos.urgencias24 && (
+                    <span className="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200/80">
+                      Urgencias 24hs
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">{nombre}</h1>
+
+                <div>
+                  {totalVotos > 0 ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200/70">
+                      <Star size={13} aria-hidden className="fill-amber-400 text-amber-500" />
+                      {promedio.toFixed(1)} · {totalVotos} {totalVotos === 1 ? 'reseña' : 'reseñas'}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-800">
+                      <Sparkles size={12} aria-hidden className="text-amber-500" /> Perfil destacado
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Único botón de WhatsApp */}
+              {linkWa && (
+                <a
+                  href={linkWa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 active:bg-emerald-800"
+                >
+                  <MessageCircle size={20} aria-hidden /> Consultar por WhatsApp
+                </a>
+              )}
+
+              {/* Sobre el servicio */}
+              {datos.descripcion && (
+                <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Sobre el servicio</h2>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{datos.descripcion}</p>
                 </section>
-          )}
+              )}
 
-          {esProfesional && datos.horarios && (
-            esDestacado
-              ? <BloqueInformacion Icono={Clock} titulo="Horarios de atención">
-                  <p className="leading-relaxed text-slate-700">{datos.horarios}</p>
-                </BloqueInformacion>
-              : <section>
-                  <h2 className="mb-1 text-sm font-semibold">Horarios de atención</h2>
-                  <p className="flex items-start gap-2 text-slate-700">
-                    <Clock size={18} aria-hidden className="mt-0.5 shrink-0" /> {datos.horarios}
+              {/* Bento 2 columnas: Horarios + Ubicación */}
+              {(datos.horarios || ubicacion) && (
+                <div className={`grid gap-3 ${datos.horarios && ubicacion ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+                  {datos.horarios && (
+                    <section className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-slate-700 shadow-2xs ring-1 ring-slate-200/60">
+                        <Clock size={17} aria-hidden />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Horarios</h2>
+                        <p className="mt-0.5 text-sm font-medium leading-snug text-slate-800">{datos.horarios}</p>
+                      </div>
+                    </section>
+                  )}
+
+                  {ubicacion && (
+                    <section className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-rose-600 shadow-2xs ring-1 ring-slate-200/60">
+                        <MapPin size={17} aria-hidden />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Ubicación</h2>
+                        <p className="mt-0.5 text-sm font-medium leading-snug text-slate-800">{ubicacion}</p>
+                      </div>
+                    </section>
+                  )}
+                </div>
+              )}
+
+              {/* Portafolio de trabajos */}
+              <GaleriaTrabajosMosaico
+                trabajos={trabajos}
+                nombre={nombre}
+                onAbrirFoto={(indiceGlobal) => setIndiceLightbox(indiceGlobal)}
+              />
+
+              {/* Reseñas */}
+              <ResenasVecinos
+                profesionalId={datos.id}
+                comentarios={datos.comentarios}
+                onResena={onResena}
+                usuario={usuario}
+                onIniciarSesion={onIniciarSesion}
+                moderno
+              />
+
+              {datos.cuentaGestionada === true && (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
+                  Perfil cargado por Red Trejo para el directorio local. Si sos el titular, contactanos para vincular tu Gmail y gestionarlo.
+                </p>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <CabeceraGratuita
+              foto={portada}
+              nombre={nombre}
+              categoriaVisible={categoriaVisible}
+              promedio={promedio}
+              totalVotos={totalVotos}
+              clave={datos.id}
+            />
+
+            <div className="space-y-5 p-4 pb-8">
+              {datos.descripcion && (
+                <section>
+                  <h2 className="mb-1 text-sm font-bold text-slate-900">Sobre el servicio</h2>
+                  <p className="text-sm leading-relaxed text-slate-700">{datos.descripcion}</p>
+                </section>
+              )}
+
+              {datos.horarios && (
+                <section>
+                  <h2 className="mb-1 text-sm font-bold text-slate-900">Horarios de atención</h2>
+                  <p className="flex items-start gap-2 text-sm text-slate-700">
+                    <Clock size={17} aria-hidden className="mt-0.5 shrink-0 text-slate-500" /> {datos.horarios}
                   </p>
                 </section>
-          )}
+              )}
 
-          {esProfesional && datos.urgencias24 && (
-            <p className="inline-flex rounded-full bg-red-100 px-3 py-1 text-sm font-semibold text-red-800">
-              Atención de urgencias 24hs
-            </p>
-          )}
+              {datos.urgencias24 && (
+                <p className="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
+                  Atención de urgencias 24hs
+                </p>
+              )}
 
-          {esProfesional && ubicacion && (
-            esDestacado
-              ? <BloqueInformacion Icono={MapPin} titulo="Dirección">
-                  <p className="leading-relaxed text-slate-700">{ubicacion}</p>
-                </BloqueInformacion>
-              : <section>
-                  <h2 className="mb-1 text-sm font-semibold">Dirección</h2>
-                  <p className="flex items-start gap-2 text-slate-700">
-                    <MapPin size={18} aria-hidden className="mt-0.5 shrink-0" />
+              {ubicacion && (
+                <section>
+                  <h2 className="mb-1 text-sm font-bold text-slate-900">Dirección</h2>
+                  <p className="flex items-start gap-2 text-sm text-slate-700">
+                    <MapPin size={17} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
                     {ubicacion}
                   </p>
                 </section>
-          )}
+              )}
 
-          {esProfesional && (
-            <ResenasVecinos profesionalId={datos.id} comentarios={datos.comentarios} onResena={onResena}
-                            usuario={usuario} onIniciarSesion={onIniciarSesion} moderno={esDestacado} />
-          )}
-          {datos.cuentaGestionada === true && (
-            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
-              Perfil cargado por Red Trejo para el directorio local. Si sos el titular, contactanos para vincular tu Gmail y gestionarlo.
-            </p>
-          )}
-        </div>
-      </main>
+              <ResenasVecinos
+                profesionalId={datos.id}
+                comentarios={datos.comentarios}
+                onResena={onResena}
+                usuario={usuario}
+                onIniciarSesion={onIniciarSesion}
+              />
 
-      {(linkWa || esProfesional) && (
-        <footer className={`sticky bottom-0 border-t p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:border-t md:bg-slate-50/70 md:p-5 md:pb-5 md:backdrop-blur-none ${
-          esDestacado
-            ? 'border-slate-200/70 bg-white/90 backdrop-blur-md'
-            : 'border-gray-200 bg-white'}`}>
-          {linkWa ? (
-            <a href={linkWa} target="_blank" rel="noopener noreferrer"
-               className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-4 text-lg font-bold text-white active:bg-green-700">
-              <MessageCircle size={22} aria-hidden /> Contactar por WhatsApp
-            </a>
-          ) : (
-            <div className="flex items-center justify-between gap-3 px-1">
-              <span className="text-sm text-slate-600">
-                {datos.telefono ? 'Copiá el teléfono con el botón' : 'Este profesional no cargó teléfono'}
-              </span>
-              {datos.telefono && (
-                <div className="flex flex-col items-end gap-1">
-                  <div className="flex items-center gap-2">
-                    <span className="flex items-center gap-2 text-xl font-bold tabular-nums">
-                      <Phone size={18} aria-hidden className="text-slate-800" />
-                      <span className="select-all">{datos.telefono}</span>
-                    </span>
-                    <button type="button" onClick={copiarTelefono} aria-label={telefonoCopiado ? 'Teléfono copiado' : 'Copiar teléfono'}
-                            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
-                              telefonoCopiado
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-slate-200/80 bg-slate-100 text-slate-700 hover:bg-slate-200'}`}>
-                      {telefonoCopiado ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-                      {telefonoCopiado ? 'Copiado' : 'Copiar'}
-                    </button>
-                  </div>
-                  {errorCopiar && <span role="alert" className="text-xs text-rose-700">No se pudo copiar. Mantené presionado el teléfono.</span>}
-                </div>
+              {datos.cuentaGestionada === true && (
+                <p className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
+                  Perfil cargado por Red Trejo para el directorio local. Si sos el titular, contactanos para vincular tu Gmail y gestionarlo.
+                </p>
               )}
             </div>
-          )}
+          </>
+        )}
+      </main>
+
+      {!esDestacado && (
+        <footer className="sticky bottom-0 border-t border-gray-200 bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:border-t md:bg-slate-50/70 md:p-5 md:pb-5">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <span className="text-sm text-slate-600">
+              {datos.telefono ? 'Copiá el teléfono con el botón' : 'Este profesional no cargó teléfono'}
+            </span>
+            {datos.telefono && (
+              <div className="flex flex-col items-end gap-1">
+                <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-2 text-lg font-bold tabular-nums">
+                    <Phone size={17} aria-hidden className="text-slate-800" />
+                    <span className="select-all">{datos.telefono}</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copiarTelefono}
+                    aria-label={telefonoCopiado ? 'Teléfono copiado' : 'Copiar teléfono'}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
+                      telefonoCopiado
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                        : 'border-slate-200/80 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {telefonoCopiado ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                    {telefonoCopiado ? 'Copiado' : 'Copiar'}
+                  </button>
+                </div>
+                {errorCopiar && <span role="alert" className="text-xs text-rose-700">No se pudo copiar. Mantené presionado el teléfono.</span>}
+              </div>
+            )}
+          </div>
         </footer>
       )}
+
+      {indiceLightbox !== null && imagenes.length > 0 && (
+        <VisorGaleriaPantallaCompleta
+          key={indiceLightbox}
+          imagenes={imagenes}
+          indiceInicial={indiceLightbox}
+          nombre={nombre}
+          onCerrar={() => setIndiceLightbox(null)}
+        />
+      )}
+
       {avisoCompartir && (
         <p role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg">
           {avisoCompartir}
@@ -812,5 +1181,3 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
     </div>
   );
 }
-
-/* ───────── Vista Categorías ───────── */

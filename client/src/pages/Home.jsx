@@ -212,55 +212,37 @@ export default function Home() {
   };
 
   useEffect(() => {
-    if (enlaceDirectoProcesado.current) return;
-    const parametros = new URLSearchParams(window.location.search);
-    const productoId = parametros.get('producto');
-    const servicioId = parametros.get('servicio');
+  if (enlaceDirectoProcesado.current) return;
+  const parametros = new URLSearchParams(window.location.search);
+  const productoId = parametros.get('producto');
+  const servicioId = parametros.get('servicio');
 
-    if (!productoId && !servicioId) {
-      enlaceDirectoProcesado.current = true;
-      return;
-    }
-    if (cargando) return;
-
-    const producto = productoId
-      ? clasificados.find((item) => String(item.id) === productoId)
-      : null;
-    const servicio = !producto && servicioId
-      ? profesionales.find((item) => String(item.id) === servicioId)
-      : null;
-
+  if (!productoId && !servicioId) {
     enlaceDirectoProcesado.current = true;
-    if (producto) {
-      startTransition(() => abrirEnlaceDirecto('clasificado', producto));
-    } else if (servicio) {
-      startTransition(() => abrirEnlaceDirecto('profesional', servicio));
-    } else {
-      parametros.delete('producto');
-      parametros.delete('servicio');
-      const busqueda = parametros.toString();
-      const url = `${window.location.pathname}${busqueda ? `?${busqueda}` : ''}${window.location.hash}`;
-      window.history.replaceState(window.history.state, '', url);
-    }
-  }, [cargando, clasificados, profesionales]);
+    return;
+  }
+  if (cargando) return;
 
-  useLayoutEffect(() => {
-    if (!enlaceDirectoProcesado.current) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('producto');
-    url.searchParams.delete('servicio');
-    if (vistaActual?.tipo === 'clasificado') {
-      url.searchParams.set('producto', String(vistaActual.id));
-    } else if (vistaActual?.tipo === 'profesional') {
-      url.searchParams.set('servicio', String(vistaActual.id));
-    }
-    const busqueda = url.searchParams.toString();
-    const siguienteUrl = `${url.pathname}${busqueda ? `?${busqueda}` : ''}${url.hash}`;
-    const actualUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (siguienteUrl !== actualUrl) {
-      window.history.replaceState(window.history.state, '', siguienteUrl);
-    }
-  }, [vistaActual]);
+  const producto = productoId
+    ? clasificados.find((item) => String(item.id) === productoId)
+    : null;
+  const servicio = !producto && servicioId
+    ? profesionales.find((item) => String(item.id) === servicioId)
+    : null;
+
+  enlaceDirectoProcesado.current = true;
+  parametros.delete('producto');
+  parametros.delete('servicio');
+  const busqueda = parametros.toString();
+  const urlLimpia = `${window.location.pathname}${busqueda ? `?${busqueda}` : ''}${window.location.hash}`;
+  window.history.replaceState(window.history.state, '', urlLimpia);
+
+  if (producto) {
+    startTransition(() => abrirEnlaceDirecto('clasificado', producto));
+  } else if (servicio) {
+    startTransition(() => abrirEnlaceDirecto('profesional', servicio));
+  }
+}, [cargando, clasificados, profesionales]);
 
   const cargarDatosAdmin = async () => {
     const revisionInicial = revisionCategoriasRef.current;
@@ -436,6 +418,8 @@ export default function Home() {
 
   /* ── Guardar en Java (Spring Boot -> Aiven) ── */
   const guardarServicio = async (v, id) => {
+
+    const fotosEnvio = Array.isArray(v.fotos) ? v.fotos : (v.foto ? [v.foto] : []);
     const payload = {
       categoriaSlug: v.categoriaSlug,
       categoriaNombre: v.categoriaNombre || null,
@@ -449,7 +433,7 @@ export default function Home() {
       urgencias24: Boolean(v.urgencias24),
       interesPremium: Boolean(v.interesPremium),
       activo: Boolean(v.activo),
-      fotos: v.foto ? [v.foto] : [],
+      fotos: fotosEnvio,
     };
     try {
       const guardado = id != null
@@ -468,7 +452,7 @@ export default function Home() {
         propietario: asignacion?.propietario ?? guardado.propietario,
         propietarioId: asignacion?.propietarioId ?? guardado.propietarioId,
         disponibilidad: v.disponibilidad,
-        fotos: v.foto ? [v.foto] : guardado.fotos ?? [],
+        fotos: fotosEnvio.length ? fotosEnvio : guardado.fotos ?? [],
       };
 
       if (id != null) setProfesionales((l) => l.some((p) => p.id === id)
@@ -1171,9 +1155,15 @@ export default function Home() {
                       aviso={toast} revisionSocket={revisionSocket} onVolver={() => setVistaActual(null)} />
         )}
         {tipo === 'form-servicio' && (
-          <FormularioServicio grupos={seccionesCatalogo.servicios.grupos} inicial={inicial}
-                              onCancelar={volver} onGuardar={(v) => guardarServicio(v, id)} />
-        )}
+        <FormularioServicio
+          grupos={seccionesCatalogo.servicios.grupos}
+          inicial={inicial}
+          usuario={usuario}
+          onVerPlanes={() => setPlanesAbierto(true)}
+          onCancelar={volver}
+          onGuardar={(v) => guardarServicio(v, id)}
+        />
+      )}
         {tipo === 'form-producto' && (
           <FormularioProducto grupos={seccionesCatalogo.clasificados.grupos} inicial={inicial}
                               onCancelar={volver} onGuardar={(v) => guardarProducto(v, id)} />
@@ -1344,6 +1334,33 @@ export default function Home() {
                     </p>
                   )}
                 </>
+              )}
+
+              {esServicios && !hayBusqueda && !categoriaSel && !cargando && profesionales.length < 3 && (
+                <section className="mx-4 mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+                  <h2 className="text-base font-bold text-slate-900">
+                    ¿Ofrecés un servicio o tenés un comercio en Obispo Trejo?
+                  </h2>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                    Publicá tu oficio gratis para que los vecinos te encuentren rápido o conocé los planes para destacar tu perfil arriba de todo.
+                  </p>
+                  <div className="mt-3.5 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPublicarAbierto(true)}
+                      className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700"
+                    >
+                      Publicar gratis
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPlanesAbierto(true)}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    >
+                      Ver planes
+                    </button>
+                  </div>
+                </section>
               )}
             </main>
           </>

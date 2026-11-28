@@ -104,7 +104,10 @@ public class ProfesionalService {
 
         Profesional guardado = profesionalRepository.saveAndFlush(p);
         entityManager.refresh(guardado);
-        List<String> fotos = guardarFotos(guardado, req.fotos());
+        int maxFotos = (Boolean.TRUE.equals(usuario.getEsAdmin())
+             || "premium".equalsIgnoreCase(guardado.getPlan())
+             || Boolean.TRUE.equals(guardado.getVerificado())) ? 6 : 1;
+        List<String> fotos = guardarFotos(guardado, req.fotos(), maxFotos);
         publicarCambio();
         return mapearDto(guardado, fotos, null);
     }
@@ -126,7 +129,10 @@ public class ProfesionalService {
         aplicarDatos(p, req);
 
         Profesional guardado = profesionalRepository.save(p);
-        List<String> fotos = guardarFotos(guardado, req.fotos());
+        int maxFotos = (Boolean.TRUE.equals(actual.getEsAdmin())
+             || "premium".equalsIgnoreCase(guardado.getPlan())
+             || Boolean.TRUE.equals(guardado.getVerificado())) ? 6 : 1;
+        List<String> fotos = guardarFotos(guardado, req.fotos(), maxFotos);
         publicarCambio();
         return mapearDto(guardado, fotos, null);
     }
@@ -261,7 +267,7 @@ public class ProfesionalService {
         );
     }
 
-    private List<String> guardarFotos(Profesional p, List<String> urls) {
+    private List<String> guardarFotos(Profesional p, List<String> urls, int maxFotos) {
         if (urls == null) {
             return fotoRepository.findByProfesionalIdOrderByPosicionAsc(p.getId())
                     .stream().map(ProfesionalFoto::getUrl).toList();
@@ -272,7 +278,7 @@ public class ProfesionalService {
                 .filter(u -> u != null && !u.isBlank())
                 .map(String::trim)
                 .filter(u -> u.startsWith("https://"))
-                .limit(3)
+                .limit(Math.max(1, maxFotos))
                 .toList();
         int pos = 1;
         for (String url : limpias) {

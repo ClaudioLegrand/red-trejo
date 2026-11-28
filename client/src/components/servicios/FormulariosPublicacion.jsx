@@ -1,9 +1,10 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import { Camera, Star, X } from 'lucide-react';
+import { Camera, Crop, Lock, Sparkles, Star, X } from 'lucide-react';
 import { subirImagen } from '../../services/cloudinary';
 import { iconoCategoria } from '../../utils/catalogo';
 import { guardarTituloConRubro, longitudMaximaTitulo, separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import Interruptor from '../common/Interruptor';
+import ModalRecorteImagen from '../common/ModalRecorteImagen';
 import Spinner from '../common/Spinner';
 
 const entrada = 'w-full rounded-lg border border-slate-200 bg-white px-3 py-3 text-base text-slate-900 placeholder:text-slate-500 focus:border-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-600';
@@ -54,34 +55,34 @@ function Marco({ titulo, textoGuardar, onCancelar, onGuardar, guardando, subiend
     <div role="dialog" aria-modal="true" aria-label={titulo}
          className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-white md:flex md:items-center md:justify-center md:bg-slate-950/40 md:p-6">
       <div className="md:max-h-[90vh] md:w-full md:max-w-3xl md:overflow-y-auto md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-2xl">
-      <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
-        <div className="mx-auto grid max-w-md grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-2 md:max-w-none md:px-5">
-          <button type="button" onClick={onCancelar} disabled={ocupado} autoFocus
-                  className="h-11 justify-self-start rounded-full px-3 text-base font-semibold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-            Cancelar
-          </button>
-          <h1 className="truncate text-center text-base font-bold text-slate-900">{titulo}</h1>
-          <button type="button" onClick={onGuardar} disabled={ocupado}
-                  className="h-11 justify-self-end whitespace-nowrap rounded-full bg-rose-600 px-4 text-base font-bold text-white active:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
-            <span className="inline-flex items-center gap-1.5">
-              {ocupado && <Spinner />}
-              {textoAccion}
-            </span>
-          </button>
-        </div>
-      </header>
+        <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
+          <div className="mx-auto grid max-w-md grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-2 md:max-w-none md:px-5">
+            <button type="button" onClick={onCancelar} disabled={ocupado} autoFocus
+                    className="h-11 justify-self-start rounded-full px-3 text-base font-semibold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+              Cancelar
+            </button>
+            <h1 className="truncate text-center text-base font-bold text-slate-900">{titulo}</h1>
+            <button type="button" onClick={onGuardar} disabled={ocupado}
+                    className="h-11 justify-self-end whitespace-nowrap rounded-full bg-rose-600 px-4 text-base font-bold text-white active:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+              <span className="inline-flex items-center gap-1.5">
+                {ocupado && <Spinner />}
+                {textoAccion}
+              </span>
+            </button>
+          </div>
+        </header>
 
-      <div className="mx-auto max-w-md space-y-4 p-4 pb-12 md:max-w-none md:p-6 md:pb-6">
-        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
-        <fieldset disabled={ocupado} className="space-y-4 disabled:opacity-70 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
-          {children}
-        </fieldset>
-      </div>
-      {aviso && (
-        <p role="status" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
-          {aviso}
-        </p>
-      )}
+        <div className="mx-auto max-w-md space-y-4 p-4 pb-12 md:max-w-none md:p-6 md:pb-6">
+          {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
+          <fieldset disabled={ocupado} className="space-y-4 disabled:opacity-70 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
+            {children}
+          </fieldset>
+        </div>
+        {aviso && (
+          <p role="status" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
+            {aviso}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -214,14 +215,14 @@ function SelectorCategoria({ id, grupos, valor, nombrePersonalizado, onCambio, e
           <div key={grupo.nombre}>
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500">{grupo.nombre}</p>
             <div className="flex flex-wrap gap-2">
-              {grupo.categorias.map((categoria) => {
-                return <button key={categoria.slug} type="button"
-                          onClick={() => { setBusqueda(categoria.nombre); onCambio(categoria.slug, ''); }}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">
-                    {createElement(iconoCategoria(categoria.Icono ?? categoria.icono, categoria.nombre), { size: 16, 'aria-hidden': true })}
-                    {categoria.nombre}
-                  </button>
-              })}
+              {grupo.categorias.map((categoria) => (
+                <button key={categoria.slug} type="button"
+                        onClick={() => { setBusqueda(categoria.nombre); onCambio(categoria.slug, ''); }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700">
+                  {createElement(iconoCategoria(categoria.Icono ?? categoria.icono, categoria.nombre), { size: 16, 'aria-hidden': true })}
+                  {categoria.nombre}
+                </button>
+              ))}
             </div>
           </div>
         ))}
@@ -251,63 +252,167 @@ function AyudasDescripcion({ frases, onElegir }) {
   );
 }
 
-function ZonaFotos({ fotos, onCambio, max, textoSubir, onSubiendoCambio }) {
+function ZonaFotos({
+  fotos,
+  onCambio,
+  max,
+  textoSubir,
+  onSubiendoCambio,
+  aspectoInicial = '4:3',
+  permitirCambiarAspecto = true,
+  etiquetaPortada = false,
+}) {
   const ref = useRef(null);
   const [subiendo, setSubiendo] = useState(false);
   const [errorFoto, setErrorFoto] = useState('');
+  const [colaRecorte, setColaRecorte] = useState([]);
+  const [reencuadrandoUrl, setReencuadrandoUrl] = useState(null);
+  const [archivosOriginales, setArchivosOriginales] = useState(() => new Map());
 
-  const agregar = async (e) => {
+  const archivoActualRecorte = colaRecorte[0] ?? null;
+
+  const agregar = (e) => {
+    const disponibles = max - fotos.length;
     const archivos = Array.from(e.target.files ?? [])
       .filter((f) => f.type.startsWith('image/'))
-      .slice(0, max - fotos.length);
+      .slice(0, Math.max(0, disponibles));
     e.target.value = '';
     if (!archivos.length) return;
-
-    setSubiendo(true);
-    onSubiendoCambio?.(true);
     setErrorFoto('');
-    try {
-      const urls = await Promise.all(archivos.map((f) => subirImagen(f)));
-      onCambio([...fotos, ...urls]);
-    } catch (err) {
-      console.error(err);
-      setErrorFoto(err?.message || 'No se pudo subir la foto. Revisá tu conexión o la configuración de Cloudinary.');
-    } finally {
-      setSubiendo(false);
-      onSubiendoCambio?.(false);
-    }
+    setReencuadrandoUrl(null);
+    setColaRecorte(archivos);
   };
 
-  const quitar = (i) => onCambio(fotos.filter((_, k) => k !== i));
+  const avanzarCola = () => {
+    setColaRecorte((actual) => actual.slice(1));
+    setReencuadrandoUrl(null);
+  };
+
+  const confirmarRecorte = async (archivoRecortado) => {
+  const archivoOriginal = archivoActualRecorte;
+  const urlAReemplazar = reencuadrandoUrl;
+  avanzarCola();
+
+  setSubiendo(true);
+  onSubiendoCambio?.(true);
+  setErrorFoto('');
+  try {
+    const urlSubida = await subirImagen(archivoRecortado);
+    if (archivoOriginal) {
+      setArchivosOriginales((prev) => {
+        const siguiente = new Map(prev);
+        if (urlAReemplazar) siguiente.delete(urlAReemplazar);
+        siguiente.set(urlSubida, archivoOriginal);
+        return siguiente;
+      });
+    }
+    if (urlAReemplazar) {
+      onCambio(fotos.map((u) => (u === urlAReemplazar ? urlSubida : u)));
+    } else {
+      onCambio([...fotos, urlSubida].slice(0, max));
+    }
+  } catch (err) {
+    console.error(err);
+    setErrorFoto(err?.message || 'No se pudo subir la foto. Revisá tu conexión o la configuración de Cloudinary.');
+  } finally {
+    setSubiendo(false);
+    onSubiendoCambio?.(false);
+  }
+};
+
+const reencuadrarExistente = (url) => {
+  const original = archivosOriginales.get(url);
+  if (!original) return;
+  setReencuadrandoUrl(url);
+  setColaRecorte([original]);
+};
+
+const quitar = (i) => {
+  const urlQuitada = fotos[i];
+  if (urlQuitada) {
+    setArchivosOriginales((prev) => {
+      const siguiente = new Map(prev);
+      siguiente.delete(urlQuitada);
+      return siguiente;
+    });
+  }
+  onCambio(fotos.filter((_, k) => k !== i));
+};
 
   return (
     <div className="space-y-3">
       <input ref={ref} type="file" accept="image/*" multiple={max > 1} onChange={agregar} className="hidden" tabIndex={-1} />
 
       {fotos.length > 0 && (
-        <ul className={`grid gap-2 ${max === 1 ? 'grid-cols-1' : 'grid-cols-3'}`}>
-          {fotos.map((src, i) => (
-            <li key={src} className="relative">
-              <img src={src} alt={`Foto ${i + 1} elegida`}
-                   className={`w-full rounded-xl object-cover ${max === 1 ? 'h-48' : 'aspect-square'}`} />
-              <button type="button" onClick={() => quitar(i)} aria-label={`Quitar foto ${i + 1}`}
-                      className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-white text-slate-900 shadow">
-                <X size={16} aria-hidden />
-              </button>
-            </li>
-          ))}
+        <ul className={`grid gap-2.5 ${max === 1 ? 'grid-cols-1' : 'grid-cols-3'}`}>
+          {fotos.map((src, i) => {
+            const puedeReencuadrar = archivosOriginales.has(src);
+            return (
+              <li key={`${src}-${i}`} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+                <img
+                  src={src}
+                  alt={`Foto ${i + 1} elegida`}
+                  className={`w-full object-cover ${max === 1 ? 'aspect-[4/3] max-h-56' : 'aspect-square'}`}
+                />
+                {etiquetaPortada && i === 0 && (
+                  <span className="absolute left-2 top-2 rounded-full bg-slate-900/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-xs">
+                    Portada
+                  </span>
+                )}
+                <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
+                  {puedeReencuadrar && (
+                    <button
+                      type="button"
+                      onClick={() => reencuadrarExistente(src)}
+                      aria-label={`Reencuadrar foto ${i + 1}`}
+                      title="Reencuadrar"
+                      className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-800 shadow hover:text-rose-600"
+                    >
+                      <Crop size={15} aria-hidden />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => quitar(i)}
+                    aria-label={`Quitar foto ${i + 1}`}
+                    title="Quitar"
+                    className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-900 shadow hover:text-rose-600"
+                  >
+                    <X size={16} aria-hidden />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
 
       {errorFoto && <p role="alert" className="text-sm font-semibold text-red-700">{errorFoto}</p>}
 
       {fotos.length < max && (
-        <button type="button" disabled={subiendo} onClick={() => ref.current?.click()}
-                className="flex w-full flex-col items-center gap-1 rounded-xl border-dashed border-2 border-gray-300 bg-white px-4 py-8 text-center text-slate-800 active:bg-gray-100 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-          <Camera size={34} aria-hidden />
-          <span className="font-semibold">{subiendo ? 'Subiendo foto...' : textoSubir}</span>
-          {max > 1 && <span className="text-xs text-slate-600">{fotos.length} de {max}</span>}
+        <button
+          type="button"
+          disabled={subiendo}
+          onClick={() => ref.current?.click()}
+          className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-white px-4 py-6 text-center text-slate-800 transition hover:border-rose-300 hover:bg-rose-50/40 active:bg-gray-100 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+        >
+          <Camera size={30} aria-hidden className="text-slate-600" />
+          <span className="text-sm font-semibold">{subiendo ? 'Subiendo foto...' : textoSubir}</span>
+          <span className="text-xs text-slate-500">
+            {max > 1 ? `${fotos.length} de ${max} · Podés reencuadrar antes de subir` : 'Podés ajustar el encuadre antes de subir'}
+          </span>
         </button>
+      )}
+
+      {archivoActualRecorte && (
+        <ModalRecorteImagen
+          key={`${archivoActualRecorte.name}-${archivoActualRecorte.lastModified}-${archivoActualRecorte.size}`}
+          archivo={archivoActualRecorte}
+          aspectoInicial={aspectoInicial}
+          permitirCambiarAspecto={permitirCambiarAspecto}
+          onConfirmar={confirmarRecorte}
+          onCancelar={avanzarCola}
+        />
       )}
     </div>
   );
@@ -317,7 +422,7 @@ const etiquetaGuardar = (activo, edicion) => (!activo ? 'Guardar pausado' : edic
 
 function SeccionVisibilidad({ activo, onCambio }) {
   return (
-    <section aria-label="Visibilidad" className="rounded-xl border border-gray-200 bg-white p-4 flex items-center justify-between gap-3">
+    <section aria-label="Visibilidad" className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
       <div className="min-w-0">
         <p className="font-semibold text-slate-900">Mostrar en Red Trejo</p>
         <p className="text-xs text-slate-600">Si lo desactivás, se guarda como borrador pausado</p>
@@ -343,7 +448,7 @@ function armarHorarios({ dias, desde, hasta, urgencias24 }) {
   return [[tramos.join(', '), rango].filter(Boolean).join(' '), urgencias24 ? 'Urgencias 24hs' : ''].filter(Boolean).join(' · ');
 }
 
-export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
+export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCancelar, onGuardar }) {
   const disp = inicial?.disponibilidad ?? {};
   const categoriasPredefinidas = categoriasDeGrupos(grupos);
   const categoriaInicial = inicial?.categoriaSlug ?? '';
@@ -355,6 +460,8 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   const categoriaFormularioInicial = rubroInicial
     ? OTRA_CATEGORIA
     : categoriaInicialPredefinida ? categoriaInicial : '';
+
+  const fotosIniciales = Array.isArray(inicial?.fotos) ? inicial.fotos.filter(Boolean) : [];
   const [nombre, setNombre] = useState(nombreInicial.titulo);
   const [categoria, setCategoria] = useState(categoriaFormularioInicial);
   const [categoriaNombre, setCategoriaNombre] = useState(rubroInicial);
@@ -365,8 +472,9 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   const [desde, setDesde] = useState(disp.desde ?? '');
   const [hasta, setHasta] = useState(disp.hasta ?? '');
   const [urgencias24, setUrgencias24] = useState(Boolean(inicial?.urgencias24));
-  const [fotos, setFotos] = useState(Array.isArray(inicial?.fotos) ? inicial.fotos.slice(0, 1) : []);
-  const [verPlanes, setVerPlanes] = useState(false);
+  const [portada, setPortada] = useState(fotosIniciales.slice(0, 1));
+  const [trabajos, setTrabajos] = useState(fotosIniciales.slice(1, 6));
+  const [verInteres, setVerInteres] = useState(false);
   const [interesPremium, setInteresPremium] = useState(Boolean(inicial?.interesPremium));
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
@@ -388,6 +496,8 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
     ? 'Ingresá un teléfono válido con código de área y número.'
     : '';
   const estaDestacado = inicial?.verificado === true || inicial?.destacado === true || inicial?.plan === 'premium';
+  const puedeSubirTrabajos = estaDestacado || Boolean(usuario?.esAdmin);
+
   const faltantes = [
     (!nombre.trim() || nombre.length > maxNombre) && 'srv-nombre',
     !categoriaOk && 'srv-categoria',
@@ -412,6 +522,8 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
       return;
     }
     const hayDisponibilidad = dias.length > 0 || urgencias24 || (desde && hasta);
+    const fotosFinales = [...portada, ...(puedeSubirTrabajos ? trabajos : trabajos.slice(0, 5))].filter(Boolean);
+
     setGuardando(true);
     setErrorGuardar('');
     try {
@@ -420,10 +532,15 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
         categoriaSlug: categoria === OTRA_CATEGORIA ? 'personalizada' : categoria,
         categoriaNombre: categoria === OTRA_CATEGORIA ? categoriaNombre.trim() : null,
         descripcion: descripcion.trim(),
-        telefono: limpiarTelefono(telefono), direccion: direccion.trim(),
+        telefono: limpiarTelefono(telefono),
+        direccion: direccion.trim(),
         horarios: hayDisponibilidad ? armarHorarios({ dias, desde, hasta, urgencias24 }) : (inicial?.horarios ?? ''),
-        disponibilidad: { dias, desde, hasta, urgencias24 }, urgencias24,
-        foto: fotos[0] ?? '', interesPremium, activo,
+        disponibilidad: { dias, desde, hasta, urgencias24 },
+        urgencias24,
+        foto: fotosFinales[0] ?? '',
+        fotos: fotosFinales,
+        interesPremium,
+        activo,
       });
     } catch {
       setErrorGuardar('No se pudo guardar el servicio. Tus datos siguen en el formulario; probá de nuevo.');
@@ -433,7 +550,7 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
   };
 
   return (
-    <Marco titulo="Nuevo Servicio" textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
+    <Marco titulo={inicial ? 'Editar Servicio' : 'Nuevo Servicio'} textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
            onCancelar={onCancelar} onGuardar={guardar} guardando={guardando}
            subiendoFotos={subiendoFotos} error={errorGuardar} aviso={aviso}>
       <SeccionForm numero={1} titulo="Información básica">
@@ -507,38 +624,116 @@ export function FormularioServicio({ grupos, inicial, onCancelar, onGuardar }) {
         )}
       </SeccionForm>
 
-      <SeccionForm numero={4} titulo="Imágenes">
-        <p className="text-sm text-slate-600">
-          La foto se guarda en tu perfil. La portada visual en el listado está disponible para profesionales verificados/Premium.
-        </p>
-        <ZonaFotos fotos={fotos} onCambio={setFotos} max={1} textoSubir="Subir foto del perfil" onSubiendoCambio={setSubiendoFotos} />
+      <SeccionForm numero={4} titulo="Imágenes y trabajos">
+        <div className="space-y-2">
+          <p className="text-sm font-semibold text-slate-900">Foto de portada</p>
+          <p className="text-xs text-slate-600">
+            Es la imagen principal que identifica tu perfil al entrar a tu servicio.
+          </p>
+          <ZonaFotos
+            fotos={portada}
+            onCambio={setPortada}
+            max={1}
+            aspectoInicial="4:3"
+            etiquetaPortada
+            textoSubir="Subir foto de portada"
+            onSubiendoCambio={setSubiendoFotos}
+          />
+        </div>
+
+        <div className="space-y-2 border-t border-slate-200/80 pt-4">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-slate-900">Galería de trabajos realizados</p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-600">
+              <Sparkles size={12} aria-hidden /> Premium
+            </span>
+          </div>
+
+          {puedeSubirTrabajos ? (
+            <>
+              <p className="text-xs text-slate-600">
+                Mostrá hasta 5 fotos de tus trabajos terminados para generar más confianza en tus clientes.
+              </p>
+              <ZonaFotos
+                fotos={trabajos}
+                onCambio={setTrabajos}
+                max={5}
+                aspectoInicial="4:3"
+                textoSubir="Agregar fotos de trabajos"
+                onSubiendoCambio={setSubiendoFotos}
+              />
+            </>
+          ) : (
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <div className="flex items-start gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">
+                  <Lock size={17} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900">Sumá hasta 5 fotos de tus trabajos</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                    Con el Plan Profesional podés mostrar una galería deslizable con tus trabajos realizados, aparecer primero y sumar botón directo a WhatsApp.
+                  </p>
+                  {onVerPlanes && (
+                    <button
+                      type="button"
+                      onClick={onVerPlanes}
+                      className="mt-2.5 inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline"
+                    >
+                      Ver planes y beneficios →
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </SeccionForm>
 
       {!estaDestacado && (
-      <section aria-label="Opciones Premium" className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600">
-            <Star size={20} aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="font-bold text-slate-900">Destacar mi perfil</h2>
-            <p className="text-sm text-slate-700">Aparece primero y agrega botón de WhatsApp directo</p>
+        <section aria-label="Opciones Premium" className="rounded-2xl border border-slate-200 bg-white p-4">
+          <div className="flex items-start gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600">
+              <Star size={20} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-bold text-slate-900">Destacar mi perfil</h2>
+              <p className="text-sm text-slate-700">Aparece primero, habilita galería de trabajos y agrega botón de WhatsApp</p>
+            </div>
           </div>
-        </div>
-        <button type="button" onClick={() => setVerPlanes((v) => !v)} aria-expanded={verPlanes}
-                className="mt-3 w-full rounded-xl border border-slate-200 bg-white py-3 font-semibold text-slate-900 active:bg-slate-50">
-          Ver planes
-        </button>
-        {verPlanes && (
-          <div className="mt-3 space-y-3 rounded-xl bg-white p-3 text-sm text-slate-700">
-            <p>Los planes Premium se habilitarán pronto. Publicá gratis ahora y dejá tu interés: te avisamos cuando estén disponibles.</p>
-            <label className="flex cursor-pointer items-center gap-3 font-semibold text-slate-900">
-              <input type="checkbox" checked={interesPremium} onChange={(e) => setInteresPremium(e.target.checked)} className="h-5 w-5 accent-slate-900" />
-              Me interesa el plan Premium
-            </label>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            {onVerPlanes && (
+              <button
+                type="button"
+                onClick={onVerPlanes}
+                className="flex-1 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+              >
+                Ver planes
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setVerInteres((v) => !v)}
+              aria-expanded={verInteres}
+              className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+            >
+              {interesPremium ? 'Interés registrado ✓' : 'Solicitar activación'}
+            </button>
           </div>
-        )}
-      </section>
+          {verInteres && (
+            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm text-slate-700">
+              <label className="flex cursor-pointer items-center gap-3 font-semibold text-slate-900">
+                <input
+                  type="checkbox"
+                  checked={interesPremium}
+                  onChange={(e) => setInteresPremium(e.target.checked)}
+                  className="h-5 w-5 accent-rose-600"
+                />
+                Quiero que me contacten para activar el Plan Profesional
+              </label>
+            </div>
+          )}
+        </section>
       )}
 
       <SeccionVisibilidad activo={activo} onCambio={setActivo} />
@@ -631,7 +826,7 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   };
 
   return (
-    <Marco titulo="Nuevo Producto" textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
+    <Marco titulo={inicial ? 'Editar Producto' : 'Nuevo Producto'} textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
            onCancelar={onCancelar} onGuardar={guardar} guardando={guardando}
            subiendoFotos={subiendoFotos} error={errorGuardar} aviso={aviso}>
       <SeccionForm numero={1} titulo="Lo que vendés">
@@ -700,12 +895,17 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
       </SeccionForm>
 
       <SeccionForm numero={4} titulo="Fotos">
-        <ZonaFotos fotos={fotos} onCambio={setFotos} max={3} textoSubir="Subir fotos (hasta 3)" onSubiendoCambio={setSubiendoFotos} />
+        <ZonaFotos
+          fotos={fotos}
+          onCambio={setFotos}
+          max={3}
+          aspectoInicial="1:1"
+          textoSubir="Subir fotos (hasta 3)"
+          onSubiendoCambio={setSubiendoFotos}
+        />
       </SeccionForm>
 
       <SeccionVisibilidad activo={activo} onCambio={setActivo} />
     </Marco>
   );
 }
-
-/* ───────── Admin: Publicidad y Pueblo ───────── */

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BadgeCheck, BriefcaseBusiness, ChevronRight, MessageCircle } from 'lucide-react';
+import { BadgeCheck, BriefcaseBusiness, ChevronRight, Images, MessageCircle, Sparkles } from 'lucide-react';
 import { linkWhatsApp } from '../../utils/formatos';
 import { SECCIONES } from '../../utils/catalogo';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
@@ -7,25 +7,53 @@ import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualP
 import Estrellas from './Estrellas';
 
 const fotosDe = (profesional) => (
-  Array.isArray(profesional?.fotos) ? profesional.fotos.filter(Boolean).slice(0, 3) : []
+  Array.isArray(profesional?.fotos) ? profesional.fotos.filter(Boolean).slice(0, 6) : []
 );
 const mensajeWa = (nombre) => `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`;
 
-function PortadaProfesional({ foto, nombre, identificador }) {
+function PortadaProfesional({ foto, nombre, identificador, verificado, urgencias24, cantTrabajos }) {
   const [imagenFallida, setImagenFallida] = useState(false);
   const degradado = fondoProfesionalPorId(identificador ?? nombre);
 
   return (
-    <div className="h-36 w-full overflow-hidden bg-slate-50 sm:h-40">
+    <div className="relative h-40 w-full overflow-hidden bg-slate-100 sm:h-44">
       {foto && !imagenFallida ? (
-        <img src={foto} alt="" loading="lazy" onError={() => setImagenFallida(true)}
-             className="h-full w-full object-cover" />
+        <img
+          src={foto}
+          alt=""
+          loading="lazy"
+          onError={() => setImagenFallida(true)}
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+        />
       ) : (
         <div aria-hidden className={`grid h-full w-full place-items-center ${degradado}`}>
-          <span className="grid h-16 w-16 place-items-center rounded-full border border-white/30 bg-white/20 text-xl font-bold text-white shadow-sm backdrop-blur-sm">
+          <span className="grid h-16 w-16 place-items-center rounded-full border border-white/30 bg-white/20 text-xl font-bold text-white shadow-sm backdrop-blur-xs">
             {inicialesProfesional(nombre)}
           </span>
         </div>
+      )}
+
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/55 via-slate-950/15 to-transparent"
+      />
+
+      {urgencias24 && (
+        <span className="absolute left-3 top-3 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+          Urgencias 24hs
+        </span>
+      )}
+
+      {verificado === true && (
+        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-emerald-800 shadow-xs backdrop-blur-xs">
+          <BadgeCheck size={13} aria-hidden className="text-emerald-600" /> Verificado
+        </span>
+      )}
+
+      {cantTrabajos > 0 && (
+        <span className="absolute bottom-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
+          <Images size={12} aria-hidden /> +{cantTrabajos} {cantTrabajos === 1 ? 'trabajo' : 'trabajos'}
+        </span>
       )}
     </div>
   );
@@ -39,8 +67,11 @@ function TarjetaGratis({ profesional, onAbrir }) {
   const categoriaPersonalizada = Boolean(textoTitulo.rubro) || !SECCIONES.servicios.porSlug[profesional.categoriaSlug];
 
   return (
-    <button type="button" onClick={() => onAbrir?.(profesional)}
-            className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-300 bg-white p-4 text-left shadow-sm transition hover:border-slate-400 hover:shadow-md active:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+    <button
+      type="button"
+      onClick={() => onAbrir?.(profesional)}
+      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-300 bg-white p-4 text-left shadow-sm transition hover:border-slate-400 hover:shadow-md active:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+    >
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold text-slate-900">{nombreVisible}</span>
         {categoriaVisible && (
@@ -67,6 +98,7 @@ function TarjetaPremium({ profesional, onAbrir }) {
     telefono = '',
     whatsapp,
     verificado,
+    urgencias24,
     promedio = 0,
     totalVotos = 0,
   } = profesional;
@@ -74,43 +106,61 @@ function TarjetaPremium({ profesional, onAbrir }) {
   const nombreVisible = textoTitulo.titulo || nombre;
   const categoriaVisible = textoTitulo.rubro || categoria;
   const categoriaPersonalizada = Boolean(textoTitulo.rubro) || !SECCIONES.servicios.porSlug[profesional.categoriaSlug];
-  const miniatura = fotosDe(profesional)[0] || profesional.imagen;
+  const fotos = fotosDe(profesional);
+  const miniatura = fotos[0] || profesional.imagen;
+  const cantTrabajos = Math.max(0, fotos.length - 1);
   const linkWa = linkWhatsApp(whatsapp || telefono, mensajeWa(nombreVisible));
   const claseTarjeta = verificado === true
     ? 'borde-dorado-animado__contenido'
     : 'overflow-hidden rounded-2xl border-2 border-amber-400 bg-white shadow-sm';
 
   const tarjeta = (
-    <article className={claseTarjeta}>
-      <button type="button" onClick={() => onAbrir?.(profesional)}
-              className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-        <PortadaProfesional key={miniatura || 'sin-foto'} foto={miniatura} nombre={nombreVisible}
-                            identificador={profesional.id ?? nombreVisible} />
-        <div className="space-y-2 px-4 pb-4 pt-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h3 className="truncate text-lg font-bold text-slate-900">{nombreVisible}</h3>
-              <p className="flex items-center gap-1 truncate text-sm text-slate-600">
-                {categoriaPersonalizada && <BriefcaseBusiness size={14} aria-hidden className="shrink-0" />}
+    <article className={`group ${claseTarjeta}`}>
+      <button
+        type="button"
+        onClick={() => onAbrir?.(profesional)}
+        className="block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+      >
+        <PortadaProfesional
+          key={miniatura || 'sin-foto'}
+          foto={miniatura}
+          nombre={nombreVisible}
+          identificador={profesional.id ?? nombreVisible}
+          verificado={verificado}
+          urgencias24={Boolean(urgencias24)}
+          cantTrabajos={cantTrabajos}
+        />
+        <div className="space-y-2.5 px-4 pb-3.5 pt-3">
+          <div className="min-w-0">
+            <h3 className="truncate text-lg font-extrabold tracking-tight text-slate-900">{nombreVisible}</h3>
+            {categoriaVisible && (
+              <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-slate-600">
+                {categoriaPersonalizada && <BriefcaseBusiness size={14} aria-hidden className="shrink-0 text-slate-400" />}
                 <span className="truncate">{categoriaVisible}</span>
               </p>
-            </div>
-            {verificado === true && (
-              <span className="flex shrink-0 items-center gap-1 rounded-full bg-green-100 px-2 py-1 text-xs font-semibold text-green-800">
-                <BadgeCheck size={14} aria-hidden /> Verificado
-              </span>
             )}
           </div>
-          <Estrellas promedio={promedio} total={totalVotos} />
+
+          {totalVotos > 0 ? (
+            <Estrellas promedio={promedio} total={totalVotos} />
+          ) : (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+              <Sparkles size={12} aria-hidden className="text-amber-500" /> Profesional destacado
+            </span>
+          )}
         </div>
       </button>
 
       {linkWa && (
         <div className="px-4 pb-4">
-          <a href={linkWa} target="_blank" rel="noopener noreferrer"
-             onClick={(event) => event.stopPropagation()}
-             className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3 font-bold text-white active:bg-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
-            <MessageCircle size={20} aria-hidden /> Contactar por WhatsApp
+          <a
+            href={linkWa}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(event) => event.stopPropagation()}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700 active:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+          >
+            <MessageCircle size={19} aria-hidden /> Contactar por WhatsApp
           </a>
         </div>
       )}
