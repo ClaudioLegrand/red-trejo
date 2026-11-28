@@ -1,9 +1,10 @@
 import { createElement, useEffect, useRef, useState } from 'react';
 import {
-  Activity, ArrowDown, ArrowLeft, ArrowUp, Briefcase, Hand, LockKeyhole, Mail, Megaphone,
+  Activity, ArrowDown, ArrowLeft, ArrowUp, Briefcase, Crop, Hand, LockKeyhole, Mail, Megaphone,
   Package, Pencil, Phone, Plus, Search, Shield, Sparkles, Star, Tag, Tags, Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import Interruptor from '../common/Interruptor';
+import ModalRecorteImagen from '../common/ModalRecorteImagen';
 import NotificacionToast from '../common/NotificacionToast';
 import Spinner from '../common/Spinner';
 import { subirImagen } from '../../services/cloudinary';
@@ -47,22 +48,38 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
   const [errorImagen, setErrorImagen] = useState('');
   const [errorGaleria, setErrorGaleria] = useState('');
   const [imagenNoHorizontal, setImagenNoHorizontal] = useState(false);
+  const [archivoBannerRecorte, setArchivoBannerRecorte] = useState(null);
+  const [originalBanner, setOriginalBanner] = useState(null);
+  const [colaGaleriaRecorte, setColaGaleriaRecorte] = useState([]);
+  const [reencuadrandoGaleriaUrl, setReencuadrandoGaleriaUrl] = useState(null);
+  const [originalesGaleria, setOriginalesGaleria] = useState(() => new Map());
   const selectorImagen = useRef(null);
   const selectorGaleria = useRef(null);
+
   const poner = (campo) => (e) => setV((x) => ({ ...x, [campo]: e.target.value }));
   const completo = v.anunciante.trim() && v.titulo.trim() && v.vence;
   const subiendo = subiendoImagen || subiendoGaleria;
   const puedeGuardar = !subiendo && !guardando && (Boolean(v.imagen) || Boolean(completo));
+  const archivoActualGaleria = colaGaleriaRecorte[0] ?? null;
 
-  const cargarImagen = async (evento) => {
+  const cargarImagen = (evento) => {
     const archivo = evento.target.files?.[0];
     evento.target.value = '';
     if (!archivo) return;
+    setErrorImagen('');
+    setImagenNoHorizontal(false);
+    setArchivoBannerRecorte(archivo);
+  };
+
+  const confirmarRecorteBanner = async (archivoRecortado) => {
+    const original = archivoBannerRecorte;
+    setArchivoBannerRecorte(null);
     setSubiendoImagen(true);
     setErrorImagen('');
     setImagenNoHorizontal(false);
     try {
-      const imagen = await subirImagen(archivo);
+      const imagen = await subirImagen(archivoRecortado);
+      if (original) setOriginalBanner(original);
       setV((actual) => ({ ...actual, imagen }));
     } catch (error) {
       setErrorImagen(error.message || 'No se pudo subir la imagen. Intentá nuevamente.');
@@ -71,8 +88,8 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
     }
   };
 
-  const cargarGaleria = async (evento) => {
-    const archivos = Array.from(evento.target.files ?? []);
+  const cargarGaleria = (evento) => {
+    const archivos = Array.from(evento.target.files ?? []).filter((f) => f.type.startsWith('image/'));
     evento.target.value = '';
     if (!archivos.length) return;
     const disponibles = MAX_GALERIA_PUBLICIDAD - galeria.length;
@@ -80,17 +97,59 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
       setErrorGaleria(`Podés agregar hasta ${MAX_GALERIA_PUBLICIDAD} imágenes adicionales.`);
       return;
     }
+    setErrorGaleria('');
+    setReencuadrandoGaleriaUrl(null);
+    setColaGaleriaRecorte(archivos);
+  };
+
+  const avanzarColaGaleria = () => {
+    setColaGaleriaRecorte((actual) => actual.slice(1));
+    setReencuadrandoGaleriaUrl(null);
+  };
+
+  const confirmarRecorteGaleria = async (archivoRecortado) => {
+    const original = archivoActualGaleria;
+    const urlAReemplazar = reencuadrandoGaleriaUrl;
+    avanzarColaGaleria();
 
     setSubiendoGaleria(true);
     setErrorGaleria('');
     try {
-      const urls = await Promise.all(archivos.map((archivo) => subirImagen(archivo)));
-      setGaleria((actual) => [...actual, ...urls].slice(0, MAX_GALERIA_PUBLICIDAD));
+      const urlSubida = await subirImagen(archivoRecortado);
+      if (original) {
+        setOriginalesGaleria((prev) => {
+          const siguiente = new Map(prev);
+          if (urlAReemplazar) siguiente.delete(urlAReemplazar);
+          siguiente.set(urlSubida, original);
+          return siguiente;
+        });
+      }
+      if (urlAReemplazar) {
+        setGaleria((actual) => actual.map((u) => (u === urlAReemplazar ? urlSubida : u)));
+      } else {
+        setGaleria((actual) => [...actual, urlSubida].slice(0, MAX_GALERIA_PUBLICIDAD));
+      }
     } catch (error) {
       setErrorGaleria(error.message || 'No se pudieron subir las imágenes adicionales.');
     } finally {
       setSubiendoGaleria(false);
     }
+  };
+
+  const reencuadrarItemGaleria = (url) => {
+    const original = originalesGaleria.get(url);
+    if (!original) return;
+    setReencuadrandoGaleriaUrl(url);
+    setColaGaleriaRecorte([original]);
+  };
+
+  const quitarItemGaleria = (url) => {
+    setOriginalesGaleria((prev) => {
+      const siguiente = new Map(prev);
+      siguiente.delete(url);
+      return siguiente;
+    });
+    setGaleria((actual) => actual.filter((imagen) => imagen !== url));
   };
 
   const guardar = async () => {
@@ -116,18 +175,18 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
   return (
     <section aria-label={inicial ? 'Editar patrocinio' : 'Nuevo patrocinio'} className="space-y-4 rounded-2xl border border-gray-200 bg-white p-4">
       <h2 className="font-bold text-slate-900">{inicial ? 'Editar patrocinio' : 'Nuevo patrocinio'}</h2>
-      <CampoAdmin id="pat-imagen" etiqueta="Imagen (opcional)">
-        <p className="mb-2 text-xs text-slate-600">Medida ideal sin recorte: 1200 × 480 px (horizontal panorámico · JPG, PNG o WebP)</p>
+      <CampoAdmin id="pat-imagen" etiqueta="Imagen principal del banner (opcional)">
+        <p className="mb-2 text-xs text-slate-600">Medida ideal: 1200 × 480 px (horizontal panorámico · JPG, PNG o WebP). Podés reencuadrarla al subir.</p>
         {v.imagen ? (
           <div className="max-w-md space-y-3">
-            <div className="w-full max-w-md h-36 rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+            <div className="h-36 w-full max-w-md overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
               <img src={v.imagen} alt="Vista previa del banner publicitario"
                    onLoad={(evento) => setImagenNoHorizontal(evento.currentTarget.naturalWidth <= evento.currentTarget.naturalHeight)}
-                   className="w-full h-full object-cover object-center" />
+                   className="h-full w-full object-cover object-center" />
             </div>
             {imagenNoHorizontal && (
-              <p role="status" className="text-xs text-slate-600 bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5">
-                Vista previa recortada al centro: en el inicio se verá esta franja y al tocarla se abrirá completa. Para que no se recorte usá 1200 × 480 px.
+              <p role="status" className="rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-xs text-slate-600">
+                Vista previa recortada al centro: en el inicio se verá esta franja y al tocarla se abrirá completa.
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -135,8 +194,15 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
                       className={botonSecundario}>
                 {subiendoImagen ? 'Subiendo imagen...' : 'Reemplazar imagen'}
               </button>
+              {originalBanner && (
+                <button type="button" disabled={subiendo} onClick={() => setArchivoBannerRecorte(originalBanner)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50">
+                  <Crop size={16} aria-hidden /> Reencuadrar
+                </button>
+              )}
               <button type="button" disabled={subiendo} onClick={() => {
                 setV((actual) => ({ ...actual, imagen: '' }));
+                setOriginalBanner(null);
                 setImagenNoHorizontal(false);
               }}
                       className="rounded-xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50">
@@ -154,19 +220,32 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
                onChange={cargarImagen} className="sr-only" />
         {errorImagen && <p role="alert" className="mt-2 text-xs text-rose-600">{errorImagen}</p>}
       </CampoAdmin>
+
       <CampoAdmin id="pat-galeria" etiqueta="Más imágenes / catálogo o info extra (opcional)">
-        <p className="mb-2 text-xs text-slate-600">Hasta {MAX_GALERIA_PUBLICIDAD} imágenes adicionales. JPG, PNG o WebP.</p>
+        <p className="mb-2 text-xs text-slate-600">Hasta {MAX_GALERIA_PUBLICIDAD} imágenes adicionales con reencuadre. JPG, PNG o WebP.</p>
         {galeria.length > 0 && (
           <ul className="mb-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {galeria.map((url, indice) => (
               <li key={url} className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                 <img src={url} alt={`Imagen adicional ${indice + 1}`} className="h-32 w-full object-cover" />
-                <button type="button" disabled={subiendo}
-                        onClick={() => setGaleria((actual) => actual.filter((imagen) => imagen !== url))}
-                        aria-label={`Quitar imagen adicional ${indice + 1}`}
-                        className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-700 shadow-sm hover:text-rose-700">
-                  <X size={17} aria-hidden />
-                </button>
+                <div className="absolute right-2 top-2 flex items-center gap-1">
+                  {originalesGaleria.has(url) && (
+                    <button type="button" disabled={subiendo}
+                            onClick={() => reencuadrarItemGaleria(url)}
+                            aria-label={`Reencuadrar imagen adicional ${indice + 1}`}
+                            title="Reencuadrar"
+                            className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-700 shadow-sm hover:text-rose-700">
+                      <Crop size={15} aria-hidden />
+                    </button>
+                  )}
+                  <button type="button" disabled={subiendo}
+                          onClick={() => quitarItemGaleria(url)}
+                          aria-label={`Quitar imagen adicional ${indice + 1}`}
+                          title="Quitar"
+                          className="grid h-8 w-8 place-items-center rounded-full bg-white/95 text-slate-700 shadow-sm hover:text-rose-700">
+                    <X size={17} aria-hidden />
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
@@ -181,6 +260,7 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
                multiple onChange={cargarGaleria} className="sr-only" />
         {errorGaleria && <p role="alert" className="mt-2 text-xs text-rose-600">{errorGaleria}</p>}
       </CampoAdmin>
+
       <CampoAdmin id="pat-anunciante" etiqueta="Comercio (opcional)">
         <input id="pat-anunciante" className={entradaForm} value={v.anunciante} onChange={poner('anunciante')} placeholder="Ej. Ferretería Centro" />
       </CampoAdmin>
@@ -218,6 +298,28 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
       </div>
       {!v.imagen && !completo && (
         <p className="text-xs text-slate-600">Para publicar sin imagen, completá comercio, título y fecha de vencimiento.</p>
+      )}
+
+      {archivoBannerRecorte && (
+        <ModalRecorteImagen
+          key={`banner-${archivoBannerRecorte.name}-${archivoBannerRecorte.lastModified}-${archivoBannerRecorte.size}`}
+          archivo={archivoBannerRecorte}
+          aspectoInicial="16:9"
+          permitirCambiarAspecto
+          onConfirmar={confirmarRecorteBanner}
+          onCancelar={() => setArchivoBannerRecorte(null)}
+        />
+      )}
+
+      {archivoActualGaleria && (
+        <ModalRecorteImagen
+          key={`gal-${archivoActualGaleria.name}-${archivoActualGaleria.lastModified}-${archivoActualGaleria.size}`}
+          archivo={archivoActualGaleria}
+          aspectoInicial="4:3"
+          permitirCambiarAspecto
+          onConfirmar={confirmarRecorteGaleria}
+          onCancelar={avanzarColaGaleria}
+        />
       )}
     </section>
   );
