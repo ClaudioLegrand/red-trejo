@@ -1,7 +1,7 @@
 import { createElement, useEffect, useRef, useState } from 'react';
 import {
   Activity, ArrowDown, ArrowLeft, ArrowUp, Briefcase, Hand, LockKeyhole, Mail, Megaphone,
-  Package, Pencil, Phone, Plus, Search, Shield, Star, Tag, Tags, Trash2, UserPlus, Users, X,
+  Package, Pencil, Phone, Plus, Search, Shield, Sparkles, Star, Tag, Tags, Trash2, UserPlus, Users, X,
 } from 'lucide-react';
 import Interruptor from '../common/Interruptor';
 import NotificacionToast from '../common/NotificacionToast';
@@ -403,6 +403,156 @@ function SeccionPueblo({ datos, acciones }) {
   );
 }
 
+function SeccionPlanes({ planes, onGuardar }) {
+const [v, setV] = useState({
+ whatsappVentas: planes?.whatsappVentas ?? '',
+ precioPremium: planes?.precioPremium ?? '15000',
+ mostrarPrecioPremium: planes?.mostrarPrecioPremium !== false,
+ notaPremium: planes?.notaPremium ?? '',
+ precioPublicidad: planes?.precioPublicidad ?? '22000',
+ mostrarPrecioPublicidad: planes?.mostrarPrecioPublicidad !== false,
+ notaPublicidad: planes?.notaPublicidad ?? '',
+});
+const [guardando, setGuardando] = useState(false);
+
+const poner = (campo) => (e) => setV((actual) => ({ ...actual, [campo]: e.target.value }));
+const telefonoLimpio = String(v.whatsappVentas ?? '').replace(/\D/g, '');
+const enlacePrueba = telefonoLimpio.length >= 8
+ ? `https://wa.me/${telefonoLimpio}?text=${encodeURIComponent('Hola! Prueba de enlace comercial de Red Trejo.')}`
+ : null;
+
+const guardar = async () => {
+ if (guardando) return;
+ setGuardando(true);
+ try {
+   await onGuardar({
+     ...v,
+     whatsappVentas: telefonoLimpio,
+     precioPremium: String(v.precioPremium ?? '').trim() || '15000',
+     notaPremium: String(v.notaPremium ?? '').trim(),
+     precioPublicidad: String(v.precioPublicidad ?? '').trim() || '22000',
+     notaPublicidad: String(v.notaPublicidad ?? '').trim(),
+   });
+ } finally {
+   setGuardando(false);
+ }
+};
+
+return (
+ <div className="space-y-4">
+   <TarjetaPueblo
+     titulo="WhatsApp de ventas y consultas"
+     ayuda="Ingresá tu número con código de país (549) y característica sin 0 ni 15. Ej: 5493575123456"
+   >
+     <CampoAdmin id="plan-whatsapp" etiqueta="Número de WhatsApp comercial">
+       <input
+         id="plan-whatsapp"
+         type="tel"
+         inputMode="numeric"
+         className={entradaForm}
+         value={v.whatsappVentas}
+         onChange={poner('whatsappVentas')}
+         placeholder="5493575123456"
+       />
+     </CampoAdmin>
+     {enlacePrueba && (
+       <a
+         href={enlacePrueba}
+         target="_blank"
+         rel="noopener noreferrer"
+         className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-700 hover:underline"
+       >
+         Probar enlace de WhatsApp →
+       </a>
+     )}
+   </TarjetaPueblo>
+
+   <TarjetaPueblo
+     titulo="Plan Profesional (Servicios y Oficios)"
+     ayuda="Para prestadores que quieren aparecer primeros y sumar galería de fotos."
+   >
+     <CampoAdmin id="plan-precio-premium" etiqueta="Precio mensual (en pesos)">
+       <input
+         id="plan-precio-premium"
+         type="text"
+         inputMode="numeric"
+         className={entradaForm}
+         value={v.precioPremium}
+         onChange={poner('precioPremium')}
+         placeholder="15000"
+       />
+     </CampoAdmin>
+     <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5">
+       <div>
+         <p className="text-sm font-semibold text-slate-900">Mostrar precio público</p>
+         <p className="text-xs text-slate-500">Si lo apagás, la tarjeta dirá «Consultar valor».</p>
+       </div>
+       <Interruptor
+         activo={v.mostrarPrecioPremium}
+         onCambio={() => setV((actual) => ({ ...actual, mostrarPrecioPremium: !actual.mostrarPrecioPremium }))}
+         etiqueta="Mostrar precio del Plan Profesional"
+       />
+     </div>
+     <CampoAdmin id="plan-nota-premium" etiqueta="Nota o promoción (opcional)">
+       <input
+         id="plan-nota-premium"
+         className={entradaForm}
+         value={v.notaPremium}
+         onChange={poner('notaPremium')}
+         placeholder="Ej. Primer mes sin cargo para rubros nuevos"
+       />
+     </CampoAdmin>
+   </TarjetaPueblo>
+
+   <TarjetaPueblo
+     titulo="Publicidad para Comercios"
+     ayuda="Banners destacados en el carrusel superior del inicio."
+   >
+     <CampoAdmin id="plan-precio-pub" etiqueta="Precio mensual de referencia (en pesos)">
+       <input
+         id="plan-precio-pub"
+         type="text"
+         inputMode="numeric"
+         className={entradaForm}
+         value={v.precioPublicidad}
+         onChange={poner('precioPublicidad')}
+         placeholder="22000"
+       />
+     </CampoAdmin>
+     <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 px-3 py-2.5">
+       <div>
+         <p className="text-sm font-semibold text-slate-900">Mostrar precio público</p>
+         <p className="text-xs text-slate-500">Si lo apagás, la tarjeta dirá «Consultar disponibilidad».</p>
+       </div>
+       <Interruptor
+         activo={v.mostrarPrecioPublicidad}
+         onCambio={() => setV((actual) => ({ ...actual, mostrarPrecioPublicidad: !actual.mostrarPrecioPublicidad }))}
+         etiqueta="Mostrar precio de Publicidad"
+       />
+     </div>
+     <CampoAdmin id="plan-nota-pub" etiqueta="Nota o promoción (opcional)">
+       <input
+         id="plan-nota-pub"
+         className={entradaForm}
+         value={v.notaPublicidad}
+         onChange={poner('notaPublicidad')}
+         placeholder="Ej. Incluye banner arriba de todo y 2 cambios de imagen por mes"
+       />
+     </CampoAdmin>
+   </TarjetaPueblo>
+
+   <button
+     type="button"
+     disabled={guardando}
+     onClick={guardar}
+     className={`${botonPrimario} w-full`}
+   >
+     {guardando ? 'Guardando configuración...' : 'Guardar configuración comercial'}
+   </button>
+ </div>
+);
+}
+
 /* ───────── Panel Admin ───────── */
 const SECCIONES_ADMIN = [
   ['usuarios', 'Usuarios y Perfiles', Users],
@@ -410,6 +560,7 @@ const SECCIONES_ADMIN = [
   ['clasificados', 'Compra / Venta', Package],
   ['categorias', 'Categorías', Tags],
   ['publicidad', 'Publicidades', Megaphone],
+  ['planes', 'Planes', Sparkles],
   ['actividad', 'Actividad y Utilidades', Activity],
 ];
 
@@ -1876,6 +2027,7 @@ export default function PanelAdmin({ estado, onEstado, datos, acciones, aviso, r
     clasificados: 'Revisá las publicaciones de Compra / Venta, activas y pausadas.',
     categorias: 'Organizá los rubros, sus íconos y el orden del catálogo público.',
     publicidad: 'Gestioná publicidades, vencimientos y rendimiento.',
+    planes: 'Configurá tu WhatsApp de ventas, precios y visibilidad de cada plan.',
     actividad: 'Métricas, moderación y datos útiles para la comunidad.',
   };
   const seleccionar = (id) => onEstado({ tab: id, usuarioId: null, busqueda: '' });
@@ -1945,6 +2097,7 @@ export default function PanelAdmin({ estado, onEstado, datos, acciones, aviso, r
             <GestionCategorias categorias={datos?.categorias} acciones={acciones} revisionSocket={revisionSocket} />
           )}
           {tab === 'publicidad' && <SeccionPublicidad datos={datos} acciones={acciones} />}
+          {tab === 'planes' && <SeccionPlanes planes={datos?.planes} onGuardar={acciones?.guardarPlanes} />}
           {tab === 'actividad' && (
             <div className="space-y-6">
               <SeccionResumen datos={datos} />

@@ -40,6 +40,7 @@ export const api = {
 
   // Lectura pública
   obtenerPueblo: () => request('/pueblo'),
+  obtenerPlanes: () => request('/planes'),
   obtenerBanners: () => request('/banners'),
   obtenerCategorias: () => request('/categorias').then(normalizarCategorias),
   obtenerProfesionales: () => request('/profesionales'),
@@ -144,6 +145,8 @@ export const api = {
     request('/admin/pueblo/colectivos', { method: 'PUT', body: JSON.stringify(datos) }),
   guardarEmergencias: (datos) =>
     request('/admin/pueblo/emergencias', { method: 'PUT', body: JSON.stringify(datos) }),
+  actualizarPlanesAdmin: (datos) =>
+  request('/admin/planes', { method: 'PUT', body: JSON.stringify(datos) }),
   registrarClicBanner: (id) =>
   request(`/banners/${id}/clic`, { method: 'POST' }),
 };

@@ -53,7 +53,7 @@ function actualizarCache(cambios) {
   });
 }
 
-export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, onPublicacionesActualizadas }) {
+export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, onPublicacionesActualizadas, onPlanesActualizados, }) {
   const [cacheInicial] = useState(() => leerCache());
   const [cargando, setCargando] = useState(() => !cacheInicial);
   const [profesionales, setProfesionales] = useState(() => cacheInicial?.profesionales ?? []);
@@ -65,6 +65,7 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
   const onErrorRef = useRef(onError);
   const onCategoriasActualizadasRef = useRef(onCategoriasActualizadas);
   const onPublicacionesActualizadasRef = useRef(onPublicacionesActualizadas);
+  const onPlanesActualizadasRef = useRef(onPlanesActualizados);
   const setColectivos = useCallback((valor) => {
     actualizarColectivos((actuales) => normalizarColectivos(
       typeof valor === 'function' ? valor(actuales) : valor
@@ -83,7 +84,8 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
   useEffect(() => {
     onCategoriasActualizadasRef.current = onCategoriasActualizadas;
     onPublicacionesActualizadasRef.current = onPublicacionesActualizadas;
-  }, [onCategoriasActualizadas, onPublicacionesActualizadas]);
+    onPlanesActualizadasRef.current = onPlanesActualizados;
+  }, [onCategoriasActualizadas, onPublicacionesActualizadas, onPlanesActualizados]);
 
   useEffect(() => {
     async function cargarTodo() {
@@ -166,6 +168,9 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
           setClasificados(lista);
           actualizarCache({ clasificados: lista });
           onPublicacionesActualizadasRef.current?.(tipo);
+        } else if (tipo === 'PLANES') {
+          const planesActualizados = await api.obtenerPlanes();
+          onPlanesActualizadasRef.current?.(planesActualizados);
         }
       } catch (error) {
         console.error(`Error actualizando ${tipo} desde WebSocket:`, error);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Briefcase, Download, LogOut, MoreVertical, Pencil, Share, Shield, Smartphone, Tag, Trash2 } from 'lucide-react';
+import { Briefcase, ChevronRight, Download, LogOut, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
@@ -235,13 +235,22 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
       </div>
 
       {!usuario.esAdmin && (
-        <div className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 shadow-sm">
-          <p className="text-sm font-medium text-slate-900">¿Querés aparecer primero y sumar botón de WhatsApp?</p>
-          <button type="button" onClick={onMejorarPremium}
-                  className="mt-1 text-sm font-semibold text-blue-600 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-            Mejorar a Premium →
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onMejorarPremium}
+          className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+            <Sparkles size={19} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-slate-900">Destacá tu servicio o comercio</span>
+            <span className="mt-0.5 block text-xs leading-5 text-slate-500">
+              Aparecé primero en tu rubro o anunciá en el inicio.
+            </span>
+          </span>
+          <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-400" />
+        </button>
       )}
     </section>
   );
@@ -310,6 +319,22 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, onLo
             Red Trejo nunca te pedirá contraseñas ni datos bancarios. Si ya figurás en el directorio y querés administrar tu perfil, pedile al administrador que vincule tu Gmail para tomar el control al instante.
           </p>
         </aside>
+        <button
+          type="button"
+          onClick={onMejorarPremium}
+          className="mt-4 flex w-full max-w-sm items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+            <Sparkles size={19} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-slate-900">Destacá tu servicio o comercio</span>
+            <span className="mt-0.5 block text-xs leading-5 text-slate-500">
+              Conocé los planes para aparecer primero en Trejo.
+            </span>
+          </span>
+          <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-400" />
+        </button>
         <div className="mt-6 w-full max-w-sm">
           <OfertaInstalacion instalacion={instalacion} />
         </div>

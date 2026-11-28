@@ -22,6 +22,7 @@ import useHistorialNavegacion from '../hooks/useHistorialNavegacion';
 import VistaPerfil from '../components/perfil/VistaPerfil';
 import PanelAdmin from '../components/admin/PanelAdmin';
 import { FormularioServicio, FormularioProducto } from '../components/servicios/FormulariosPublicacion';
+import ModalPlanes from '../components/pueblo/ModalPlanes';
 
 const esProfesionalDestacado = (profesional) => (
   profesional?.verificado === true || profesional?.plan === 'premium'
@@ -40,6 +41,16 @@ export default function Home() {
   const [tabActivo, setTabActivo] = useState('servicios');
   const [vistaActual, setVistaActual] = useState(null);
   const [panel, setPanel] = useState(null);
+  const [planesAbierto, setPlanesAbierto] = useState(false);
+  const [planes, setPlanes] = useState({
+    whatsappVentas: '',
+    precioPremium: '15000',
+    mostrarPrecioPremium: true,
+    notaPremium: '',
+    precioPublicidad: '22000',
+    mostrarPrecioPublicidad: true,
+    notaPublicidad: '',
+  });
   const [publicarAbierto, setPublicarAbierto] = useState(false);
   const [avisoPerfil, setAvisoPerfil] = useState('');
   const [toast, setToast] = useState('');
@@ -93,6 +104,11 @@ export default function Home() {
     onError: () => setToast('No se pudo conectar con el servidor Java'),
     onCategoriasActualizadas: recibirCategoriasActualizadas,
     onPublicacionesActualizadas: recibirPublicacionesActualizadas,
+    onPlanesActualizadas: (data) => {
+      if (data && typeof data === 'object') {
+        setPlanes((actual) => ({ ...actual, ...data }));
+      }
+    },
   });
   const [filtros, setFiltros] = useState({
     servicios: { categoria: null, busqueda: '' },
@@ -122,6 +138,20 @@ export default function Home() {
       });
     return () => { vigente = false; };
   }, [recibirCategoriasActualizadas]);
+
+  useEffect(() => {
+    let vigente = true;
+    api.obtenerPlanes()
+      .then((data) => {
+        if (vigente && data && typeof data === 'object') {
+          setPlanes((actual) => ({ ...actual, ...data }));
+        }
+      })
+      .catch((error) => {
+        console.error('Error cargando planes comerciales:', error);
+      });
+    return () => { vigente = false; };
+  }, []);
 
   useEffect(() => {
     let vigente = true;
@@ -1068,6 +1098,18 @@ export default function Home() {
       'Publicación eliminada'
     );
 
+  const guardarPlanes = async (datos) => {
+    try {
+      const guardados = await api.actualizarPlanesAdmin(datos);
+      setPlanes((actual) => ({ ...actual, ...guardados }));
+      setToast('Configuración comercial guardada');
+      return true;
+    } catch (error) {
+      setToast(error.message || 'No se pudieron guardar los planes');
+      return false;
+    }
+  };
+
   const accionesAdmin = {
     estaProcesando,
     alternarActivo, alternarPremium, eliminar: eliminarPublicacion,
@@ -1090,6 +1132,7 @@ export default function Home() {
     suspender: alternarSuspension, eliminarResena,
     alternarPatrocinio, guardarPatrocinio,
     guardarFarmacia, guardarColectivos, guardarSos,
+    guardarPlanes,
     guardarCategoria, reordenarCategorias, eliminarCategoria,
     renombrarSubcategoria, convertirSubcategoria, quitarSubcategoria,
     obtenerContenidoCategoria: (id) => api.obtenerContenidoCategoriaAdmin(id),
@@ -1098,6 +1141,7 @@ export default function Home() {
   };
   const datosAdmin = {
     usuarios, profesionales, clasificados, patrocinios, registros, farmacia, colectivos, emergencias,
+    planes,
     categorias: categoriasAdmin,
     hoy: hoyLocal(), nombreCategoria: (slug) => (
       seccionesCatalogo.servicios.porSlug[slug]?.nombre
@@ -1211,11 +1255,20 @@ export default function Home() {
                        onLogin={iniciarSesion} onLogout={cerrarSesion}
                        onEditar={editarPublicacion} onEliminar={eliminarPublicacion} onAlternar={alternarActivo}
                        estaProcesando={estaProcesando}
-                       onMejorarPremium={() => setToast('Los planes Premium estarán disponibles pronto')}
+                       onMejorarPremium={() => setPlanesAbierto(true)}
                        onAbrirAdmin={usuario?.esAdmin ? abrirAdmin : undefined} />
         ) : (
           <>
             <CarruselPatrocinios banners={patrociniosVisibles} onAbrir={(b) => abrir('publicidad', b.id)} />
+            <div className="flex justify-end px-4 pt-1.5">
+              <button
+                type="button"
+                onClick={() => setPlanesAbierto(true)}
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-rose-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+              >
+                Anunciá tu comercio · <span className="font-semibold text-slate-700 hover:text-rose-600">Ver planes</span>
+              </button>
+            </div>
             <Buscador valor={busqueda} onCambio={cambiarBusqueda} placeholder={seccion.placeholder} />
             <GrillaPopulares populares={seccion.populares} seleccionada={categoriaSel}
                              onSeleccionar={seleccionar} onVerTodas={() => abrir('categorias')} />
@@ -1313,6 +1366,9 @@ export default function Home() {
               Icono={Siren} tono="rose" onCerrar={() => setPanel(null)}>
           <SosContenido emergencias={emergencias} />
         </Hoja>
+      )}
+      {planesAbierto && (
+        <ModalPlanes planes={planes} onCerrar={() => setPlanesAbierto(false)} />
       )}
     </div>
   );
