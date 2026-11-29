@@ -61,6 +61,9 @@ public class PlanesService {
         boolean mostrarPublicidad = leerBooleano(body.get("mostrarPrecioPublicidad"), true);
         String notaPublicidad = limpiarTexto(body.get("notaPublicidad"), "", 255);
 
+        boolean mostrarColectivos = leerBooleano(body.get("mostrarColectivos"), true);
+        boolean mostrarSos = leerBooleano(body.get("mostrarSos"), true);
+
         config.setWhatsappVentas(whatsapp);
         config.setPrecioPremium(precioPremium);
         config.setMostrarPrecioPremium(mostrarPremium);
@@ -68,6 +71,8 @@ public class PlanesService {
         config.setPrecioPublicidad(precioPublicidad);
         config.setMostrarPrecioPublicidad(mostrarPublicidad);
         config.setNotaPublicidad(notaPublicidad);
+        config.setMostrarColectivos(mostrarColectivos);
+        config.setMostrarSos(mostrarSos);
 
         ConfiguracionComercial guardada = configuracionRepository.save(config);
         registroRepository.save(new RegistroActividad("Configuración de planes comerciales actualizada"));

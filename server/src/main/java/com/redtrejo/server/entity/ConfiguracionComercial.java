@@ -38,4 +38,10 @@ public class ConfiguracionComercial {
     @Column(name = "nota_publicidad", length = 255, nullable = false)
     private String notaPublicidad = "";
 
+    @Column(name = "mostrar_colectivos", nullable = false)
+    private Boolean mostrarColectivos = true;
+
+    @Column(name = "mostrar_sos", nullable = false)
+    private Boolean mostrarSos = true;
+
 }

@@ -50,7 +50,9 @@ export default function Home() {
     precioPublicidad: '22000',
     mostrarPrecioPublicidad: true,
     notaPublicidad: '',
-  });
+    mostrarColectivos: true,
+    mostrarSos: true,
+});
   const [publicarAbierto, setPublicarAbierto] = useState(false);
   const [avisoPerfil, setAvisoPerfil] = useState('');
   const [toast, setToast] = useState('');
@@ -124,6 +126,7 @@ export default function Home() {
   const scrollGuardado = useRef(0);
   const scrollAdmin = useRef(0);
   const enlaceDirectoProcesado = useRef(false);
+  const toqueTabInicio = useRef(null);
 
   useEffect(() => {
     let vigente = true;
@@ -1185,11 +1188,48 @@ export default function Home() {
     <TarjetaProfesional profesional={conCategoria('servicios', item, seccionesCatalogo)} onAbrir={(p) => abrir('profesional', p.id)} />
   );
 
+  const TABS_DESLIZABLES = ['servicios', 'clasificados', 'perfil'];
+
+  const alIniciarToqueTab = (e) => {
+    if (enOtraVista || publicarAbierto || panel || planesAbierto || e.touches.length !== 1) {
+      toqueTabInicio.current = null;
+      return;
+    }
+    if (e.target instanceof Element && e.target.closest('input, textarea, select, .overflow-x-auto, [data-sin-swipe]')) {
+      toqueTabInicio.current = null;
+      return;
+    }
+    toqueTabInicio.current = {
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+    };
+  };
+
+  const alTerminarToqueTab = (e) => {
+    const inicio = toqueTabInicio.current;
+    toqueTabInicio.current = null;
+    if (!inicio || e.changedTouches.length !== 1) return;
+
+    const dx = e.changedTouches[0].clientX - inicio.x;
+    const dy = e.changedTouches[0].clientY - inicio.y;
+    if (Math.abs(dx) < 65 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+
+    const indiceActual = TABS_DESLIZABLES.indexOf(tabActivo);
+    if (indiceActual < 0) return;
+    const siguienteIndice = dx < 0 ? indiceActual + 1 : indiceActual - 1;
+    if (siguienteIndice >= 0 && siguienteIndice < TABS_DESLIZABLES.length) {
+      cambiarTab(TABS_DESLIZABLES[siguienteIndice]);
+    }
+  };
+
   return (
-    <div className={`fondo-principal min-h-screen text-slate-900 ${
-      tabActivo === 'servicios' ? 'fondo-servicios'
-        : tabActivo === 'clasificados' ? 'fondo-clasificados' : ''
-    }`}>
+    <div
+        onTouchStart={alIniciarToqueTab}
+        onTouchEnd={alTerminarToqueTab}
+        className={`fondo-principal min-h-screen text-slate-900 ${
+          tabActivo === 'servicios' ? 'fondo-servicios' : tabActivo === 'clasificados' ? 'fondo-clasificados' : ''
+        }`}
+      >
 
       <header className="fixed top-0 z-50 w-full border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:sticky">
         <div className="mx-auto flex h-16 max-w-md items-center justify-between gap-2 px-3 sm:px-4 md:max-w-6xl md:px-6">
@@ -1219,23 +1259,31 @@ export default function Home() {
                     className="hidden items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-rose-600/25 transition hover:bg-rose-700 md:inline-flex">
               <span aria-hidden className="text-lg leading-none">+</span> Publicar
             </button>
-            <button type="button" onClick={() => setPanel('colectivos')} aria-label="Horarios de colectivos"
-                    className="hidden h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 md:grid">
-              <Bus size={19} aria-hidden />
-            </button>
-            <button type="button" onClick={() => setPanel('sos')} aria-label="Teléfonos de emergencia"
-                    className="hidden h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 md:grid">
-              <Siren size={19} aria-hidden />
-            </button>
-            <div className="flex shrink-0 items-center gap-2 md:hidden">
+            {planes.mostrarColectivos !== false && (
               <button type="button" onClick={() => setPanel('colectivos')} aria-label="Horarios de colectivos"
-                      className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                      className="hidden h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 md:grid">
                 <Bus size={19} aria-hidden />
               </button>
+            )}
+            {planes.mostrarSos !== false && (
               <button type="button" onClick={() => setPanel('sos')} aria-label="Teléfonos de emergencia"
-                      className="grid h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+                      className="hidden h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 md:grid">
                 <Siren size={19} aria-hidden />
               </button>
+            )}
+            <div className="flex shrink-0 items-center gap-2 md:hidden">
+              {planes.mostrarColectivos !== false && (
+                <button type="button" onClick={() => setPanel('colectivos')} aria-label="Horarios de colectivos"
+                        className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200/80 bg-slate-100/90 text-slate-700 transition hover:bg-slate-200/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  <Bus size={19} aria-hidden />
+                </button>
+              )}
+              {planes.mostrarSos !== false && (
+                <button type="button" onClick={() => setPanel('sos')} aria-label="Teléfonos de emergencia"
+                        className="grid h-10 w-10 place-items-center rounded-xl border border-rose-200/80 bg-rose-50/90 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600">
+                  <Siren size={19} aria-hidden />
+                </button>
+              )}
             </div>
           </div>
         </div>

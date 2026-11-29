@@ -496,8 +496,51 @@ function FormSos({ emergencias, onGuardar }) {
 }
 
 function SeccionPueblo({ datos, acciones }) {
+  const [guardandoBotones, setGuardandoBotones] = useState(false);
+  const mostrarColectivos = datos.planes?.mostrarColectivos !== false;
+  const mostrarSos = datos.planes?.mostrarSos !== false;
+
+  const alternarBoton = async (campo, valorActual) => {
+    if (guardandoBotones || !acciones?.guardarPlanes) return;
+    setGuardandoBotones(true);
+    try {
+      await acciones.guardarPlanes({
+        ...(datos.planes ?? {}),
+        [campo]: !valorActual,
+      });
+    } finally {
+      setGuardandoBotones(false);
+    }
+  };
+
   return (
     <>
+      <TarjetaPueblo
+        titulo="Botones en la barra superior"
+        ayuda="Activá o desactivá los accesos directos que ven los vecinos arriba."
+      >
+        <div className="space-y-3">
+          <FilaInterruptor
+            titulo="Horarios de colectivos"
+            subtitulo={mostrarColectivos ? 'Visible en la pantalla principal' : 'Oculto en la pantalla principal'}
+            activo={mostrarColectivos}
+            procesando={guardandoBotones}
+            onCambio={() => alternarBoton('mostrarColectivos', mostrarColectivos)}
+            etiqueta="Mostrar botón de horarios de colectivos"
+          />
+          <div className="border-t border-gray-100 pt-3">
+            <FilaInterruptor
+              titulo="Teléfonos de emergencia (S.O.S.)"
+              subtitulo={mostrarSos ? 'Visible en la pantalla principal' : 'Oculto en la pantalla principal'}
+              activo={mostrarSos}
+              procesando={guardandoBotones}
+              onCambio={() => alternarBoton('mostrarSos', mostrarSos)}
+              etiqueta="Mostrar botón de teléfonos S.O.S."
+            />
+          </div>
+        </div>
+      </TarjetaPueblo>
+
       <FormFarmacia farmacia={datos.farmacia} onGuardar={acciones.guardarFarmacia} />
       <FormColectivos colectivos={datos.colectivos} onGuardar={acciones.guardarColectivos} />
       <FormSos emergencias={datos.emergencias} onGuardar={acciones.guardarSos} />
@@ -528,6 +571,7 @@ const guardar = async () => {
  setGuardando(true);
  try {
    await onGuardar({
+     ...(planes ?? {}),
      ...v,
      whatsappVentas: telefonoLimpio,
      precioPremium: String(v.precioPremium ?? '').trim() || '15000',
@@ -812,50 +856,220 @@ function ModalVincularGmail({ usuario, onCerrar, onGuardar }) {
   );
 }
 
-function AsociarPublicacion({ clase, id, titulo, acciones }) {
+function AsociarPublicacion({ clase, id, titulo, usuarios = [], acciones }) {
   const [abierto, setAbierto] = useState(false);
+  const [modo, setModo] = useState('existente');
+  const [busqueda, setBusqueda] = useState('');
+  const [usuarioIdSel, setUsuarioIdSel] = useState(null);
   const [email, setEmail] = useState('');
   const [nombre, setNombre] = useState('');
   const clave = `asignar-${clase}-${id}`;
 
+  const listaUsuarios = Array.isArray(usuarios) ? usuarios : [];
+  const termino = sinTildes(busqueda).trim();
+  const filtrados = listaUsuarios.filter((u) => {
+    if (!termino) return true;
+    return sinTildes(`${u.nombre} ${u.email}`).includes(termino);
+  });
+  const elegido = listaUsuarios.find((u) => u.id === usuarioIdSel) ?? null;
+
+  const abrirModal = () => {
+    setModo(listaUsuarios.length > 0 ? 'existente' : 'nuevo');
+    setBusqueda('');
+    setUsuarioIdSel(null);
+    setEmail('');
+    setNombre('');
+    setAbierto(true);
+  };
+
   const enviar = async (event) => {
     event.preventDefault();
-    const ok = await acciones.asignarPublicacion(clase, id, { email: email.trim(), nombre: nombre.trim() });
+    if (modo === 'existente') {
+      if (!elegido) return;
+      const ok = await acciones.asignarPublicacion(clase, id, {
+        email: elegido.email,
+        nombre: elegido.nombre,
+      });
+      if (ok) setAbierto(false);
+      return;
+    }
+
+    const nombreLimpio = nombre.trim();
+    const emailLimpio = email.trim();
+    if (!nombreLimpio && !emailLimpio) return;
+
+    if (!emailLimpio) {
+      const creado = await acciones.crearCuenta({ nombre: nombreLimpio, email: '' }, false);
+      if (!creado) return;
+      const ok = await acciones.asignarPublicacion(clase, id, {
+        email: creado.email,
+        nombre: creado.nombre,
+      });
+      if (ok) setAbierto(false);
+      return;
+    }
+
+    const ok = await acciones.asignarPublicacion(clase, id, {
+      email: emailLimpio,
+      nombre: nombreLimpio,
+    });
     if (ok) setAbierto(false);
   };
 
   return (
     <>
-      <button type="button" onClick={() => setAbierto(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700">
-        <Mail size={14} aria-hidden /> Asociar a Gmail
+      <button
+        type="button"
+        onClick={abrirModal}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+      >
+        <Mail size={14} aria-hidden /> Asociar a usuario
       </button>
+
       {abierto && (
-        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAbierto(false); }}
-             className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm">
-          <form role="dialog" aria-modal="true" aria-labelledby={`asociar-${clase}-${id}`} onSubmit={enviar}
-                className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
+        <div
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setAbierto(false); }}
+          className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/40 p-4 backdrop-blur-sm"
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`asociar-${clase}-${id}`}
+            onSubmit={enviar}
+            className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl"
+          >
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h2 id={`asociar-${clase}-${id}`} className="font-bold text-slate-900">Asociar publicación</h2>
                 <p className="mt-1 truncate text-sm text-slate-500">{titulo}</p>
               </div>
-              <button type="button" onClick={() => setAbierto(false)} aria-label="Cerrar"
-                      className="grid h-9 w-9 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"><X size={18} aria-hidden /></button>
+              <button
+                type="button"
+                onClick={() => setAbierto(false)}
+                aria-label="Cerrar"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"
+              >
+                <X size={18} aria-hidden />
+              </button>
             </div>
-            <CampoAdmin id={`asociar-email-${clase}-${id}`} etiqueta="Gmail del dueño">
-              <input id={`asociar-email-${clase}-${id}`} type="email" autoFocus required value={email}
-                     onChange={(event) => setEmail(event.target.value)} className={entradaForm} placeholder="persona@gmail.com" />
-            </CampoAdmin>
-            <CampoAdmin id={`asociar-nombre-${clase}-${id}`} etiqueta="Nombre (si la cuenta aún no existe)">
-              <input id={`asociar-nombre-${clase}-${id}`} maxLength={120} value={nombre}
-                     onChange={(event) => setNombre(event.target.value)} className={entradaForm} placeholder="Nombre y apellido" />
-            </CampoAdmin>
+
+            <div role="tablist" className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modo === 'existente'}
+                onClick={() => setModo('existente')}
+                className={`rounded-lg py-2 text-xs font-semibold transition ${
+                  modo === 'existente' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Usuario existente ({listaUsuarios.length})
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={modo === 'nuevo'}
+                onClick={() => setModo('nuevo')}
+                className={`rounded-lg py-2 text-xs font-semibold transition ${
+                  modo === 'nuevo' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                + Nuevo usuario
+              </button>
+            </div>
+
+            {modo === 'existente' ? (
+              <div className="space-y-2.5">
+                <input
+                  type="text"
+                  value={busqueda}
+                  onChange={(e) => setBusqueda(e.target.value)}
+                  placeholder="Buscar por nombre o Gmail..."
+                  aria-label="Buscar usuario existente"
+                  className={entradaForm}
+                />
+                {filtrados.length > 0 ? (
+                  <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+                    {filtrados.map((u) => {
+                      const seleccionado = u.id === usuarioIdSel;
+                      const sinGmail = u.email?.toLowerCase().endsWith('@redtrejo.local');
+                      return (
+                        <li key={u.id}>
+                          <button
+                            type="button"
+                            onClick={() => setUsuarioIdSel(u.id)}
+                            className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition ${
+                              seleccionado
+                                ? 'border-rose-600 bg-rose-50/70 ring-1 ring-rose-600/20'
+                                : 'border-slate-200 bg-white hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-slate-900">{u.nombre}</p>
+                              <p className="truncate text-xs text-slate-500">
+                                {sinGmail ? 'Cuenta gestionada (sin Gmail)' : u.email}
+                              </p>
+                            </div>
+                            {seleccionado && (
+                              <span className="shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Elegido
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+                    <p>No encontramos usuarios con ese filtro.</p>
+                    <button
+                      type="button"
+                      onClick={() => { setNombre(busqueda.trim()); setModo('nuevo'); }}
+                      className="mt-2 font-semibold text-rose-600 hover:underline"
+                    >
+                      + Crear «{busqueda.trim() || 'nuevo usuario'}»
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <CampoAdmin id={`asociar-nombre-${clase}-${id}`} etiqueta="Nombre y apellido *">
+                  <input
+                    id={`asociar-nombre-${clase}-${id}`}
+                    maxLength={120}
+                    required
+                    autoFocus
+                    value={nombre}
+                    onChange={(event) => setNombre(event.target.value)}
+                    className={entradaForm}
+                    placeholder="Ej. Juan Pérez"
+                  />
+                </CampoAdmin>
+                <CampoAdmin id={`asociar-email-${clase}-${id}`} etiqueta="Gmail (opcional, podés vincularlo después)">
+                  <input
+                    id={`asociar-email-${clase}-${id}`}
+                    type="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className={entradaForm}
+                    placeholder="persona@gmail.com"
+                  />
+                </CampoAdmin>
+              </div>
+            )}
+
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
               <button type="button" onClick={() => setAbierto(false)} className={botonSecundario}>Cancelar</button>
-              <button type="submit" disabled={acciones.estaProcesando(clave)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white hover:bg-rose-700 disabled:opacity-50">
-                {acciones.estaProcesando(clave) && <Spinner />} Asociar
+              <button
+                type="submit"
+                disabled={acciones.estaProcesando(clave) || (modo === 'existente' ? !elegido : !nombre.trim())}
+                className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              >
+                {acciones.estaProcesando(clave) && <Spinner />}
+                {modo === 'existente' ? 'Asociar' : 'Crear y asociar'}
               </button>
             </div>
           </form>
@@ -907,7 +1121,7 @@ function SeccionResumen({ datos }) {
   );
 }
 
-function FilaServicio({ p, categoria, acciones }) {
+function FilaServicio({ p, categoria, usuarios, acciones }) {
   const [confirmando, setConfirmando] = useState(false);
   const activo = p.activo === true;
   const premium = p.plan === 'premium';
@@ -932,7 +1146,7 @@ function FilaServicio({ p, categoria, acciones }) {
       </div>
 
       <div className="mt-2">
-        <AsociarPublicacion clase="servicio" id={p.id} titulo={p.nombre} acciones={acciones} />
+        <AsociarPublicacion clase="servicio" id={p.id} titulo={p.nombre} usuarios={usuarios} acciones={acciones} />
       </div>
 
       {confirmando ? (
@@ -981,14 +1195,14 @@ function SeccionServicios({ datos, acciones, estado, onEstado }) {
       <BuscadorAdmin valor={estado.busqueda} onCambio={(busqueda) => onEstado({ busqueda })} placeholder="Buscar servicio, rubro o dueño" />
       <p className="text-sm text-slate-600">{lista.length} {lista.length === 1 ? 'servicio' : 'servicios'}</p>
       <ul className="space-y-2">
-        {lista.map((p) => <FilaServicio key={p.id} p={p} categoria={datos.nombreCategoria(p.categoriaSlug)} acciones={acciones} />)}
+        {lista.map((p) => <FilaServicio key={p.id} p={p} categoria={datos.nombreCategoria(p.categoriaSlug)} usuarios={datos.usuarios} acciones={acciones} />)}
       </ul>
       {lista.length === 0 && <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-slate-600">No hay servicios con esa búsqueda.</p>}
     </>
   );
 }
 
-function FilaProductoAdmin({ producto, acciones }) {
+function FilaProductoAdmin({ producto, usuarios, acciones }) {
   const [confirmando, setConfirmando] = useState(false);
   const activo = producto.activo === true;
   const procesando = acciones.estaProcesando(`activo-producto-${producto.id}`);
@@ -1013,7 +1227,7 @@ function FilaProductoAdmin({ producto, acciones }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-        <AsociarPublicacion clase="producto" id={producto.id} titulo={producto.titulo} acciones={acciones} />
+        <AsociarPublicacion clase="producto" id={producto.id} titulo={producto.titulo} usuarios={usuarios} acciones={acciones} />
         <Interruptor activo={activo} procesando={procesando} onCambio={() => acciones.alternarActivo('producto', producto.id)}
                      etiqueta={`${activo ? 'Pausar' : 'Activar'} ${producto.titulo}`} />
       </div>
@@ -1053,7 +1267,7 @@ function SeccionClasificados({ datos, acciones, estado, onEstado }) {
       <BuscadorAdmin valor={estado.busqueda} onCambio={(busqueda) => onEstado({ busqueda })} placeholder="Buscar producto, categoría o dueño" />
       {lista.length ? (
         <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          {lista.map((producto) => <FilaProductoAdmin key={producto.id} producto={producto} acciones={acciones} />)}
+          {lista.map((producto) => <FilaProductoAdmin key={producto.id} producto={producto} usuarios={datos.usuarios} acciones={acciones} />)}
         </ul>
       ) : (
         <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-500">No hay publicaciones con esa búsqueda.</p>
@@ -1185,7 +1399,7 @@ function DetalleUsuario({ usuario, publicaciones, datos, acciones, onVolver }) {
         ) : (
           <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {filas.map((f) => (
-              <FilaPublicacionPerfil key={`${f.clase}-${f.id}`} fila={f} acciones={acciones} />
+              <FilaPublicacionPerfil key={`${f.clase}-${f.id}`} fila={f} usuarios={datos.usuarios} acciones={acciones} />
             ))}
           </ul>
         )}
@@ -1194,7 +1408,7 @@ function DetalleUsuario({ usuario, publicaciones, datos, acciones, onVolver }) {
   );
 }
 
-function FilaPublicacionPerfil({ fila, acciones }) {
+function FilaPublicacionPerfil({ fila, usuarios, acciones }) {
   const [confirmando, setConfirmando] = useState(false);
   const servicio = fila.clase === 'servicio';
   return (
@@ -1225,7 +1439,7 @@ function FilaPublicacionPerfil({ fila, acciones }) {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <AsociarPublicacion clase={fila.clase} id={fila.id} titulo={fila.titulo} acciones={acciones} />
+          <AsociarPublicacion clase={fila.clase} id={fila.id} titulo={fila.titulo} usuarios={usuarios} acciones={acciones} />
           <button type="button" onClick={() => setConfirmando((actual) => !actual)} aria-label={`Eliminar ${fila.titulo}`}
                   className="grid h-9 w-9 place-items-center rounded-lg text-rose-600 hover:bg-rose-50"><Trash2 size={17} aria-hidden /></button>
         </div>
