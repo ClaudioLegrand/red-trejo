@@ -2,14 +2,17 @@ package com.redtrejo.server.service;
 
 import com.redtrejo.server.dto.ClasificadoDto;
 import com.redtrejo.server.dto.ClasificadoRequest;
+import com.redtrejo.server.dto.ClasificadoVarianteDto;
 import com.redtrejo.server.entity.Categoria;
 import com.redtrejo.server.entity.Clasificado;
 import com.redtrejo.server.entity.ClasificadoFoto;
+import com.redtrejo.server.entity.ClasificadoVariante;
 import com.redtrejo.server.entity.Usuario;
+import com.redtrejo.server.event.RecursoActualizadoEvent;
 import com.redtrejo.server.repository.ClasificadoFotoRepository;
 import com.redtrejo.server.repository.ClasificadoRepository;
+import com.redtrejo.server.repository.ClasificadoVarianteRepository;
 import com.redtrejo.server.repository.UsuarioRepository;
-import com.redtrejo.server.event.RecursoActualizadoEvent;
 
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -31,6 +34,7 @@ public class ClasificadoService {
 
     private final ClasificadoRepository clasificadoRepository;
     private final ClasificadoFotoRepository fotoRepository;
+    private final ClasificadoVarianteRepository varianteRepository;
     private final CategoriaService categoriaService;
     private final UsuarioRepository usuarioRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -38,12 +42,14 @@ public class ClasificadoService {
     public ClasificadoService(
             ClasificadoRepository clasificadoRepository,
             ClasificadoFotoRepository fotoRepository,
+            ClasificadoVarianteRepository varianteRepository,
             CategoriaService categoriaService,
             UsuarioRepository usuarioRepository,
             ApplicationEventPublisher eventPublisher
     ) {
         this.clasificadoRepository = clasificadoRepository;
         this.fotoRepository = fotoRepository;
+        this.varianteRepository = varianteRepository;
         this.categoriaService = categoriaService;
         this.usuarioRepository = usuarioRepository;
         this.eventPublisher = eventPublisher;
@@ -60,8 +66,22 @@ public class ClasificadoService {
                         Collectors.mapping(ClasificadoFoto::getUrl, Collectors.toList())
                 ));
 
+        Map<Integer, List<ClasificadoVarianteDto>> variantesPorClas = varianteRepository.findAllByOrderByOrdenAsc()
+                .stream()
+                .collect(Collectors.groupingBy(
+                        v -> v.getClasificado().getId(),
+                        Collectors.mapping(
+                                v -> new ClasificadoVarianteDto(v.getEtiqueta(), v.getPrecio()),
+                                Collectors.toList()
+                        )
+                ));
+
         return lista.stream()
-                .map(c -> mapearDto(c, fotosPorClas.getOrDefault(c.getId(), List.of())))
+                .map(c -> mapearDto(
+                        c,
+                        fotosPorClas.getOrDefault(c.getId(), List.of()),
+                        variantesPorClas.getOrDefault(c.getId(), List.of())
+                ))
                 .toList();
     }
 
@@ -80,8 +100,9 @@ public class ClasificadoService {
 
         Clasificado guardado = clasificadoRepository.save(c);
         List<String> fotos = guardarFotos(guardado, req.fotos());
+        List<ClasificadoVarianteDto> variantes = guardarVariantes(guardado, req.variantes());
         publicarCambio();
-        return mapearDto(guardado, fotos);
+        return mapearDto(guardado, fotos, variantes);
     }
 
     @Transactional
@@ -102,8 +123,9 @@ public class ClasificadoService {
 
         Clasificado guardado = clasificadoRepository.save(c);
         List<String> fotos = guardarFotos(guardado, req.fotos());
+        List<ClasificadoVarianteDto> variantes = guardarVariantes(guardado, req.variantes());
         publicarCambio();
-        return mapearDto(guardado, fotos);
+        return mapearDto(guardado, fotos, variantes);
     }
 
     @Transactional
@@ -164,7 +186,11 @@ public class ClasificadoService {
         }
     }
 
-    private ClasificadoDto mapearDto(Clasificado c, List<String> fotos) {
+    private ClasificadoDto mapearDto(
+            Clasificado c,
+            List<String> fotos,
+            List<ClasificadoVarianteDto> variantes
+    ) {
         return new ClasificadoDto(
                 c.getId(),
                 c.getCategoria().getSlug(),
@@ -182,7 +208,8 @@ public class ClasificadoService {
                 c.getUsuario().getEmail() != null
                         && c.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                 fotos.isEmpty() ? null : fotos.get(0),
-                fotos
+                fotos,
+                variantes
         );
     }
 
@@ -206,6 +233,37 @@ public class ClasificadoService {
             f.setUrl(url);
             f.setPosicion(pos++);
             fotoRepository.save(f);
+        }
+        return limpias;
+    }
+
+    private List<ClasificadoVarianteDto> guardarVariantes(Clasificado c, List<ClasificadoVarianteDto> items) {
+        if (items == null) {
+            return varianteRepository.findByClasificadoIdOrderByOrdenAsc(c.getId())
+                    .stream()
+                    .map(v -> new ClasificadoVarianteDto(v.getEtiqueta(), v.getPrecio()))
+                    .toList();
+        }
+        varianteRepository.deleteByClasificadoId(c.getId());
+        varianteRepository.flush();
+
+        List<ClasificadoVarianteDto> limpias = items.stream()
+                .filter(v -> v != null && v.etiqueta() != null && !v.etiqueta().isBlank())
+                .map(v -> new ClasificadoVarianteDto(
+                        v.etiqueta().trim(),
+                        (v.precio() != null && v.precio() > 0) ? v.precio() : null
+                ))
+                .limit(20)
+                .toList();
+
+        int orden = 1;
+        for (ClasificadoVarianteDto dto : limpias) {
+            ClasificadoVariante entidad = new ClasificadoVariante();
+            entidad.setClasificado(c);
+            entidad.setEtiqueta(dto.etiqueta());
+            entidad.setPrecio(dto.precio());
+            entidad.setOrden(orden++);
+            varianteRepository.save(entidad);
         }
         return limpias;
     }

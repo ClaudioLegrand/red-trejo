@@ -2,6 +2,7 @@ package com.redtrejo.server.service;
 
 import com.redtrejo.server.dto.PuebloResponse;
 import com.redtrejo.server.dto.ClasificadoDto;
+import com.redtrejo.server.dto.ClasificadoVarianteDto;
 import com.redtrejo.server.dto.ProfesionalDto;
 import com.redtrejo.server.entity.*;
 import com.redtrejo.server.repository.*;
@@ -16,7 +17,6 @@ import org.springframework.cache.annotation.CacheEvict;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.concurrent.atomic.AtomicLong;
@@ -41,6 +41,7 @@ public class AdminService {
     private final ColectivoRepository colectivoRepository;
     private final EmergenciaRepository emergenciaRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final ClasificadoVarianteRepository clasificadoVarianteRepository;
 
     public AdminService(
             UsuarioRepository usuarioRepository,
@@ -55,7 +56,8 @@ public class AdminService {
             TurnoFarmaciaRepository turnoFarmaciaRepository,
             ColectivoRepository colectivoRepository,
             EmergenciaRepository emergenciaRepository,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            ClasificadoVarianteRepository clasificadoVarianteRepository
     ) {
         this.usuarioRepository = usuarioRepository;
         this.profesionalRepository = profesionalRepository;
@@ -70,6 +72,7 @@ public class AdminService {
         this.colectivoRepository = colectivoRepository;
         this.emergenciaRepository = emergenciaRepository;
         this.eventPublisher = eventPublisher;
+        this.clasificadoVarianteRepository = clasificadoVarianteRepository;
     }
 
     public void registrar(String texto) {
@@ -121,6 +124,13 @@ public class AdminService {
                 .collect(Collectors.groupingBy(f -> f.getClasificado().getId(),
                         Collectors.mapping(ClasificadoFoto::getUrl, Collectors.toList())));
 
+        Map<Integer, List<ClasificadoVarianteDto>> variantesClas = clasificadoVarianteRepository.findAllByOrderByOrdenAsc().stream()
+                .collect(Collectors.groupingBy(v -> v.getClasificado().getId(),
+                        Collectors.mapping(
+                                v -> new ClasificadoVarianteDto(v.getEtiqueta(), v.getPrecio()),
+                                Collectors.toList()
+                        )));
+
         List<ClasificadoDto> clasificados = clasificadoRepository.findAllConRelaciones().stream()
                 .map(c -> {
                     List<String> fotos = fotosClas.getOrDefault(c.getId(), List.of());
@@ -132,7 +142,9 @@ public class AdminService {
                             c.getUsuario().getNombre(),
                             c.getUsuario().getId(),
                             esCuentaGestionada(c.getUsuario().getEmail()),
-                            fotos.isEmpty() ? null : fotos.get(0), fotos
+                            fotos.isEmpty() ? null : fotos.get(0),
+                            fotos,
+                            variantesClas.getOrDefault(c.getId(), List.of())
                     );
                 }).toList();
 

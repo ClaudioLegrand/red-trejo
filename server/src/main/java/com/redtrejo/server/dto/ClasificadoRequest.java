@@ -1,5 +1,6 @@
 package com.redtrejo.server.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.util.List;
 
@@ -13,5 +14,6 @@ public record ClasificadoRequest(
         @Size(max = 20) String whatsapp,
         Boolean activo,
         @Size(max = 5) List<String> fotos,
-        @Size(max = 60) String categoriaNombre
+        @Size(max = 60) String categoriaNombre,
+        @Valid @Size(max = 20) List<ClasificadoVarianteDto> variantes
 ) {}

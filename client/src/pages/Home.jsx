@@ -488,6 +488,7 @@ export default function Home() {
       whatsapp: v.telefono || null,
       activo: Boolean(v.activo),
       fotos: Array.isArray(v.fotos) ? v.fotos : [],
+      variantes: Array.isArray(v.variantes) ? v.variantes : [],
     };
     try {
       const guardado = id != null
@@ -509,6 +510,7 @@ export default function Home() {
         propietarioId: asignacion?.vendedorId ?? guardado.vendedorId,
         imagen: v.fotos[0] || guardado.imagen,
         fotos: v.fotos.length ? v.fotos : guardado.fotos ?? [],
+        variantes: Array.isArray(guardado.variantes) ? guardado.variantes : payload.variantes,
       };
 
       if (id != null) setClasificados((l) => l.some((c) => c.id === id)

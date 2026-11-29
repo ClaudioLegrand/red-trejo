@@ -115,6 +115,9 @@ export default function DetalleClasificado({ datos, onVolver }) {
   const indiceActivo = Math.max(0, imagenes.indexOf(fotoActiva));
   const imagenPrincipal = imagenes[indiceActivo];
   const linkWa = linkWhatsApp(datos.whatsapp, `Hola, vi tu publicación "${nombre}" en Red Trejo y me interesa.`);
+  const variantes = Array.isArray(datos.variantes)
+    ? datos.variantes.filter((v) => v && typeof v.etiqueta === 'string' && v.etiqueta.trim() !== '')
+    : [];
 
   const descartarImagen = (url) => {
     const actuales = imagenesActuales.current;
@@ -275,6 +278,25 @@ export default function DetalleClasificado({ datos, onVolver }) {
               </div>
             )}
           </div>
+
+            {variantes.length > 0 && (
+              <section aria-labelledby="titulo-variantes" className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">
+                <h2 id="titulo-variantes" className="mb-2.5 text-sm font-semibold text-slate-800">
+                  Opciones disponibles
+                </h2>
+
+                <ul className="divide-y divide-slate-200/70 rounded-xl border border-slate-200/80 bg-white px-3.5">
+                  {variantes.map((v, idx) => (
+                    <li key={`${v.etiqueta}-${idx}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                      <span className="font-medium text-slate-700">{v.etiqueta}</span>
+                      <span className="shrink-0 font-bold tabular-nums text-slate-900">
+                        {formatearPrecio(v.precio ?? datos.precio)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
           {datos.descripcion && (
             <section className="mt-5 rounded-2xl border border-slate-200/80 bg-slate-50/90 p-4">

@@ -1,6 +1,7 @@
 package com.redtrejo.server.controller;
 
 import com.redtrejo.server.dto.ClasificadoDto;
+import com.redtrejo.server.dto.ClasificadoVarianteDto;
 import com.redtrejo.server.dto.ProfesionalDto;
 import com.redtrejo.server.entity.Clasificado;
 import com.redtrejo.server.entity.ClasificadoFoto;
@@ -8,6 +9,7 @@ import com.redtrejo.server.entity.Profesional;
 import com.redtrejo.server.entity.ProfesionalFoto;
 import com.redtrejo.server.repository.ClasificadoFotoRepository;
 import com.redtrejo.server.repository.ClasificadoRepository;
+import com.redtrejo.server.repository.ClasificadoVarianteRepository;
 import com.redtrejo.server.repository.ProfesionalFotoRepository;
 import com.redtrejo.server.repository.ProfesionalRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,17 +33,20 @@ public class PerfilController {
     private final ProfesionalFotoRepository profesionalFotoRepository;
     private final ClasificadoRepository clasificadoRepository;
     private final ClasificadoFotoRepository clasificadoFotoRepository;
+    private final ClasificadoVarianteRepository clasificadoVarianteRepository;
 
     public PerfilController(
             ProfesionalRepository profesionalRepository,
             ProfesionalFotoRepository profesionalFotoRepository,
             ClasificadoRepository clasificadoRepository,
-            ClasificadoFotoRepository clasificadoFotoRepository
+            ClasificadoFotoRepository clasificadoFotoRepository,
+            ClasificadoVarianteRepository clasificadoVarianteRepository
     ) {
         this.profesionalRepository = profesionalRepository;
         this.profesionalFotoRepository = profesionalFotoRepository;
         this.clasificadoRepository = clasificadoRepository;
         this.clasificadoFotoRepository = clasificadoFotoRepository;
+        this.clasificadoVarianteRepository = clasificadoVarianteRepository;
     }
 
     @GetMapping
@@ -89,6 +94,16 @@ public class PerfilController {
                         foto -> foto.getClasificado().getId(),
                         Collectors.mapping(ClasificadoFoto::getUrl, Collectors.toList())
                 ));
+        Map<Integer, List<ClasificadoVarianteDto>> variantesClasificados = clasificadoVarianteRepository.findAllByOrderByOrdenAsc()
+                .stream()
+                .collect(Collectors.groupingBy(
+                        v -> v.getClasificado().getId(),
+                        Collectors.mapping(
+                                v -> new ClasificadoVarianteDto(v.getEtiqueta(), v.getPrecio()),
+                                Collectors.toList()
+                        )
+                ));
+
         List<ClasificadoDto> productos = clasificados.stream()
                 .map(clasificado -> {
                     List<String> fotos = fotosClasificados.getOrDefault(clasificado.getId(), List.of());
@@ -110,7 +125,8 @@ public class PerfilController {
                             clasificado.getUsuario().getEmail() != null
                                     && clasificado.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                             fotos.isEmpty() ? null : fotos.get(0),
-                            fotos
+                            fotos,
+                            variantesClasificados.getOrDefault(clasificado.getId(), List.of())
                     );
                 })
                 .toList();

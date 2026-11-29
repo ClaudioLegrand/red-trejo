@@ -4,12 +4,17 @@ import { SECCIONES } from '../../utils/catalogo';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import PortadaClasificado from './PortadaClasificado';
 
+function contarVariantes(variantesCrudas) {
+  if (!Array.isArray(variantesCrudas)) return 0;
+  return variantesCrudas.filter((v) => v && typeof v.etiqueta === 'string' && v.etiqueta.trim() !== '').length;
+}
+
 export default function TarjetaClasificado({ clasificado, onAbrir }) {
   if (!clasificado || typeof clasificado !== 'object') return null;
 
   const {
     id, titulo = 'Sin título', precio, estado, barrio, categoria, imagen,
-    fotos,
+    fotos, variantes,
   } = clasificado;
   const textoTitulo = separarRubroDelTitulo(titulo);
   const tituloVisible = textoTitulo.titulo || titulo;
@@ -17,6 +22,7 @@ export default function TarjetaClasificado({ clasificado, onAbrir }) {
   const portada = (Array.isArray(fotos) ? fotos.find(Boolean) : undefined) || imagen;
   const categoriaPersonalizada = Boolean(textoTitulo.rubro) || !SECCIONES.clasificados.porSlug[clasificado.categoriaSlug];
   const ubicacion = String(barrio ?? '').trim();
+  const cantidadVariantes = contarVariantes(variantes);
 
   return (
     <button type="button" onClick={() => onAbrir?.(clasificado)}
@@ -35,6 +41,13 @@ export default function TarjetaClasificado({ clasificado, onAbrir }) {
       <div className="space-y-0.5 p-3">
         <p className="text-xl font-bold leading-tight text-slate-900">{formatearPrecio(precio)}</p>
         <h3 className="line-clamp-2 text-sm leading-snug text-slate-800">{tituloVisible}</h3>
+        {cantidadVariantes > 0 && (
+          <p className="pt-0.5">
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+              {cantidadVariantes} {cantidadVariantes === 1 ? 'opción' : 'opciones'}
+            </span>
+          </p>
+        )}
         {categoriaVisible && (
           <p className="flex items-center gap-1 pt-0.5 text-xs text-slate-500">
             {categoriaPersonalizada && <Tag size={12} aria-hidden className="shrink-0" />}
@@ -50,5 +63,3 @@ export default function TarjetaClasificado({ clasificado, onAbrir }) {
     </button>
   );
 }
-
-/* ───────── Vista de Detalle ───────── */

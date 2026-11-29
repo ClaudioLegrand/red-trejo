@@ -753,6 +753,13 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const categoriaFormularioInicial = rubroInicial
     ? OTRA_CATEGORIA
     : categoriaInicialPredefinida ? categoriaInicial : '';
+  const variantesIniciales = Array.isArray(inicial?.variantes)
+    ? inicial.variantes.map((v) => ({
+        etiqueta: v?.etiqueta ?? '',
+        precio: v?.precio != null ? String(v.precio) : '',
+      }))
+    : [];
+
   const [titulo, setTitulo] = useState(tituloInicial.titulo);
   const [precio, setPrecio] = useState(inicial?.precio != null ? String(inicial.precio) : '');
   const [estado, setEstado] = useState(inicial?.estado ?? '');
@@ -762,6 +769,7 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const [telefono, setTelefono] = useState(inicial?.whatsapp ?? '');
   const [barrio, setBarrio] = useState(inicial?.barrio ?? '');
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 3));
+  const [variantes, setVariantes] = useState(variantesIniciales);
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
@@ -787,6 +795,7 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
     !estado && 'prd-estado',
     !categoriaOk && 'prd-categoria',
   ].filter(Boolean);
+
   const cambiarCategoria = (slug, nombrePersonalizado) => {
     setCategoria(slug);
     setCategoriaNombre(nombrePersonalizado);
@@ -794,6 +803,17 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const agregarFrase = (frase) => setDescripcion((actual) => (
     `${actual.trim()}${actual.trim() ? ' ' : ''}${frase}`.slice(0, 400)
   ));
+
+  const agregarVariante = () => {
+    if (variantes.length >= 20) return;
+    setVariantes((actual) => [...actual, { etiqueta: '', precio: '' }]);
+  };
+  const actualizarVariante = (indice, campo, valor) => {
+    setVariantes((actual) => actual.map((item, i) => (i === indice ? { ...item, [campo]: valor } : item)));
+  };
+  const quitarVariante = (indice) => {
+    setVariantes((actual) => actual.filter((_, i) => i !== indice));
+  };
 
   const guardar = async () => {
     if (guardando || subiendoFotos) return;
@@ -803,6 +823,14 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
       enfocarPrimerCampo(faltantes);
       return;
     }
+    const variantesLimpias = variantes
+      .map((v) => ({
+        etiqueta: String(v.etiqueta ?? '').trim(),
+        precio: v.precio !== '' && v.precio != null ? Number(v.precio) : null,
+      }))
+      .filter((v) => v.etiqueta.length > 0)
+      .slice(0, 20);
+
     setGuardando(true);
     setErrorGuardar('');
     try {
@@ -816,6 +844,7 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
         telefono: limpiarTelefono(telefono),
         barrio: barrio.trim(),
         fotos,
+        variantes: variantesLimpias,
         activo,
       });
     } catch {
@@ -845,6 +874,71 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
                    className={`${clasesEntrada(Boolean(errores.precio))} pl-8`} />
           </div>
         </Campo>
+
+        <div>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-sm font-semibold text-slate-900">
+              Opciones o variantes <span className="font-normal text-slate-500">(opcional)</span>
+            </span>
+            {variantes.length < 20 && (
+              <button
+                type="button"
+                onClick={agregarVariante}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
+              >
+                + Agregar opción
+              </button>
+            )}
+          </div>
+
+          {variantes.length === 0 ? (
+            <p className="text-xs text-slate-600">
+              Sumalas si tenés distintos colores, modelos o tamaños (con el mismo precio o distinto).
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {variantes.map((v, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={v.etiqueta}
+                    maxLength={100}
+                    onChange={(e) => actualizarVariante(idx, 'etiqueta', e.target.value)}
+                    placeholder="Ej: Negra / Flúo, Grande..."
+                    aria-label={`Nombre de opción ${idx + 1}`}
+                    className={`${entrada} min-w-0 flex-1 py-2.5 text-sm`}
+                  />
+                  <div className="relative w-28 shrink-0 sm:w-32">
+                    <span aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500">$</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={v.precio}
+                      maxLength={10}
+                      onChange={(e) => actualizarVariante(idx, 'precio', e.target.value.replace(/\D/g, ''))}
+                      placeholder="Igual"
+                      aria-label={`Precio opcional de opción ${idx + 1}`}
+                      className={`${entrada} py-2.5 pl-6 pr-2 text-sm`}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => quitarVariante(idx)}
+                    aria-label={`Quitar opción ${idx + 1}`}
+                    title="Quitar"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                  >
+                    <X size={16} aria-hidden />
+                  </button>
+                </div>
+              ))}
+              <p className="text-[11px] text-slate-500">
+                Si dejás el precio vacío (&quot;Igual&quot;), toma el precio principal de arriba.
+              </p>
+            </div>
+          )}
+        </div>
+
         <div>
           <p id="prd-estado-label" className="mb-1 text-sm font-semibold text-slate-900">
             Estado<span className="ml-0.5 font-bold text-rose-600">*</span>

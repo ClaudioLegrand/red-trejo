@@ -18,5 +18,6 @@ public record ClasificadoDto(
         Integer vendedorId,
         boolean cuentaGestionada,
         String imagen,
-        List<String> fotos
+        List<String> fotos,
+        List<ClasificadoVarianteDto> variantes
 ) {}
