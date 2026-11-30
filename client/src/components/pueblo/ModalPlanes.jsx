@@ -50,7 +50,7 @@ export default function ModalPlanes({ planes, onCerrar }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="titulo-modal-planes"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onCerrar}
     >
       <div

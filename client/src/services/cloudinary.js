@@ -41,3 +41,8 @@ export async function subirImagen(archivo) {
 
   return data.secure_url;
 }
+
+export function optimizarImagen(url) {
+  if (typeof url !== 'string') return url;
+  return url.replace(/\/image\/upload\/f_auto[^/]*\//, '/image/upload/');
+}

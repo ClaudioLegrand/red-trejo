@@ -1,5 +1,5 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import { Camera, Crop, Lock, Sparkles, Star, X } from 'lucide-react';
+import { Camera, Crop, Sparkles, Star, X } from 'lucide-react';
 import { subirImagen } from '../../services/cloudinary';
 import { iconoCategoria } from '../../utils/catalogo';
 import { guardarTituloConRubro, longitudMaximaTitulo, separarRubroDelTitulo } from '../../utils/textoPublicacion';
@@ -260,7 +260,7 @@ function ZonaFotos({
   onSubiendoCambio,
   aspectoInicial = '4:3',
   permitirCambiarAspecto = true,
-  etiquetaPortada = false,
+  permitirElegirPortada = false,
 }) {
   const ref = useRef(null);
   const [subiendo, setSubiendo] = useState(false);
@@ -272,14 +272,16 @@ function ZonaFotos({
   const archivoActualRecorte = colaRecorte[0] ?? null;
 
   const agregar = (e) => {
-    const disponibles = max - fotos.length;
+    const disponibles = reencuadrandoUrl ? 1 : max - fotos.length;
     const archivos = Array.from(e.target.files ?? [])
       .filter((f) => f.type.startsWith('image/'))
       .slice(0, Math.max(0, disponibles));
     e.target.value = '';
-    if (!archivos.length) return;
+    if (!archivos.length) {
+      setReencuadrandoUrl(null);
+      return;
+    }
     setErrorFoto('');
-    setReencuadrandoUrl(null);
     setColaRecorte(archivos);
   };
 
@@ -289,78 +291,91 @@ function ZonaFotos({
   };
 
   const confirmarRecorte = async (archivoRecortado) => {
-  const archivoOriginal = archivoActualRecorte;
-  const urlAReemplazar = reencuadrandoUrl;
-  avanzarCola();
+    const archivoOriginal = archivoActualRecorte;
+    const urlAReemplazar = reencuadrandoUrl;
+    avanzarCola();
 
-  setSubiendo(true);
-  onSubiendoCambio?.(true);
-  setErrorFoto('');
-  try {
-    const urlSubida = await subirImagen(archivoRecortado);
-    if (archivoOriginal) {
+    setSubiendo(true);
+    onSubiendoCambio?.(true);
+    setErrorFoto('');
+    try {
+      const urlSubida = await subirImagen(archivoRecortado);
+      if (archivoOriginal) {
+        setArchivosOriginales((prev) => {
+          const siguiente = new Map(prev);
+          if (urlAReemplazar) siguiente.delete(urlAReemplazar);
+          siguiente.set(urlSubida, archivoOriginal);
+          return siguiente;
+        });
+      }
+      if (urlAReemplazar) {
+        onCambio(fotos.map((u) => (u === urlAReemplazar ? urlSubida : u)));
+      } else {
+        onCambio([...fotos, urlSubida].slice(0, max));
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorFoto(err?.message || 'No se pudo subir la foto. Revisá tu conexión o la configuración de Cloudinary.');
+    } finally {
+      setSubiendo(false);
+      onSubiendoCambio?.(false);
+    }
+  };
+
+  const reencuadrarExistente = (url) => {
+    const original = archivosOriginales.get(url);
+    if (!original) return;
+    setReencuadrandoUrl(url);
+    setColaRecorte([original]);
+  };
+
+  const elegirComoPortada = (indice) => {
+    if (indice <= 0 || indice >= fotos.length) return;
+    const elegida = fotos[indice];
+    const resto = fotos.filter((_, k) => k !== indice);
+    onCambio([elegida, ...resto]);
+  };
+
+  const quitar = (i) => {
+    const urlQuitada = fotos[i];
+    if (urlQuitada) {
       setArchivosOriginales((prev) => {
         const siguiente = new Map(prev);
-        if (urlAReemplazar) siguiente.delete(urlAReemplazar);
-        siguiente.set(urlSubida, archivoOriginal);
+        siguiente.delete(urlQuitada);
         return siguiente;
       });
     }
-    if (urlAReemplazar) {
-      onCambio(fotos.map((u) => (u === urlAReemplazar ? urlSubida : u)));
-    } else {
-      onCambio([...fotos, urlSubida].slice(0, max));
-    }
-  } catch (err) {
-    console.error(err);
-    setErrorFoto(err?.message || 'No se pudo subir la foto. Revisá tu conexión o la configuración de Cloudinary.');
-  } finally {
-    setSubiendo(false);
-    onSubiendoCambio?.(false);
-  }
-};
-
-const reencuadrarExistente = (url) => {
-  const original = archivosOriginales.get(url);
-  if (!original) return;
-  setReencuadrandoUrl(url);
-  setColaRecorte([original]);
-};
-
-const quitar = (i) => {
-  const urlQuitada = fotos[i];
-  if (urlQuitada) {
-    setArchivosOriginales((prev) => {
-      const siguiente = new Map(prev);
-      siguiente.delete(urlQuitada);
-      return siguiente;
-    });
-  }
-  onCambio(fotos.filter((_, k) => k !== i));
-};
+    onCambio(fotos.filter((_, k) => k !== i));
+  };
 
   return (
     <div className="space-y-3">
       <input ref={ref} type="file" accept="image/*" multiple={max > 1} onChange={agregar} className="hidden" tabIndex={-1} />
 
       {fotos.length > 0 && (
-        <ul className={`grid gap-2.5 ${max === 1 ? 'grid-cols-1' : 'grid-cols-3'}`}>
+        <ul className={`grid gap-2.5 ${max === 1 ? 'grid-cols-1' : permitirElegirPortada ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3'}`}>
           {fotos.map((src, i) => {
             const puedeReencuadrar = archivosOriginales.has(src);
+            const esPortada = permitirElegirPortada && i === 0;
             return (
-              <li key={`${src}-${i}`} className="group relative overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <li
+                key={`${src}-${i}`}
+                className={`group relative overflow-hidden rounded-xl border bg-white ${
+                  esPortada ? 'border-rose-500 ring-2 ring-rose-600/20' : 'border-slate-200'
+                }`}
+              >
                 <img
                   src={src}
-                  alt={`Foto ${i + 1} elegida`}
-                  className={`w-full object-cover ${max === 1 ? 'aspect-[4/3] max-h-56' : 'aspect-square'}`}
+                  alt={esPortada ? 'Portada elegida' : `Foto ${i + 1} elegida`}
+                  className={`w-full object-cover ${max === 1 ? 'aspect-[16/9] max-h-52' : 'aspect-square'}`}
                 />
-                {etiquetaPortada && i === 0 && (
-                  <span className="absolute left-2 top-2 rounded-full bg-slate-900/75 px-2.5 py-0.5 text-[11px] font-semibold text-white backdrop-blur-xs">
-                    Portada
+                {esPortada && (
+                  <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+                    <Star size={11} aria-hidden className="fill-white" /> Portada
                   </span>
                 )}
                 <div className="absolute right-1.5 top-1.5 flex items-center gap-1">
-                  {puedeReencuadrar && (
+                  {puedeReencuadrar && max > 1 && (
                     <button
                       type="button"
                       onClick={() => reencuadrarExistente(src)}
@@ -381,6 +396,42 @@ const quitar = (i) => {
                     <X size={16} aria-hidden />
                   </button>
                 </div>
+
+                {permitirElegirPortada && i > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => elegirComoPortada(i)}
+                    className="w-full border-t border-slate-100 bg-slate-50/90 py-1.5 text-center text-[11px] font-semibold text-slate-700 transition hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    Usar de portada
+                  </button>
+                )}
+
+                {max === 1 && (
+                  <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 bg-slate-50/70 p-2.5">
+                    {puedeReencuadrar && (
+                      <button
+                        type="button"
+                        disabled={subiendo}
+                        onClick={() => reencuadrarExistente(src)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <Crop size={14} aria-hidden /> Reencuadrar portada
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={subiendo}
+                      onClick={() => {
+                        setReencuadrandoUrl(src);
+                        ref.current?.click();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                    >
+                      <Camera size={14} aria-hidden /> Cambiar imagen
+                    </button>
+                  </div>
+                )}
               </li>
             );
           })}
@@ -389,7 +440,7 @@ const quitar = (i) => {
 
       {errorFoto && <p role="alert" className="text-sm font-semibold text-red-700">{errorFoto}</p>}
 
-      {fotos.length < max && (
+      {fotos.length === 0 ? (
         <button
           type="button"
           disabled={subiendo}
@@ -399,8 +450,22 @@ const quitar = (i) => {
           <Camera size={30} aria-hidden className="text-slate-600" />
           <span className="text-sm font-semibold">{subiendo ? 'Subiendo foto...' : textoSubir}</span>
           <span className="text-xs text-slate-500">
-            {max > 1 ? `${fotos.length} de ${max} · Podés reencuadrar antes de subir` : 'Podés ajustar el encuadre antes de subir'}
+            {permitirElegirPortada
+              ? 'La primera será tu portada · Podés reencuadrar y elegir cuál destacar'
+              : max > 1
+                ? `Hasta ${max} fotos · Podés reencuadrar antes de subir`
+                : 'Podés ajustar el encuadre antes de subir'}
           </span>
+        </button>
+      ) : fotos.length < max && (
+        <button
+          type="button"
+          disabled={subiendo}
+          onClick={() => ref.current?.click()}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50/50 hover:text-rose-700 disabled:opacity-60"
+        >
+          <Camera size={17} aria-hidden />
+          {subiendo ? 'Subiendo fotos...' : `Agregar más fotos (${fotos.length} de ${max})`}
         </button>
       )}
 
@@ -472,10 +537,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
   const [desde, setDesde] = useState(disp.desde ?? '');
   const [hasta, setHasta] = useState(disp.hasta ?? '');
   const [urgencias24, setUrgencias24] = useState(Boolean(inicial?.urgencias24));
-  const [portada, setPortada] = useState(fotosIniciales.slice(0, 1));
-  const [trabajos, setTrabajos] = useState(fotosIniciales.slice(1, 6));
-  const [verInteres, setVerInteres] = useState(false);
-  const [interesPremium, setInteresPremium] = useState(Boolean(inicial?.interesPremium));
+  const [fotos, setFotos] = useState(fotosIniciales.slice(0, 6));
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
@@ -522,7 +584,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
       return;
     }
     const hayDisponibilidad = dias.length > 0 || urgencias24 || (desde && hasta);
-    const fotosFinales = [...portada, ...(puedeSubirTrabajos ? trabajos : trabajos.slice(0, 5))].filter(Boolean);
+    const fotosFinales = (puedeSubirTrabajos ? fotos : fotos.slice(0, 1)).filter(Boolean);
 
     setGuardando(true);
     setErrorGuardar('');
@@ -539,7 +601,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
         urgencias24,
         foto: fotosFinales[0] ?? '',
         fotos: fotosFinales,
-        interesPremium,
+        interesPremium: Boolean(inicial?.interesPremium),
         activo,
       });
     } catch {
@@ -624,73 +686,36 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
         )}
       </SeccionForm>
 
-      <SeccionForm numero={4} titulo="Imágenes y trabajos">
-        <div className="space-y-2">
-          <p className="text-sm font-semibold text-slate-900">Foto de portada</p>
-          <p className="text-xs text-slate-600">
-            Es la imagen principal que identifica tu perfil al entrar a tu servicio.
-          </p>
+      <SeccionForm numero={4} titulo={puedeSubirTrabajos ? 'Imágenes y portada' : 'Foto de portada'}>
+        <div className="space-y-2.5">
+          {puedeSubirTrabajos ? (
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-slate-600">
+                Subí hasta 6 fotos de tu trabajo. La marcada como <strong>Portada</strong> será la imagen principal de tu perfil.
+              </p>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-600">
+                <Sparkles size={12} aria-hidden /> Premium
+              </span>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-600">
+              Ajustá el encuadre panorámico para elegir exactamente qué parte se ve en tu tarjeta y en tu perfil.
+            </p>
+          )}
+
           <ZonaFotos
-            fotos={portada}
-            onCambio={setPortada}
-            max={1}
-            aspectoInicial="4:3"
-            etiquetaPortada
-            textoSubir="Subir foto de portada"
+            fotos={puedeSubirTrabajos ? fotos : fotos.slice(0, 1)}
+            onCambio={setFotos}
+            max={puedeSubirTrabajos ? 6 : 1}
+            aspectoInicial="16:9"
+            permitirElegirPortada={puedeSubirTrabajos}
+            textoSubir={puedeSubirTrabajos ? 'Subir fotos (hasta 6)' : 'Subir foto de portada'}
             onSubiendoCambio={setSubiendoFotos}
           />
         </div>
-
-        <div className="space-y-2 border-t border-slate-200/80 pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-slate-900">Galería de trabajos realizados</p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-600">
-              <Sparkles size={12} aria-hidden /> Premium
-            </span>
-          </div>
-
-          {puedeSubirTrabajos ? (
-            <>
-              <p className="text-xs text-slate-600">
-                Mostrá hasta 5 fotos de tus trabajos terminados para generar más confianza en tus clientes.
-              </p>
-              <ZonaFotos
-                fotos={trabajos}
-                onCambio={setTrabajos}
-                max={5}
-                aspectoInicial="4:3"
-                textoSubir="Agregar fotos de trabajos"
-                onSubiendoCambio={setSubiendoFotos}
-              />
-            </>
-          ) : (
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-              <div className="flex items-start gap-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600">
-                  <Lock size={17} aria-hidden />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-slate-900">Sumá hasta 5 fotos de tus trabajos</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                    Con el Plan Profesional podés mostrar una galería deslizable con tus trabajos realizados, aparecer primero y sumar botón directo a WhatsApp.
-                  </p>
-                  {onVerPlanes && (
-                    <button
-                      type="button"
-                      onClick={onVerPlanes}
-                      className="mt-2.5 inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline"
-                    >
-                      Ver planes y beneficios →
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
       </SeccionForm>
 
-      {!estaDestacado && (
+      {!estaDestacado && onVerPlanes && (
         <section aria-label="Opciones Premium" className="rounded-2xl border border-slate-200 bg-white p-4">
           <div className="flex items-start gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600">
@@ -698,41 +723,18 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="font-bold text-slate-900">Destacar mi perfil</h2>
-              <p className="text-sm text-slate-700">Aparece primero, habilita galería de trabajos y agrega botón de WhatsApp</p>
+              <p className="mt-0.5 text-sm text-slate-600">
+                Aparecé primero en tu categoría, sumá galería de hasta 6 fotos y botón directo a tu WhatsApp.
+              </p>
             </div>
           </div>
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            {onVerPlanes && (
-              <button
-                type="button"
-                onClick={onVerPlanes}
-                className="flex-1 rounded-xl bg-slate-900 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-              >
-                Ver planes
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setVerInteres((v) => !v)}
-              aria-expanded={verInteres}
-              className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-            >
-              {interesPremium ? 'Interés registrado ✓' : 'Solicitar activación'}
-            </button>
-          </div>
-          {verInteres && (
-            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm text-slate-700">
-              <label className="flex cursor-pointer items-center gap-3 font-semibold text-slate-900">
-                <input
-                  type="checkbox"
-                  checked={interesPremium}
-                  onChange={(e) => setInteresPremium(e.target.checked)}
-                  className="h-5 w-5 accent-rose-600"
-                />
-                Quiero que me contacten para activar el Plan Profesional
-              </label>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={onVerPlanes}
+            className="mt-3.5 flex w-full items-center justify-center rounded-xl bg-rose-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700"
+          >
+            Ver planes y contratar →
+          </button>
         </section>
       )}
 

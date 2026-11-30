@@ -1177,6 +1177,9 @@ export default function Home() {
           <DetalleVista tipo={tipo} datos={datosVista} onVolver={volver} onResena={agregarResena}
                         usuario={usuario} onIniciarSesion={() => irAPerfil('Iniciá sesión para dejar una reseña.')} />
         )}
+        {planesAbierto && (
+          <ModalPlanes planes={planes} onCerrar={() => setPlanesAbierto(false)} />
+        )}
       </>
     );
   }

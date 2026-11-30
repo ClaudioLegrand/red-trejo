@@ -13,18 +13,26 @@ const mensajeWa = (nombre) => `Hola ${nombre}, te encontr√© en Red Trejo y quer√
 
 function PortadaProfesional({ foto, nombre, identificador, verificado, urgencias24, cantTrabajos }) {
   const [imagenFallida, setImagenFallida] = useState(false);
+  const [cargando, setCargando] = useState(Boolean(foto));
   const degradado = fondoProfesionalPorId(identificador ?? nombre);
 
   return (
     <div className="relative h-40 w-full overflow-hidden bg-slate-100 sm:h-44">
       {foto && !imagenFallida ? (
-        <img
-          src={foto}
-          alt=""
-          loading="lazy"
-          onError={() => setImagenFallida(true)}
-          className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-        />
+        <>
+          {cargando && (
+            <div aria-hidden className="absolute inset-0 animate-pulse bg-slate-200/80" />
+          )}
+          <img
+            src={foto}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setCargando(false)}
+            onError={() => { setCargando(false); setImagenFallida(true); }}
+            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+          />
+        </>
       ) : (
         <div aria-hidden className={`grid h-full w-full place-items-center ${degradado}`}>
           <span className="grid h-16 w-16 place-items-center rounded-full border border-white/30 bg-white/20 text-xl font-bold text-white shadow-sm backdrop-blur-xs">

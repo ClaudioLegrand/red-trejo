@@ -1,5 +1,53 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
+
+function TarjetaTextoBanner({ banner }) {
+  return (
+    <>
+      <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-rose-600 text-center text-white">
+        <span className="text-xl font-bold leading-none">
+          {banner.etiqueta}
+          <span className="mt-0.5 block text-[10px] font-medium">{banner.sub}</span>
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs font-semibold text-rose-700">Auspiciante</span>
+        <span className="block truncate text-lg font-bold text-slate-900">{banner.anunciante || 'Comercio local'}</span>
+        <span className="block truncate text-sm text-slate-700">{banner.titulo || 'Promoción local'}</span>
+        <span className="block truncate text-xs text-slate-600">{banner.detalle}</span>
+      </span>
+    </>
+  );
+}
+
+function ImagenBanner({ src, alt, prioritaria, banner }) {
+  const [estado, setEstado] = useState('cargando');
+
+  if (estado === 'error') {
+    return (
+      <span className="flex min-h-[144px] items-center gap-4 bg-rose-50 p-4 sm:min-h-[160px]">
+        <TarjetaTextoBanner banner={banner} />
+      </span>
+    );
+  }
+
+  return (
+    <span className={`block h-36 w-full overflow-hidden sm:h-40 ${
+      estado === 'cargando' ? 'animate-pulse bg-slate-200' : 'bg-slate-100'
+    }`}>
+      <img
+        src={src}
+        alt={alt}
+        loading={prioritaria ? 'eager' : 'lazy'}
+        fetchPriority={prioritaria ? 'high' : 'auto'}
+        decoding="async"
+        onLoad={() => setEstado('listo')}
+        onError={() => setEstado('error')}
+        className="h-full w-full object-cover object-center"
+      />
+    </span>
+  );
+}
 
 export default function CarruselPatrocinios({ banners, onAbrir }) {
   const pista = useRef(null);
@@ -37,7 +85,7 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
     <section aria-label="Comercios que auspician Red Trejo" className="pt-3">
       <div ref={pista} onTouchStart={pausar} onTouchEnd={reanudar} onMouseEnter={pausar} onMouseLeave={reanudar}
            className="relative flex gap-3 overflow-x-auto snap-x snap-mandatory px-4 pb-2 hide-scrollbar md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-3">
-        {banners.map((b) => (
+        {banners.map((b, indice) => (
           <button key={b.id} type="button"
                   onClick={() => {
                     api.registrarClicBanner(b.id).catch(() => {});
@@ -49,24 +97,15 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
                       : 'flex min-h-[144px] items-center gap-4 border border-rose-200/80 bg-rose-50 p-4 active:bg-rose-100 sm:min-h-[160px]'
                   }`}>
             {b.imagen ? (
-              <span className="block w-full h-36 overflow-hidden bg-slate-100 sm:h-40">
-                <img src={b.imagen} alt={`Publicidad de ${b.anunciante || 'comercio local'}`}
-                     className="w-full h-full object-cover object-center" />
-              </span>
+              <ImagenBanner
+                key={b.imagen}
+                src={b.imagen}
+                alt={`Publicidad de ${b.anunciante || 'comercio local'}`}
+                prioritaria={indice === 0}
+                banner={b}
+              />
             ) : (
-              <>
-                <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-rose-600 text-center text-white">
-                  <span className="text-xl font-bold leading-none">{b.etiqueta}
-                    <span className="mt-0.5 block text-[10px] font-medium">{b.sub}</span>
-                  </span>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-rose-700">Auspiciante</span>
-                  <span className="block truncate text-lg font-bold text-slate-900">{b.anunciante || 'Comercio local'}</span>
-                  <span className="block truncate text-sm text-slate-700">{b.titulo || 'Promoción local'}</span>
-                  <span className="block truncate text-xs text-slate-600">{b.detalle}</span>
-                </span>
-              </>
+              <TarjetaTextoBanner banner={b} />
             )}
           </button>
         ))}
@@ -74,4 +113,3 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
     </section>
   );
 }
-

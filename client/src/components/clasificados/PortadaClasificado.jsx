@@ -12,20 +12,31 @@ export default function PortadaClasificado({
   ajusteImagen = 'object-cover',
   onImagenError,
 }) {
-  const [imagenFallida, setImagenFallida] = useState(false);
+  const [urlFallida, setUrlFallida] = useState(null);
+  const [urlCargada, setUrlCargada] = useState(null);
   const degradado = fondoProfesionalPorId(identificador ?? titulo);
+  const imagenFallida = Boolean(imagen) && urlFallida === imagen;
+  const cargando = Boolean(imagen) && !imagenFallida && urlCargada !== imagen;
 
   return (
     <div className={`relative w-full overflow-hidden ${proporciones} ${
-      imagen && !imagenFallida ? 'bg-slate-100/90' : degradado
+      imagen && !imagenFallida
+        ? cargando ? 'animate-pulse bg-slate-200' : 'bg-slate-100/90'
+        : degradado
     }`}>
       {imagen && !imagenFallida ? (
-        <img src={imagen} alt="" loading="lazy"
-             onError={() => {
-               setImagenFallida(true);
-               onImagenError?.(imagen);
-             }}
-             className={`h-full w-full ${ajusteImagen}`} />
+        <img
+          src={imagen}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setUrlCargada(imagen)}
+          onError={() => {
+            setUrlFallida(imagen);
+            onImagenError?.(imagen);
+          }}
+          className={`h-full w-full ${ajusteImagen}`}
+        />
       ) : (
         <div aria-hidden className="grid h-full w-full place-items-center">
           <span className="flex flex-col items-center gap-2 rounded-full border border-white/30 bg-white/20 px-4 py-3 text-xs font-semibold text-white backdrop-blur-sm">
