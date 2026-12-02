@@ -741,6 +741,88 @@ function DetallePublicidad({ datos, onVolver }) {
   );
 }
 
+function extraerDisponibilidadServicio(datos) {
+  const disp = typeof datos.disponibilidad === 'string'
+    ? (() => { try { return JSON.parse(datos.disponibilidad); } catch { return {}; } })()
+    : (datos.disponibilidad ?? {});
+
+  const instagram = typeof disp.instagram === 'string' && disp.instagram.startsWith('https://') ? disp.instagram : '';
+  const facebook = typeof disp.facebook === 'string' && disp.facebook.startsWith('https://') ? disp.facebook : '';
+
+  const mananaDesde = disp.mananaDesde ?? disp.desde ?? '';
+  const mananaHasta = disp.mananaHasta ?? disp.hasta ?? '';
+  const tardeDesde = disp.tardeDesde ?? '';
+  const tardeHasta = disp.tardeHasta ?? '';
+  const tieneDosTurnos = Boolean(mananaDesde && mananaHasta && tardeDesde && tardeHasta);
+
+  if (!tieneDosTurnos) {
+    return {
+      instagram,
+      facebook,
+      tieneDosTurnos: false,
+      textoUnico: datos.horarios || '',
+    };
+  }
+
+  const fmt = (h) => `${Number(h.split(':')[0])}:${h.split(':')[1] ?? '00'}`;
+  const textoBase = String(datos.horarios ?? '');
+  const dias = textoBase.includes('· Mañana')
+    ? textoBase.split('· Mañana')[0].trim()
+    : '';
+
+  return {
+    instagram,
+    facebook,
+    tieneDosTurnos: true,
+    dias,
+    manana: `${fmt(mananaDesde)} a ${fmt(mananaHasta)}`,
+    tarde: `${fmt(tardeDesde)} a ${fmt(tardeHasta)}`,
+  };
+}
+
+function BloqueRedesSociales({ instagram, facebook, compacto = false }) {
+  if (!instagram && !facebook) return null;
+  const ambas = Boolean(instagram && facebook);
+
+  return (
+    <section aria-label="Redes sociales" className={compacto ? 'space-y-2' : 'rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5'}>
+      <h2 className={compacto ? 'text-sm font-bold text-slate-900' : 'mb-2 text-xs font-bold uppercase tracking-wider text-slate-400'}>
+        Redes sociales
+      </h2>
+      <div className={`grid gap-2.5 ${ambas ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        {instagram && (
+          <a
+            href={instagram}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-2xs transition hover:border-pink-300 hover:bg-pink-50/40 hover:text-pink-700"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 shrink-0 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+              <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+              <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+            </svg>
+            Instagram
+          </a>
+        )}
+        {facebook && (
+          <a
+            href={facebook}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 shadow-2xs transition hover:border-blue-300 hover:bg-blue-50/40 hover:text-blue-700"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" className="h-4 w-4 shrink-0 fill-none stroke-current" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+            </svg>
+            Facebook
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
 export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesion }) {
   const [telefonoCopiado, setTelefonoCopiado] = useState(false);
   const [errorCopiar, setErrorCopiar] = useState(false);
@@ -768,6 +850,8 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   const categoriaVisible = textoTitulo.rubro || datos.categoria;
   const ubicacion = String(datos.direccion ?? '').trim();
   const esDestacado = datos.plan === 'premium' || datos.verificado === true;
+  const infoExtra = extraerDisponibilidadServicio(datos);
+  const tieneHorarios = infoExtra.tieneDosTurnos || Boolean(infoExtra.textoUnico);
 
   const imagenes = [...new Set([...(Array.isArray(datos.fotos) ? datos.fotos : []), datos.imagen].filter(Boolean))].slice(0, 6);
   const portada = imagenes[0] ?? null;
@@ -878,7 +962,6 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
       <main className="flex-1">
         {esDestacado ? (
           <>
-            {/* Portada principal */}
             <div className={`relative h-56 w-full overflow-hidden sm:h-64 ${fondoProfesionalPorId(datos.id ?? nombre)}`}>
               {portada && !portadaFallida ? (
                 <button
@@ -919,7 +1002,6 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
               )}
             </div>
 
-            {/* Tarjeta principal limpia */}
             <div className="relative z-10 -mt-6 space-y-5 rounded-t-3xl bg-white px-4 pb-10 pt-5 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] md:shadow-none">
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -957,7 +1039,6 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 </div>
               </div>
 
-              {/* Único botón de WhatsApp */}
               {linkWa && (
                 <a
                   href={linkWa}
@@ -969,7 +1050,6 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 </a>
               )}
 
-              {/* Sobre el servicio */}
               {datos.descripcion && (
                 <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
                   <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Sobre el servicio</h2>
@@ -977,17 +1057,28 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 </section>
               )}
 
-              {/* Bento 2 columnas: Horarios + Ubicación */}
-              {(datos.horarios || ubicacion) && (
-                <div className={`grid gap-3 ${datos.horarios && ubicacion ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
-                  {datos.horarios && (
+              {(tieneHorarios || ubicacion) && (
+                <div className={`grid gap-3 ${tieneHorarios && ubicacion ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'}`}>
+                  {tieneHorarios && (
                     <section className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3.5">
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-slate-700 shadow-2xs ring-1 ring-slate-200/60">
                         <Clock size={17} aria-hidden />
                       </span>
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">Horarios</h2>
-                        <p className="mt-0.5 text-sm font-medium leading-snug text-slate-800">{datos.horarios}</p>
+                        {infoExtra.tieneDosTurnos ? (
+                          <div className="mt-1 space-y-1 text-sm text-slate-800">
+                            {infoExtra.dias && <p className="font-semibold text-slate-900">{infoExtra.dias}</p>}
+                            <p className="font-medium leading-snug">
+                              <span className="text-slate-500">Mañana:</span> {infoExtra.manana}
+                            </p>
+                            <p className="font-medium leading-snug">
+                              <span className="text-slate-500">Tarde:</span> {infoExtra.tarde}
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="mt-0.5 text-sm font-medium leading-snug text-slate-800">{infoExtra.textoUnico}</p>
+                        )}
                       </div>
                     </section>
                   )}
@@ -1006,14 +1097,14 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 </div>
               )}
 
-              {/* Portafolio de trabajos */}
+              <BloqueRedesSociales instagram={infoExtra.instagram} facebook={infoExtra.facebook} />
+
               <GaleriaTrabajosMosaico
                 trabajos={trabajos}
                 nombre={nombre}
                 onAbrirFoto={(indiceGlobal) => setIndiceLightbox(indiceGlobal)}
               />
 
-              {/* Reseñas */}
               <ResenasVecinos
                 profesionalId={datos.id}
                 comentarios={datos.comentarios}
@@ -1049,12 +1140,23 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 </section>
               )}
 
-              {datos.horarios && (
+              {tieneHorarios && (
                 <section>
                   <h2 className="mb-1 text-sm font-bold text-slate-900">Horarios de atención</h2>
-                  <p className="flex items-start gap-2 text-sm text-slate-700">
-                    <Clock size={17} aria-hidden className="mt-0.5 shrink-0 text-slate-500" /> {datos.horarios}
-                  </p>
+                  {infoExtra.tieneDosTurnos ? (
+                    <div className="flex items-start gap-2 text-sm text-slate-700">
+                      <Clock size={17} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                      <div className="space-y-0.5">
+                        {infoExtra.dias && <p className="font-semibold text-slate-900">{infoExtra.dias}</p>}
+                        <p><span className="text-slate-500">Mañana:</span> {infoExtra.manana}</p>
+                        <p><span className="text-slate-500">Tarde:</span> {infoExtra.tarde}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="flex items-start gap-2 text-sm text-slate-700">
+                      <Clock size={17} aria-hidden className="mt-0.5 shrink-0 text-slate-500" /> {infoExtra.textoUnico}
+                    </p>
+                  )}
                 </section>
               )}
 
@@ -1073,6 +1175,8 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                   </p>
                 </section>
               )}
+
+              <BloqueRedesSociales instagram={infoExtra.instagram} facebook={infoExtra.facebook} compacto />
 
               <ResenasVecinos
                 profesionalId={datos.id}

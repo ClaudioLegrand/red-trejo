@@ -26,17 +26,17 @@ public record ProfesionalRequest(
         @Size(max = 120)
         String direccion,
 
-        @Size(max = 120)
+        @Size(max = 255)
         String horarios,
 
-        @Size(max = 120)
+        @Size(max = 1000)
         String disponibilidad,
 
         Boolean urgencias24,
         Boolean interesPremium,
         Boolean activo,
 
-        @Size(max = 5)
+        @Size(max = 6)
         List<@Size(max = 500) String> fotos,
 
         @Size(max = 60)

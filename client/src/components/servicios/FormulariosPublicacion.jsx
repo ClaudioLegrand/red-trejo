@@ -1,5 +1,5 @@
 import { createElement, useEffect, useRef, useState } from 'react';
-import { Camera, Crop, Sparkles, Star, X } from 'lucide-react';
+import { Camera, Crop, Plus, Sparkles, Star, X } from 'lucide-react';
 import { subirImagen } from '../../services/cloudinary';
 import { iconoCategoria } from '../../utils/catalogo';
 import { guardarTituloConRubro, longitudMaximaTitulo, separarRubroDelTitulo } from '../../utils/textoPublicacion';
@@ -13,6 +13,22 @@ const clasesEntrada = (error) => `${entrada}${error ? ' border-rose-400 ring-2 r
 
 function limpiarTelefono(valor) {
   return String(valor ?? '').replace(/\D/g, '');
+}
+
+function normalizarRedSocial(valor, red) {
+  const limpio = String(valor ?? '').trim();
+  if (!limpio) return '';
+  if (/^https?:\/\//i.test(limpio)) {
+    return limpio.replace(/^http:\/\//i, 'https://');
+  }
+  if (/^(www\.)?(instagram\.com|instagr\.am|facebook\.com|fb\.com|m\.facebook\.com)\//i.test(limpio)) {
+    return `https://${limpio}`;
+  }
+  const usuario = limpio.replace(/^@+/, '').replace(/^\/+|\/+$/g, '');
+  if (!usuario) return '';
+  return red === 'instagram'
+    ? `https://instagram.com/${usuario}`
+    : `https://facebook.com/${usuario}`;
 }
 
 function enfocarPrimerCampo(ids) {
@@ -500,7 +516,7 @@ function SeccionVisibilidad({ activo, onCambio }) {
 const DIAS = [['lun', 'Lun'], ['mar', 'Mar'], ['mie', 'Mié'], ['jue', 'Jue'], ['vie', 'Vie'], ['sab', 'Sáb'], ['dom', 'Dom']];
 const hora = (h) => (h ? `${Number(h.split(':')[0])}:${h.split(':')[1] ?? '00'}` : '');
 
-function armarHorarios({ dias, desde, hasta, urgencias24 }) {
+function armarHorarios({ dias, mananaDesde, mananaHasta, tardeDesde, tardeHasta, urgencias24 }) {
   const idx = DIAS.map(([k], i) => (dias.includes(k) ? i : -1)).filter((i) => i >= 0);
   const tramos = [];
   for (let i = 0; i < idx.length;) {
@@ -509,8 +525,15 @@ function armarHorarios({ dias, desde, hasta, urgencias24 }) {
     tramos.push(j - i >= 2 ? `${DIAS[idx[i]][1]} a ${DIAS[idx[j]][1]}` : idx.slice(i, j + 1).map((n) => DIAS[n][1]).join(', '));
     i = j + 1;
   }
-  const rango = desde && hasta ? `${hora(desde)} a ${hora(hasta)}` : '';
-  return [[tramos.join(', '), rango].filter(Boolean).join(' '), urgencias24 ? 'Urgencias 24hs' : ''].filter(Boolean).join(' · ');
+  const rangoManana = mananaDesde && mananaHasta ? `${hora(mananaDesde)} a ${hora(mananaHasta)}` : '';
+  const rangoTarde = tardeDesde && tardeHasta ? `${hora(tardeDesde)} a ${hora(tardeHasta)}` : '';
+  const textoHoras = rangoManana && rangoTarde
+    ? `Mañana ${rangoManana} · Tarde ${rangoTarde}`
+    : rangoManana || rangoTarde;
+
+  return [tramos.join(', '), textoHoras, urgencias24 ? 'Urgencias 24hs' : '']
+    .filter(Boolean)
+    .join(' · ');
 }
 
 export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCancelar, onGuardar }) {
@@ -533,9 +556,14 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
   const [descripcion, setDescripcion] = useState(inicial?.descripcion ?? '');
   const [telefono, setTelefono] = useState(inicial?.telefono ?? '');
   const [direccion, setDireccion] = useState(inicial?.direccion ?? '');
+  const [instagram, setInstagram] = useState(disp.instagram ?? '');
+  const [facebook, setFacebook] = useState(disp.facebook ?? '');
   const [dias, setDias] = useState(Array.isArray(disp.dias) ? disp.dias : []);
-  const [desde, setDesde] = useState(disp.desde ?? '');
-  const [hasta, setHasta] = useState(disp.hasta ?? '');
+  const [mananaDesde, setMananaDesde] = useState(disp.mananaDesde ?? disp.desde ?? '');
+  const [mananaHasta, setMananaHasta] = useState(disp.mananaHasta ?? disp.hasta ?? '');
+  const [tardeDesde, setTardeDesde] = useState(disp.tardeDesde ?? '');
+  const [tardeHasta, setTardeHasta] = useState(disp.tardeHasta ?? '');
+  const [conTurnoTarde, setConTurnoTarde] = useState(Boolean(disp.tardeDesde || disp.tardeHasta));
   const [urgencias24, setUrgencias24] = useState(Boolean(inicial?.urgencias24));
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 6));
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
@@ -575,6 +603,13 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
     `${actual.trim()}${actual.trim() ? ' ' : ''}${frase}`.slice(0, 150)
   ));
 
+  const activarTurnoTarde = () => setConTurnoTarde(true);
+  const quitarTurnoTarde = () => {
+    setConTurnoTarde(false);
+    setTardeDesde('');
+    setTardeHasta('');
+  };
+
   const guardar = async () => {
     if (guardando || subiendoFotos) return;
     setIntentoGuardar(true);
@@ -583,8 +618,12 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
       enfocarPrimerCampo(faltantes);
       return;
     }
-    const hayDisponibilidad = dias.length > 0 || urgencias24 || (desde && hasta);
+    const tDesde = conTurnoTarde ? tardeDesde : '';
+    const tHasta = conTurnoTarde ? tardeHasta : '';
+    const hayDisponibilidad = dias.length > 0 || urgencias24 || (mananaDesde && mananaHasta) || (tDesde && tHasta);
     const fotosFinales = (puedeSubirTrabajos ? fotos : fotos.slice(0, 1)).filter(Boolean);
+    const instagramLimpio = normalizarRedSocial(instagram, 'instagram');
+    const facebookLimpio = normalizarRedSocial(facebook, 'facebook');
 
     setGuardando(true);
     setErrorGuardar('');
@@ -596,8 +635,28 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
         descripcion: descripcion.trim(),
         telefono: limpiarTelefono(telefono),
         direccion: direccion.trim(),
-        horarios: hayDisponibilidad ? armarHorarios({ dias, desde, hasta, urgencias24 }) : (inicial?.horarios ?? ''),
-        disponibilidad: { dias, desde, hasta, urgencias24 },
+        horarios: hayDisponibilidad
+          ? armarHorarios({
+              dias,
+              mananaDesde,
+              mananaHasta,
+              tardeDesde: tDesde,
+              tardeHasta: tHasta,
+              urgencias24,
+            })
+          : (inicial?.horarios ?? ''),
+        disponibilidad: {
+          dias,
+          desde: mananaDesde,
+          hasta: mananaHasta,
+          mananaDesde,
+          mananaHasta,
+          tardeDesde: tDesde,
+          tardeHasta: tHasta,
+          urgencias24,
+          instagram: instagramLimpio,
+          facebook: facebookLimpio,
+        },
         urgencias24,
         foto: fotosFinales[0] ?? '',
         fotos: fotosFinales,
@@ -636,7 +695,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
         </Campo>
       </SeccionForm>
 
-      <SeccionForm numero={2} titulo="Contacto">
+      <SeccionForm numero={2} titulo="Contacto y redes">
         <Campo id="srv-telefono" etiqueta="Teléfono" obligatorio
                ayuda={!errorTelefono ? 'Código de área + número, sin 0 ni 15 (ej. 3525412233).' : ''}
                error={errorTelefono}>
@@ -649,6 +708,18 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
           <input id="srv-direccion" type="text" value={direccion} maxLength={120}
                  onChange={(e) => setDireccion(e.target.value)}
                  placeholder="Ej: Barrio Centro, Av. San Martín..."
+                 className={entrada} />
+        </Campo>
+        <Campo id="srv-instagram" etiqueta="Instagram (opcional)">
+          <input id="srv-instagram" type="text" value={instagram} maxLength={200}
+                 onChange={(e) => setInstagram(e.target.value)}
+                 placeholder="Ej: @tuusuario o instagram.com/tuusuario"
+                 className={entrada} />
+        </Campo>
+        <Campo id="srv-facebook" etiqueta="Facebook (opcional)">
+          <input id="srv-facebook" type="text" value={facebook} maxLength={200}
+                 onChange={(e) => setFacebook(e.target.value)}
+                 placeholder="Ej: facebook.com/tupagina"
                  className={entrada} />
         </Campo>
       </SeccionForm>
@@ -667,13 +738,49 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
           </div>
         </fieldset>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Campo id="srv-desde" etiqueta="Desde">
-            <input id="srv-desde" type="time" value={desde} onChange={(e) => setDesde(e.target.value)} className={entrada} />
-          </Campo>
-          <Campo id="srv-hasta" etiqueta="Hasta">
-            <input id="srv-hasta" type="time" value={hasta} onChange={(e) => setHasta(e.target.value)} className={entrada} />
-          </Campo>
+        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-white p-3">
+          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            {conTurnoTarde ? 'Turno mañana' : 'Horario de atención'}
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo id="srv-desde" etiqueta="Desde">
+              <input id="srv-desde" type="time" value={mananaDesde} onChange={(e) => setMananaDesde(e.target.value)} className={entrada} />
+            </Campo>
+            <Campo id="srv-hasta" etiqueta="Hasta">
+              <input id="srv-hasta" type="time" value={mananaHasta} onChange={(e) => setMananaHasta(e.target.value)} className={entrada} />
+            </Campo>
+          </div>
+
+          {!conTurnoTarde ? (
+            <button
+              type="button"
+              onClick={activarTurnoTarde}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50/60 hover:text-rose-700"
+            >
+              <Plus size={14} aria-hidden /> Agregar turno tarde (horario cortado)
+            </button>
+          ) : (
+            <div className="space-y-3 border-t border-slate-100 pt-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Turno tarde</p>
+                <button
+                  type="button"
+                  onClick={quitarTurnoTarde}
+                  className="text-xs font-semibold text-slate-500 transition hover:text-rose-600"
+                >
+                  ✕ Quitar turno tarde
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <Campo id="srv-tarde-desde" etiqueta="Desde">
+                  <input id="srv-tarde-desde" type="time" value={tardeDesde} onChange={(e) => setTardeDesde(e.target.value)} className={entrada} />
+                </Campo>
+                <Campo id="srv-tarde-hasta" etiqueta="Hasta">
+                  <input id="srv-tarde-hasta" type="time" value={tardeHasta} onChange={(e) => setTardeHasta(e.target.value)} className={entrada} />
+                </Campo>
+              </div>
+            </div>
+          )}
         </div>
 
         <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-300 bg-white px-3 py-3 font-semibold text-slate-900">
@@ -681,7 +788,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
           Atención de Urgencias 24hs
         </label>
 
-        {inicial?.horarios && dias.length === 0 && !urgencias24 && !(desde && hasta) && (
+        {inicial?.horarios && dias.length === 0 && !urgencias24 && !(mananaDesde && mananaHasta) && !(tardeDesde && tardeHasta) && (
           <p className="text-xs text-slate-600">Horario actual: {inicial.horarios}. Se mantiene si no elegís días ni horas.</p>
         )}
       </SeccionForm>
