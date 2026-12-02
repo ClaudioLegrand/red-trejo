@@ -16,6 +16,12 @@ async function request(ruta, opciones = {}) {
   });
 
   if (!res.ok) {
+    if (res.status === 401 && token && !ruta.startsWith('/auth/')) {
+      localStorage.removeItem('redtrejo_token');
+      localStorage.removeItem('redtrejo_usuario');
+      window.dispatchEvent(new Event('redtrejo:sesion-vencida'));
+    }
+
     let mensaje = `Error ${res.status} en ${ruta}`;
     try {
       const cuerpo = await res.json();
@@ -36,7 +42,7 @@ async function request(ruta, opciones = {}) {
 export const api = {
   // Autenticación
   loginGoogle: (credential) =>
-  request('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
+    request('/auth/google', { method: 'POST', body: JSON.stringify({ credential }) }),
 
   // Lectura pública
   obtenerPueblo: () => request('/pueblo'),
@@ -146,7 +152,7 @@ export const api = {
   guardarEmergencias: (datos) =>
     request('/admin/pueblo/emergencias', { method: 'PUT', body: JSON.stringify(datos) }),
   actualizarPlanesAdmin: (datos) =>
-  request('/admin/planes', { method: 'PUT', body: JSON.stringify(datos) }),
+    request('/admin/planes', { method: 'PUT', body: JSON.stringify(datos) }),
   registrarClicBanner: (id) =>
-  request(`/banners/${id}/clic`, { method: 'POST' }),
+    request(`/banners/${id}/clic`, { method: 'POST' }),
 };

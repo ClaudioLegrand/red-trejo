@@ -173,22 +173,30 @@ export default function Home() {
       })
       .catch((err) => {
         console.error('Error cargando publicaciones del perfil:', err);
-        if (!vigente) return;
-        if (err?.status === 401) {
-          localStorage.removeItem('redtrejo_token');
-          localStorage.removeItem('redtrejo_usuario');
-          setUsuario(null);
-          setServiciosPerfil([]);
-          setProductosPerfil([]);
-          setPublicarAbierto(false);
-          setToast('Tu sesión venció. Volvé a iniciar sesión.');
-        } else {
+        if (vigente && err?.status !== 401) {
           setToast('No se pudieron cargar tus publicaciones');
         }
       });
 
     return () => { vigente = false; };
   }, [usuario]);
+
+  useEffect(() => {
+    const alVencerSesion = () => {
+      setUsuario(null);
+      setServiciosPerfil([]);
+      setProductosPerfil([]);
+      setPublicarAbierto(false);
+      setVistaActual((actual) => (
+        actual && ['admin', 'form-servicio', 'form-producto'].includes(actual.tipo)
+          ? null
+          : actual
+      ));
+      setToast('Tu sesión venció. Iniciá sesión con Google para editar o publicar.');
+    };
+    window.addEventListener('redtrejo:sesion-vencida', alVencerSesion);
+    return () => window.removeEventListener('redtrejo:sesion-vencida', alVencerSesion);
+  }, []);
 
   const estadoNavegacion = {
     tabActivo,
