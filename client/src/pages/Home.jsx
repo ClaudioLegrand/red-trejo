@@ -173,7 +173,18 @@ export default function Home() {
       })
       .catch((err) => {
         console.error('Error cargando publicaciones del perfil:', err);
-        if (vigente) setToast('No se pudieron cargar tus publicaciones');
+        if (!vigente) return;
+        if (err?.status === 401) {
+          localStorage.removeItem('redtrejo_token');
+          localStorage.removeItem('redtrejo_usuario');
+          setUsuario(null);
+          setServiciosPerfil([]);
+          setProductosPerfil([]);
+          setPublicarAbierto(false);
+          setToast('Tu sesión venció. Volvé a iniciar sesión.');
+        } else {
+          setToast('No se pudieron cargar tus publicaciones');
+        }
       });
 
     return () => { vigente = false; };
