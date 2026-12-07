@@ -28,6 +28,27 @@ const esProfesionalDestacado = (profesional) => (
   profesional?.verificado === true || profesional?.plan === 'premium'
 );
 
+const PLANES_BASE = {
+  whatsappVentas: '',
+  precioPremium: '15000',
+  mostrarPrecioPremium: true,
+  notaPremium: '',
+  precioPublicidad: '22000',
+  mostrarPrecioPublicidad: true,
+  notaPublicidad: '',
+  mostrarColectivos: false,
+  mostrarSos: false,
+};
+
+function leerPlanesCache() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem('redtrejo_planes') || 'null');
+    return guardado && typeof guardado === 'object' ? { ...PLANES_BASE, ...guardado } : PLANES_BASE;
+  } catch {
+    return PLANES_BASE;
+  }
+}
+
 export default function Home() {
   const { estaProcesando, ejecutar } = useEstadoCarga();
   const [usuario, setUsuario] = useState(() => {
@@ -42,17 +63,19 @@ export default function Home() {
   const [vistaActual, setVistaActual] = useState(null);
   const [panel, setPanel] = useState(null);
   const [planesAbierto, setPlanesAbierto] = useState(false);
-  const [planes, setPlanes] = useState({
-    whatsappVentas: '',
-    precioPremium: '15000',
-    mostrarPrecioPremium: true,
-    notaPremium: '',
-    precioPublicidad: '22000',
-    mostrarPrecioPublicidad: true,
-    notaPublicidad: '',
-    mostrarColectivos: true,
-    mostrarSos: true,
-});
+  const [planes, setPlanes] = useState(leerPlanesCache);
+  const aplicarPlanes = useCallback((data) => {
+    if (!data || typeof data !== 'object') return;
+    setPlanes((actual) => {
+      const siguiente = { ...actual, ...data };
+      try {
+        localStorage.setItem('redtrejo_planes', JSON.stringify(siguiente));
+      } catch {
+        // Ignorar si el almacenamiento local está lleno o bloqueado.
+      }
+      return siguiente;
+    });
+  }, []);
   const [publicarAbierto, setPublicarAbierto] = useState(false);
   const [avisoPerfil, setAvisoPerfil] = useState('');
   const [toast, setToast] = useState('');
@@ -106,11 +129,7 @@ export default function Home() {
     onError: () => setToast('No se pudo conectar con el servidor Java'),
     onCategoriasActualizadas: recibirCategoriasActualizadas,
     onPublicacionesActualizadas: recibirPublicacionesActualizadas,
-    onPlanesActualizadas: (data) => {
-      if (data && typeof data === 'object') {
-        setPlanes((actual) => ({ ...actual, ...data }));
-      }
-    },
+    onPlanesActualizadas: aplicarPlanes,
   });
   const [filtros, setFiltros] = useState({
     servicios: { categoria: null, busqueda: '' },
@@ -143,18 +162,16 @@ export default function Home() {
   }, [recibirCategoriasActualizadas]);
 
   useEffect(() => {
-    let vigente = true;
-    api.obtenerPlanes()
-      .then((data) => {
-        if (vigente && data && typeof data === 'object') {
-          setPlanes((actual) => ({ ...actual, ...data }));
-        }
-      })
-      .catch((error) => {
-        console.error('Error cargando planes comerciales:', error);
-      });
-    return () => { vigente = false; };
-  }, []);
+  let vigente = true;
+  api.obtenerPlanes()
+    .then((data) => {
+      if (vigente) aplicarPlanes(data);
+    })
+    .catch((error) => {
+      console.error('Error cargando planes comerciales:', error);
+    });
+  return () => { vigente = false; };
+}, [aplicarPlanes]);
 
   useEffect(() => {
     let vigente = true;
@@ -1109,7 +1126,7 @@ export default function Home() {
   const guardarPlanes = async (datos) => {
     try {
       const guardados = await api.actualizarPlanesAdmin(datos);
-      setPlanes((actual) => ({ ...actual, ...guardados }));
+      aplicarPlanes(guardados);
       setToast('Configuración comercial guardada');
       return true;
     } catch (error) {
