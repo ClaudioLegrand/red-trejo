@@ -50,11 +50,11 @@ export default function ModalPlanes({ planes, onCerrar }) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="titulo-modal-planes"
-      className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
+      className="fixed inset-0 z-[95] flex items-end justify-center bg-slate-900/50 pt-6 backdrop-blur-xs sm:items-center sm:p-4"
       onClick={onCerrar}
     >
       <div
-        className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+        className="max-h-[84dvh] w-full max-w-3xl overflow-y-auto overscroll-contain rounded-t-3xl bg-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">

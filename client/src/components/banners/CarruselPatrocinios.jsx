@@ -25,14 +25,14 @@ function ImagenBanner({ src, alt, prioritaria, banner }) {
 
   if (estado === 'error') {
     return (
-      <span className="flex min-h-[144px] items-center gap-4 bg-rose-50 p-4 sm:min-h-[160px]">
+      <span className="flex min-h-[144px] w-full items-center gap-4 bg-rose-50 p-4 sm:min-h-[160px]">
         <TarjetaTextoBanner banner={banner} />
       </span>
     );
   }
 
   return (
-    <span className={`block h-36 w-full overflow-hidden sm:h-40 ${
+    <span className={`block aspect-[2/1] w-full overflow-hidden md:aspect-auto md:h-40 ${
       estado === 'cargando' ? 'animate-pulse bg-slate-200' : 'bg-slate-100'
     }`}>
       <img
@@ -43,7 +43,7 @@ function ImagenBanner({ src, alt, prioritaria, banner }) {
         decoding="async"
         onLoad={() => setEstado('listo')}
         onError={() => setEstado('error')}
-        className="h-full w-full object-cover object-center"
+        className="block h-full w-full object-cover object-center"
       />
     </span>
   );
@@ -91,9 +91,9 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
                     api.registrarClicBanner(b.id).catch(() => {});
                     onAbrir(b);
                   }}
-                  className={`snap-center min-w-[85%] shrink-0 overflow-hidden rounded-2xl text-left shadow-md shadow-slate-900/10 transition-shadow hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 sm:min-w-[300px] md:min-w-0 md:w-full md:snap-none ${
+                  className={`isolate snap-center w-[85%] max-w-[85%] shrink-0 overflow-hidden rounded-2xl text-left shadow-md shadow-slate-900/10 transition-shadow hover:shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 sm:w-[320px] sm:max-w-[320px] md:w-full md:max-w-none md:snap-none ${
                     b.imagen
-                      ? 'border border-slate-200/70 ring-1 ring-black/5 bg-white'
+                      ? 'block border border-slate-200/70 ring-1 ring-black/5 bg-white'
                       : 'flex min-h-[144px] items-center gap-4 border border-rose-200/80 bg-rose-50 p-4 active:bg-rose-100 sm:min-h-[160px]'
                   }`}>
             {b.imagen ? (
