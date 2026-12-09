@@ -748,6 +748,17 @@ function extraerDisponibilidadServicio(datos) {
 
   const instagram = typeof disp.instagram === 'string' && disp.instagram.startsWith('https://') ? disp.instagram : '';
   const facebook = typeof disp.facebook === 'string' && disp.facebook.startsWith('https://') ? disp.facebook : '';
+  const abierto24 = Boolean(datos.urgencias24 || disp.urgencias24);
+  const textoHorarioLimpio = String(datos.horarios ?? '').replace(/Urgencias 24hs/gi, 'Abierto 24hs');
+
+  if (abierto24) {
+    return {
+      instagram,
+      facebook,
+      tieneDosTurnos: false,
+      textoUnico: textoHorarioLimpio || 'Abierto 24hs',
+    };
+  }
 
   const mananaDesde = disp.mananaDesde ?? disp.desde ?? '';
   const mananaHasta = disp.mananaHasta ?? disp.hasta ?? '';
@@ -760,14 +771,13 @@ function extraerDisponibilidadServicio(datos) {
       instagram,
       facebook,
       tieneDosTurnos: false,
-      textoUnico: datos.horarios || '',
+      textoUnico: textoHorarioLimpio,
     };
   }
 
   const fmt = (h) => `${Number(h.split(':')[0])}:${h.split(':')[1] ?? '00'}`;
-  const textoBase = String(datos.horarios ?? '');
-  const dias = textoBase.includes('· Mañana')
-    ? textoBase.split('· Mañana')[0].trim()
+  const dias = textoHorarioLimpio.includes('· Mañana')
+    ? textoHorarioLimpio.split('· Mañana')[0].trim()
     : '';
 
   return {
@@ -1017,8 +1027,8 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                     </span>
                   )}
                   {datos.urgencias24 && (
-                    <span className="inline-flex rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200/80">
-                      Urgencias 24hs
+                    <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200/80">
+                      Abierto 24hs
                     </span>
                   )}
                 </div>
@@ -1161,8 +1171,8 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
               )}
 
               {datos.urgencias24 && (
-                <p className="inline-flex rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-800">
-                  Atención de urgencias 24hs
+                <p className="inline-flex rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
+                  Abierto 24hs
                 </p>
               )}
 

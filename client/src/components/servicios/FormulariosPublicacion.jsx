@@ -516,7 +516,7 @@ function SeccionVisibilidad({ activo, onCambio }) {
 const DIAS = [['lun', 'Lun'], ['mar', 'Mar'], ['mie', 'Mié'], ['jue', 'Jue'], ['vie', 'Vie'], ['sab', 'Sáb'], ['dom', 'Dom']];
 const hora = (h) => (h ? `${Number(h.split(':')[0])}:${h.split(':')[1] ?? '00'}` : '');
 
-function armarHorarios({ dias, mananaDesde, mananaHasta, tardeDesde, tardeHasta, urgencias24 }) {
+function armarHorarios({ dias, mananaDesde, mananaHasta, tardeDesde, tardeHasta, abierto24 }) {
   const idx = DIAS.map(([k], i) => (dias.includes(k) ? i : -1)).filter((i) => i >= 0);
   const tramos = [];
   for (let i = 0; i < idx.length;) {
@@ -525,13 +525,16 @@ function armarHorarios({ dias, mananaDesde, mananaHasta, tardeDesde, tardeHasta,
     tramos.push(j - i >= 2 ? `${DIAS[idx[i]][1]} a ${DIAS[idx[j]][1]}` : idx.slice(i, j + 1).map((n) => DIAS[n][1]).join(', '));
     i = j + 1;
   }
+  if (abierto24) {
+    return [tramos.join(', '), 'Abierto 24hs'].filter(Boolean).join(' · ');
+  }
   const rangoManana = mananaDesde && mananaHasta ? `${hora(mananaDesde)} a ${hora(mananaHasta)}` : '';
   const rangoTarde = tardeDesde && tardeHasta ? `${hora(tardeDesde)} a ${hora(tardeHasta)}` : '';
   const textoHoras = rangoManana && rangoTarde
     ? `Mañana ${rangoManana} · Tarde ${rangoTarde}`
     : rangoManana || rangoTarde;
 
-  return [tramos.join(', '), textoHoras, urgencias24 ? 'Urgencias 24hs' : '']
+  return [tramos.join(', '), textoHoras]
     .filter(Boolean)
     .join(' · ');
 }
@@ -549,6 +552,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
     ? OTRA_CATEGORIA
     : categoriaInicialPredefinida ? categoriaInicial : '';
 
+  const abierto24Inicial = Boolean(inicial?.urgencias24);
   const fotosIniciales = Array.isArray(inicial?.fotos) ? inicial.fotos.filter(Boolean) : [];
   const [nombre, setNombre] = useState(nombreInicial.titulo);
   const [categoria, setCategoria] = useState(categoriaFormularioInicial);
@@ -559,12 +563,12 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
   const [instagram, setInstagram] = useState(disp.instagram ?? '');
   const [facebook, setFacebook] = useState(disp.facebook ?? '');
   const [dias, setDias] = useState(Array.isArray(disp.dias) ? disp.dias : []);
-  const [mananaDesde, setMananaDesde] = useState(disp.mananaDesde ?? disp.desde ?? '');
-  const [mananaHasta, setMananaHasta] = useState(disp.mananaHasta ?? disp.hasta ?? '');
-  const [tardeDesde, setTardeDesde] = useState(disp.tardeDesde ?? '');
-  const [tardeHasta, setTardeHasta] = useState(disp.tardeHasta ?? '');
-  const [conTurnoTarde, setConTurnoTarde] = useState(Boolean(disp.tardeDesde || disp.tardeHasta));
-  const [urgencias24, setUrgencias24] = useState(Boolean(inicial?.urgencias24));
+  const [mananaDesde, setMananaDesde] = useState(abierto24Inicial ? '' : (disp.mananaDesde ?? disp.desde ?? ''));
+  const [mananaHasta, setMananaHasta] = useState(abierto24Inicial ? '' : (disp.mananaHasta ?? disp.hasta ?? ''));
+  const [tardeDesde, setTardeDesde] = useState(abierto24Inicial ? '' : (disp.tardeDesde ?? ''));
+  const [tardeHasta, setTardeHasta] = useState(abierto24Inicial ? '' : (disp.tardeHasta ?? ''));
+  const [conTurnoTarde, setConTurnoTarde] = useState(!abierto24Inicial && Boolean(disp.tardeDesde || disp.tardeHasta));
+  const [abierto24, setAbierto24] = useState(abierto24Inicial);
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 6));
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
@@ -603,7 +607,21 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
     `${actual.trim()}${actual.trim() ? ' ' : ''}${frase}`.slice(0, 150)
   ));
 
-  const activarTurnoTarde = () => setConTurnoTarde(true);
+  const alternarAbierto24 = (activo24) => {
+    setAbierto24(activo24);
+    if (activo24) {
+      setMananaDesde('');
+      setMananaHasta('');
+      setTardeDesde('');
+      setTardeHasta('');
+      setConTurnoTarde(false);
+    }
+  };
+
+  const activarTurnoTarde = () => {
+    if (abierto24) return;
+    setConTurnoTarde(true);
+  };
   const quitarTurnoTarde = () => {
     setConTurnoTarde(false);
     setTardeDesde('');
@@ -618,9 +636,11 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
       enfocarPrimerCampo(faltantes);
       return;
     }
-    const tDesde = conTurnoTarde ? tardeDesde : '';
-    const tHasta = conTurnoTarde ? tardeHasta : '';
-    const hayDisponibilidad = dias.length > 0 || urgencias24 || (mananaDesde && mananaHasta) || (tDesde && tHasta);
+    const mDesde = abierto24 ? '' : mananaDesde;
+    const mHasta = abierto24 ? '' : mananaHasta;
+    const tDesde = !abierto24 && conTurnoTarde ? tardeDesde : '';
+    const tHasta = !abierto24 && conTurnoTarde ? tardeHasta : '';
+    const hayDisponibilidad = dias.length > 0 || abierto24 || (mDesde && mHasta) || (tDesde && tHasta);
     const fotosFinales = (puedeSubirTrabajos ? fotos : fotos.slice(0, 1)).filter(Boolean);
     const instagramLimpio = normalizarRedSocial(instagram, 'instagram');
     const facebookLimpio = normalizarRedSocial(facebook, 'facebook');
@@ -638,26 +658,26 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
         horarios: hayDisponibilidad
           ? armarHorarios({
               dias,
-              mananaDesde,
-              mananaHasta,
+              mananaDesde: mDesde,
+              mananaHasta: mHasta,
               tardeDesde: tDesde,
               tardeHasta: tHasta,
-              urgencias24,
+              abierto24,
             })
           : (inicial?.horarios ?? ''),
         disponibilidad: {
           dias,
-          desde: mananaDesde,
-          hasta: mananaHasta,
-          mananaDesde,
-          mananaHasta,
+          desde: mDesde,
+          hasta: mHasta,
+          mananaDesde: mDesde,
+          mananaHasta: mHasta,
           tardeDesde: tDesde,
           tardeHasta: tHasta,
-          urgencias24,
+          urgencias24: abierto24,
           instagram: instagramLimpio,
           facebook: facebookLimpio,
         },
-        urgencias24,
+        urgencias24: abierto24,
         foto: fotosFinales[0] ?? '',
         fotos: fotosFinales,
         interesPremium: Boolean(inicial?.interesPremium),
@@ -738,24 +758,44 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
           </div>
         </fieldset>
 
-        <div className="space-y-3 rounded-xl border border-slate-200/80 bg-white p-3">
+        <label className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 font-semibold transition ${
+          abierto24
+            ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900'
+            : 'border-gray-300 bg-white text-slate-900'
+        }`}>
+          <input
+            type="checkbox"
+            checked={abierto24}
+            onChange={(e) => alternarAbierto24(e.target.checked)}
+            className="h-5 w-5 accent-emerald-600"
+          />
+          Abierto 24hs
+        </label>
+
+        <div className={`space-y-3 rounded-xl border border-slate-200/80 bg-white p-3 transition ${abierto24 ? 'opacity-50' : ''}`}>
           <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
             {conTurnoTarde ? 'Turno mañana' : 'Horario de atención'}
           </p>
+          {abierto24 && (
+            <p className="text-xs font-medium text-emerald-700">
+              Con «Abierto 24hs» activado no hace falta cargar horarios.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <Campo id="srv-desde" etiqueta="Desde">
-              <input id="srv-desde" type="time" value={mananaDesde} onChange={(e) => setMananaDesde(e.target.value)} className={entrada} />
+              <input id="srv-desde" type="time" value={mananaDesde} disabled={abierto24} onChange={(e) => setMananaDesde(e.target.value)} className={entrada} />
             </Campo>
             <Campo id="srv-hasta" etiqueta="Hasta">
-              <input id="srv-hasta" type="time" value={mananaHasta} onChange={(e) => setMananaHasta(e.target.value)} className={entrada} />
+              <input id="srv-hasta" type="time" value={mananaHasta} disabled={abierto24} onChange={(e) => setMananaHasta(e.target.value)} className={entrada} />
             </Campo>
           </div>
 
           {!conTurnoTarde ? (
             <button
               type="button"
+              disabled={abierto24}
               onClick={activarTurnoTarde}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50/60 hover:text-rose-700"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50/60 hover:text-rose-700 disabled:pointer-events-none"
             >
               <Plus size={14} aria-hidden /> Agregar turno tarde (horario cortado)
             </button>
@@ -765,6 +805,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Turno tarde</p>
                 <button
                   type="button"
+                  disabled={abierto24}
                   onClick={quitarTurnoTarde}
                   className="text-xs font-semibold text-slate-500 transition hover:text-rose-600"
                 >
@@ -773,23 +814,20 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <Campo id="srv-tarde-desde" etiqueta="Desde">
-                  <input id="srv-tarde-desde" type="time" value={tardeDesde} onChange={(e) => setTardeDesde(e.target.value)} className={entrada} />
+                  <input id="srv-tarde-desde" type="time" value={tardeDesde} disabled={abierto24} onChange={(e) => setTardeDesde(e.target.value)} className={entrada} />
                 </Campo>
                 <Campo id="srv-tarde-hasta" etiqueta="Hasta">
-                  <input id="srv-tarde-hasta" type="time" value={tardeHasta} onChange={(e) => setTardeHasta(e.target.value)} className={entrada} />
+                  <input id="srv-tarde-hasta" type="time" value={tardeHasta} disabled={abierto24} onChange={(e) => setTardeHasta(e.target.value)} className={entrada} />
                 </Campo>
               </div>
             </div>
           )}
         </div>
 
-        <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-300 bg-white px-3 py-3 font-semibold text-slate-900">
-          <input type="checkbox" checked={urgencias24} onChange={(e) => setUrgencias24(e.target.checked)} className="h-5 w-5 accent-slate-900" />
-          Atención de Urgencias 24hs
-        </label>
-
-        {inicial?.horarios && dias.length === 0 && !urgencias24 && !(mananaDesde && mananaHasta) && !(tardeDesde && tardeHasta) && (
-          <p className="text-xs text-slate-600">Horario actual: {inicial.horarios}. Se mantiene si no elegís días ni horas.</p>
+        {inicial?.horarios && dias.length === 0 && !abierto24 && !(mananaDesde && mananaHasta) && !(tardeDesde && tardeHasta) && (
+          <p className="text-xs text-slate-600">
+            Horario actual: {String(inicial.horarios).replace(/Urgencias 24hs/gi, 'Abierto 24hs')}. Se mantiene si no elegís días ni horas.
+          </p>
         )}
       </SeccionForm>
 

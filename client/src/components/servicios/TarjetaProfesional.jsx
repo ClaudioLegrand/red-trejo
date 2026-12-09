@@ -11,7 +11,7 @@ const fotosDe = (profesional) => (
 );
 const mensajeWa = (nombre) => `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`;
 
-function PortadaProfesional({ foto, nombre, identificador, verificado, urgencias24, cantTrabajos }) {
+function PortadaProfesional({ foto, nombre, identificador, verificado, abierto24, cantTrabajos }) {
   const [imagenFallida, setImagenFallida] = useState(false);
   const [cargando, setCargando] = useState(Boolean(foto));
   const degradado = fondoProfesionalPorId(identificador ?? nombre);
@@ -46,9 +46,9 @@ function PortadaProfesional({ foto, nombre, identificador, verificado, urgencias
         className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-slate-950/55 via-slate-950/15 to-transparent"
       />
 
-      {urgencias24 && (
-        <span className="absolute left-3 top-3 rounded-full bg-rose-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
-          Urgencias 24hs
+      {abierto24 && (
+        <span className="absolute left-3 top-3 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-xs">
+          Abierto 24hs
         </span>
       )}
 
@@ -68,7 +68,7 @@ function PortadaProfesional({ foto, nombre, identificador, verificado, urgencias
 }
 
 function TarjetaGratis({ profesional, onAbrir }) {
-  const { nombre = 'Sin nombre', categoria = '', promedio = 0, totalVotos = 0 } = profesional;
+  const { nombre = 'Sin nombre', categoria = '', urgencias24, promedio = 0, totalVotos = 0 } = profesional;
   const textoTitulo = separarRubroDelTitulo(nombre);
   const nombreVisible = textoTitulo.titulo || nombre;
   const categoriaVisible = textoTitulo.rubro || categoria;
@@ -88,10 +88,15 @@ function TarjetaGratis({ profesional, onAbrir }) {
             <span className="truncate">{categoriaVisible}</span>
           </span>
         )}
-        <span className="mt-2 block">
+        <span className="mt-2 flex flex-wrap items-center gap-2">
           {totalVotos > 0
             ? <Estrellas promedio={promedio} total={totalVotos} />
             : <span className="text-xs text-slate-400">Sin reseñas aún</span>}
+          {urgencias24 && (
+            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/80">
+              Abierto 24hs
+            </span>
+          )}
         </span>
       </span>
       <ChevronRight size={20} aria-hidden className="shrink-0 text-slate-500" />
@@ -135,7 +140,7 @@ function TarjetaPremium({ profesional, onAbrir }) {
           nombre={nombreVisible}
           identificador={profesional.id ?? nombreVisible}
           verificado={verificado}
-          urgencias24={Boolean(urgencias24)}
+          abierto24={Boolean(urgencias24)}
           cantTrabajos={cantTrabajos}
         />
         <div className="space-y-2.5 px-4 pb-3.5 pt-3">

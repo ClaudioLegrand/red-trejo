@@ -49,6 +49,23 @@ function leerPlanesCache() {
   }
 }
 
+function leerAdminCache() {
+  try {
+    const guardado = JSON.parse(localStorage.getItem('redtrejo_admin_cache') || 'null');
+    return guardado && typeof guardado === 'object' ? guardado : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarAdminCache(datos) {
+  try {
+    localStorage.setItem('redtrejo_admin_cache', JSON.stringify(datos));
+  } catch {
+    // Ignorar si el almacenamiento local está lleno o bloqueado.
+  }
+}
+
 export default function Home() {
   const { estaProcesando, ejecutar } = useEstadoCarga();
   const [usuario, setUsuario] = useState(() => {
@@ -139,8 +156,10 @@ export default function Home() {
   // Estado de la plataforma
   const [volverA, setVolverA] = useState(null);
   const [admin, setAdmin] = useState({ tab: 'usuarios', usuarioId: null, busqueda: '' });
-  const [usuarios, setUsuarios] = useState([]);
-  const [registros, setRegistros] = useState([]);
+  const [adminCacheInicial] = useState(leerAdminCache);
+  const [usuarios, setUsuarios] = useState(() => adminCacheInicial?.usuarios ?? []);
+  const [registros, setRegistros] = useState(() => adminCacheInicial?.registros ?? []);
+  const cargandoAdminRef = useRef(false);
   const centinela = useRef(null);
   const scrollGuardado = useRef(0);
   const scrollAdmin = useRef(0);
@@ -284,13 +303,19 @@ export default function Home() {
 }, [cargando, clasificados, profesionales]);
 
   const cargarDatosAdmin = async () => {
+    if (cargandoAdminRef.current) return;
+    cargandoAdminRef.current = true;
     const revisionInicial = revisionCategoriasRef.current;
     try {
       const [data, categorias] = await Promise.all([
         api.obtenerDatosAdmin(),
         api.obtenerCategoriasAdmin().catch(() => api.obtenerCategorias().catch(() => [])),
       ]);
-      setUsuarios(data.usuarios ?? []);
+      const listaUsuarios = data.usuarios ?? [];
+      const listaPatrocinios = data.patrocinios ?? [];
+      const listaRegistros = data.registros ?? [];
+
+      setUsuarios(listaUsuarios);
       setProfesionales(
         (data.profesionales ?? []).map((p) => ({
           ...p,
@@ -298,8 +323,14 @@ export default function Home() {
         }))
       );
       setClasificados((data.clasificados ?? []).map((c) => ({ ...c, propietario: c.vendedor })));
-      setPatrocinios(data.patrocinios ?? []);
-      setRegistros(data.registros ?? []);
+      setPatrocinios(listaPatrocinios);
+      setRegistros(listaRegistros);
+      guardarAdminCache({
+        usuarios: listaUsuarios,
+        patrocinios: listaPatrocinios,
+        registros: listaRegistros,
+      });
+
       const listaCategorias = Array.isArray(categorias) ? categorias : [];
       if (listaCategorias.length > 0 && revisionCategoriasRef.current === revisionInicial) {
         recibirCategoriasActualizadas(listaCategorias);
@@ -307,11 +338,19 @@ export default function Home() {
     } catch (err) {
       console.error('Error cargando datos de admin:', err);
       setToast('No se pudieron cargar los datos de administración');
+    } finally {
+      cargandoAdminRef.current = false;
     }
   };
   useEffect(() => {
     cargarDatosAdminRef.current = cargarDatosAdmin;
   });
+
+  useEffect(() => {
+    if (vistaActual?.tipo === 'admin' && usuario?.esAdmin) {
+      void cargarDatosAdminRef.current?.();
+    }
+  }, [vistaActual?.tipo, usuario?.esAdmin]);
 
   const tabDatos = tabActivo === 'clasificados' ? 'clasificados' : 'servicios';
   const seccionesCatalogo = useMemo(() => seccionesConCategorias(categoriasPublicas), [categoriasPublicas]);
