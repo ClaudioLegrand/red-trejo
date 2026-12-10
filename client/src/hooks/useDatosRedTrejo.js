@@ -159,8 +159,15 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
               ? JSON.parse(profesional.disponibilidad)
               : profesional.disponibilidad,
           }));
-          setProfesionales(lista);
-          actualizarCache({ profesionales: lista });
+          setProfesionales((actuales) => {
+            const anterioresPorId = new Map(actuales.map((item) => [item.id, item]));
+            const fusionada = lista.map((profesional) => ({
+              ...profesional,
+              comentarios: profesional.comentarios ?? anterioresPorId.get(profesional.id)?.comentarios ?? null,
+            }));
+            actualizarCache({ profesionales: fusionada });
+            return fusionada;
+          });
           onPublicacionesActualizadasRef.current?.(tipo);
         } else if (tipo === 'CLASIFICADOS') {
           const lista = (await api.obtenerClasificados())
@@ -170,16 +177,16 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
           onPublicacionesActualizadasRef.current?.(tipo);
         } else if (tipo === 'PLANES') {
           const planesActualizados = await api.obtenerPlanes();
-          onPlanesActualizadasRef.current?.(planesActualizados);
+            onPlanesActualizadasRef.current?.(planesActualizados);
+          }
+        } catch (error) {
+          console.error(`Error actualizando ${tipo} desde WebSocket:`, error);
         }
-      } catch (error) {
-        console.error(`Error actualizando ${tipo} desde WebSocket:`, error);
-      }
-    };
+      };
 
-    const desconectar = conectarSocket(({ tipo }) => {
-      const programar = (tipoARefrescar) => {
-        const temporizadorActual = temporizadores.get(tipoARefrescar);
+      const desconectar = conectarSocket(({ tipo }) => {
+        const programar = (tipoARefrescar) => {
+          const temporizadorActual = temporizadores.get(tipoARefrescar);
         if (temporizadorActual !== undefined) window.clearTimeout(temporizadorActual);
         temporizadores.set(tipoARefrescar, window.setTimeout(() => {
           temporizadores.delete(tipoARefrescar);

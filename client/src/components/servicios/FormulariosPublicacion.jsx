@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef, useState } from 'react';
+import { createElement, useEffect, useId, useRef, useState } from 'react';
 import { Camera, Crop, Plus, Sparkles, Star, X } from 'lucide-react';
 import { subirImagen } from '../../services/cloudinary';
 import { iconoCategoria } from '../../utils/catalogo';
@@ -268,6 +268,12 @@ function AyudasDescripcion({ frases, onElegir }) {
   );
 }
 
+function esImagenValida(archivo) {
+  if (!archivo) return false;
+  if (archivo.type && archivo.type.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp|gif|heic|heif)$/i.test(archivo.name ?? '');
+}
+
 function ZonaFotos({
   fotos,
   onCambio,
@@ -278,6 +284,7 @@ function ZonaFotos({
   permitirCambiarAspecto = true,
   permitirElegirPortada = false,
 }) {
+  const inputId = useId();
   const ref = useRef(null);
   const [subiendo, setSubiendo] = useState(false);
   const [errorFoto, setErrorFoto] = useState('');
@@ -288,13 +295,19 @@ function ZonaFotos({
   const archivoActualRecorte = colaRecorte[0] ?? null;
 
   const agregar = (e) => {
-    const disponibles = reencuadrandoUrl ? 1 : max - fotos.length;
-    const archivos = Array.from(e.target.files ?? [])
-      .filter((f) => f.type.startsWith('image/'))
-      .slice(0, Math.max(0, disponibles));
+    const seleccionados = Array.from(e.target.files ?? []);
     e.target.value = '';
+    if (!seleccionados.length) {
+      setReencuadrandoUrl(null);
+      return;
+    }
+    const disponibles = reencuadrandoUrl ? 1 : max - fotos.length;
+    const archivos = seleccionados
+      .filter(esImagenValida)
+      .slice(0, Math.max(0, disponibles));
     if (!archivos.length) {
       setReencuadrandoUrl(null);
+      setErrorFoto('El archivo elegido no es una imagen compatible. Probá con JPG, PNG o WebP.');
       return;
     }
     setErrorFoto('');
@@ -364,9 +377,27 @@ function ZonaFotos({
     onCambio(fotos.filter((_, k) => k !== i));
   };
 
+  const activarConTeclado = (e, urlReemplazo = null) => {
+    if (subiendo) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setReencuadrandoUrl(urlReemplazo);
+      ref.current?.click();
+    }
+  };
+
   return (
-    <div className="space-y-3">
-      <input ref={ref} type="file" accept="image/*" multiple={max > 1} onChange={agregar} className="hidden" tabIndex={-1} />
+    <div className="relative space-y-3">
+      <input
+        id={inputId}
+        ref={ref}
+        type="file"
+        accept="image/*"
+        multiple={max > 1}
+        disabled={subiendo}
+        onChange={agregar}
+        className="sr-only"
+      />
 
       {fotos.length > 0 && (
         <ul className={`grid gap-2.5 ${max === 1 ? 'grid-cols-1' : permitirElegirPortada ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3'}`}>
@@ -435,17 +466,18 @@ function ZonaFotos({
                         <Crop size={14} aria-hidden /> Reencuadrar portada
                       </button>
                     )}
-                    <button
-                      type="button"
-                      disabled={subiendo}
-                      onClick={() => {
-                        setReencuadrandoUrl(src);
-                        ref.current?.click();
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+                    <label
+                      htmlFor={subiendo ? undefined : inputId}
+                      role="button"
+                      tabIndex={subiendo ? -1 : 0}
+                      onClick={() => !subiendo && setReencuadrandoUrl(src)}
+                      onKeyDown={(e) => activarConTeclado(e, src)}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 ${
+                        subiendo ? 'pointer-events-none opacity-60' : ''
+                      }`}
                     >
                       <Camera size={14} aria-hidden /> Cambiar imagen
-                    </button>
+                    </label>
                   </div>
                 )}
               </li>
@@ -457,11 +489,15 @@ function ZonaFotos({
       {errorFoto && <p role="alert" className="text-sm font-semibold text-red-700">{errorFoto}</p>}
 
       {fotos.length === 0 ? (
-        <button
-          type="button"
-          disabled={subiendo}
-          onClick={() => ref.current?.click()}
-          className="flex w-full flex-col items-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-white px-4 py-6 text-center text-slate-800 transition hover:border-rose-300 hover:bg-rose-50/40 active:bg-gray-100 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
+        <label
+          htmlFor={subiendo ? undefined : inputId}
+          role="button"
+          tabIndex={subiendo ? -1 : 0}
+          onClick={() => !subiendo && setReencuadrandoUrl(null)}
+          onKeyDown={(e) => activarConTeclado(e, null)}
+          className={`flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-white px-4 py-6 text-center text-slate-800 transition hover:border-rose-300 hover:bg-rose-50/40 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+            subiendo ? 'pointer-events-none opacity-60' : ''
+          }`}
         >
           <Camera size={30} aria-hidden className="text-slate-600" />
           <span className="text-sm font-semibold">{subiendo ? 'Subiendo foto...' : textoSubir}</span>
@@ -472,17 +508,21 @@ function ZonaFotos({
                 ? `Hasta ${max} fotos · Podés reencuadrar antes de subir`
                 : 'Podés ajustar el encuadre antes de subir'}
           </span>
-        </button>
+        </label>
       ) : fotos.length < max && (
-        <button
-          type="button"
-          disabled={subiendo}
-          onClick={() => ref.current?.click()}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50/50 hover:text-rose-700 disabled:opacity-60"
+        <label
+          htmlFor={subiendo ? undefined : inputId}
+          role="button"
+          tabIndex={subiendo ? -1 : 0}
+          onClick={() => !subiendo && setReencuadrandoUrl(null)}
+          onKeyDown={(e) => activarConTeclado(e, null)}
+          className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50/50 hover:text-rose-700 ${
+            subiendo ? 'pointer-events-none opacity-60' : ''
+          }`}
         >
           <Camera size={17} aria-hidden />
           {subiendo ? 'Subiendo fotos...' : `Agregar más fotos (${fotos.length} de ${max})`}
-        </button>
+        </label>
       )}
 
       {archivoActualRecorte && (

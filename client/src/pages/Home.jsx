@@ -107,6 +107,7 @@ export default function Home() {
   const [revisionSocket, setRevisionSocket] = useState(0);
   const revisionCategoriasRef = useRef(0);
   const cargarDatosAdminRef = useRef(null);
+  const actualizarDetalleAbiertoRef = useRef(null);
   const recibirCategoriasActualizadas = useCallback((categorias) => {
     revisionCategoriasRef.current += 1;
     setRevisionSocket((revision) => revision + 1);
@@ -119,9 +120,12 @@ export default function Home() {
       categoriasIguales(actuales, lista) ? actuales : lista
     ));
   }, []);
-  const recibirPublicacionesActualizadas = useCallback(() => {
-    setRevisionSocket((revision) => revision + 1);
-    const token = localStorage.getItem('redtrejo_token');
+  const recibirPublicacionesActualizadas = useCallback((tipo) => {
+  setRevisionSocket((revision) => revision + 1);
+  if (tipo === 'PROFESIONALES') {
+    actualizarDetalleAbiertoRef.current?.();
+  }
+  const token = localStorage.getItem('redtrejo_token');
     if (usuario?.id && token) {
       api.obtenerPerfil()
         .then((perfil) => {
@@ -137,7 +141,7 @@ export default function Home() {
         .catch((error) => console.error('Error sincronizando publicaciones del perfil:', error));
     }
     if (usuario?.esAdmin) void cargarDatosAdminRef.current?.();
-  }, [usuario]);
+    }, [usuario]);
   const {
     cargando, profesionales, setProfesionales, clasificados, setClasificados,
     patrocinios, setPatrocinios, farmacia, setFarmacia, colectivos,
@@ -147,6 +151,33 @@ export default function Home() {
     onCategoriasActualizadas: recibirCategoriasActualizadas,
     onPublicacionesActualizadas: recibirPublicacionesActualizadas,
     onPlanesActualizadas: aplicarPlanes,
+  });
+  useEffect(() => {
+    actualizarDetalleAbiertoRef.current = () => {
+      if (vistaActual?.tipo !== 'profesional' || vistaActual?.id == null) return;
+      const idAbierto = vistaActual.id;
+      api.obtenerProfesional(idAbierto)
+        .then((detalle) => {
+          setProfesionales((lista) => lista.map((p) => {
+            if (p.id !== idAbierto) return p;
+            const comentariosNuevos = Array.isArray(detalle.comentarios) ? detalle.comentarios : [];
+            const comentariosActuales = Array.isArray(p.comentarios) ? p.comentarios : [];
+            const sinCambios = p.totalVotos === detalle.totalVotos
+              && p.promedio === detalle.promedio
+              && comentariosActuales.length === comentariosNuevos.length
+              && comentariosActuales[0]?.id === comentariosNuevos[0]?.id;
+            if (sinCambios) return p;
+            return {
+              ...p,
+              ...detalle,
+              disponibilidad: typeof detalle.disponibilidad === 'string'
+                ? JSON.parse(detalle.disponibilidad)
+                : detalle.disponibilidad,
+            };
+          }));
+        })
+        .catch((error) => console.error('Error sincronizando reseñas en vivo:', error));
+    };
   });
   const [filtros, setFiltros] = useState({
     servicios: { categoria: null, busqueda: '' },
@@ -905,6 +936,7 @@ export default function Home() {
     try {
       const res = await api.agregarResena(id, { calificacion, texto });
       registrar(`Nueva reseña en ${profesionales.find((p) => p.id === id)?.nombre ?? 'un servicio'} (${calificacion}★)`);
+      const textoLimpio = String(texto ?? '').trim();
       setProfesionales((lista) =>
         lista.map((p) => {
           if (p.id !== id) return p;
@@ -912,14 +944,17 @@ export default function Home() {
             id: res.id,
             nombre: res.nombre || usuario?.nombre || 'Vecino',
             calificacion,
-            texto: String(texto ?? '').trim(),
+            texto: textoLimpio,
             fecha: new Date().toISOString().slice(0, 10),
           };
+          const previas = Array.isArray(p.comentarios)
+            ? p.comentarios.filter((c) => c.id !== res.id)
+            : [];
           return {
             ...p,
             promedio: res.promedio,
             totalVotos: res.totalVotos,
-            comentarios: [nueva, ...(Array.isArray(p.comentarios) ? p.comentarios : [])],
+            comentarios: [nueva, ...previas],
           };
         })
       );
