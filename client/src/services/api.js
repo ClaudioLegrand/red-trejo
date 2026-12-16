@@ -1,9 +1,72 @@
 import { normalizarCategorias } from '../utils/catalogo';
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/+$/, '');
+const CLAVE_TOKEN = 'redtrejo_token';
+const CLAVE_USUARIO = 'redtrejo_usuario';
+const CLAVE_PERFIL_CACHE = 'redtrejo_perfil_cache';
+const CLAVE_ADMIN_CACHE = 'redtrejo_admin_cache';
+const MARGEN_EXPIRACION_MS = 60_000;
+
+export function limpiarSesionLocal() {
+  localStorage.removeItem(CLAVE_TOKEN);
+  localStorage.removeItem(CLAVE_USUARIO);
+  localStorage.removeItem(CLAVE_PERFIL_CACHE);
+  localStorage.removeItem(CLAVE_ADMIN_CACHE);
+}
+
+function expiracionJwtMs(token) {
+  try {
+    const partes = String(token ?? '').split('.');
+    if (partes.length !== 3) return null;
+    const base64 = partes[1].replace(/-/g, '+').replace(/_/g, '/');
+    const relleno = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+    const payload = JSON.parse(atob(relleno));
+    return typeof payload?.exp === 'number' ? payload.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+export function obtenerTokenValido() {
+  const token = localStorage.getItem(CLAVE_TOKEN);
+  if (!token) return null;
+  const expiraEn = expiracionJwtMs(token);
+  if (!expiraEn || Date.now() >= expiraEn - MARGEN_EXPIRACION_MS) {
+    limpiarSesionLocal();
+    return null;
+  }
+  return token;
+}
+
+function requiereSesion(ruta, metodo) {
+  if (ruta.startsWith('/auth/')) return false;
+  if (ruta.startsWith('/perfil') || ruta.startsWith('/admin')) return true;
+  if (metodo === 'POST' && /^\/banners\/\d+\/clic$/.test(ruta)) return false;
+  return metodo !== 'GET' && metodo !== 'HEAD' && metodo !== 'OPTIONS';
+}
+
+function notificarSesionVencida(mensaje) {
+  window.dispatchEvent(new CustomEvent('redtrejo:sesion-vencida', {
+    detail: { mensaje },
+  }));
+}
 
 async function request(ruta, opciones = {}) {
-  const token = localStorage.getItem('redtrejo_token');
+  const metodo = String(opciones.method || 'GET').toUpperCase();
+  const habiaUsuario = Boolean(localStorage.getItem(CLAVE_USUARIO));
+  const token = obtenerTokenValido();
+
+  if (!token && habiaUsuario && !ruta.startsWith('/auth/')) {
+    limpiarSesionLocal();
+    notificarSesionVencida('Tu sesión venció. Iniciá sesión con Google para continuar.');
+  }
+
+  if (!token && requiereSesion(ruta, metodo)) {
+    const err = new Error('Tu sesión venció. Iniciá sesión con Google para continuar.');
+    err.status = 401;
+    throw err;
+  }
+
   const headers = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -16,12 +79,6 @@ async function request(ruta, opciones = {}) {
   });
 
   if (!res.ok) {
-    if (res.status === 401 && token && !ruta.startsWith('/auth/')) {
-      localStorage.removeItem('redtrejo_token');
-      localStorage.removeItem('redtrejo_usuario');
-      window.dispatchEvent(new Event('redtrejo:sesion-vencida'));
-    }
-
     let mensaje = `Error ${res.status} en ${ruta}`;
     try {
       const cuerpo = await res.json();
@@ -31,6 +88,15 @@ async function request(ruta, opciones = {}) {
     } catch {
       // La respuesta de error puede no tener un cuerpo JSON.
     }
+
+    if (res.status === 401 && token && !ruta.startsWith('/auth/')) {
+      limpiarSesionLocal();
+      notificarSesionVencida('Tu sesión venció. Volvé a iniciar sesión con Google.');
+    } else if (res.status === 403 && token && /suspendid|inexistente/i.test(mensaje)) {
+      limpiarSesionLocal();
+      notificarSesionVencida(mensaje);
+    }
+
     const err = new Error(mensaje);
     err.status = res.status;
     throw err;
@@ -135,6 +201,8 @@ export const api = {
     request(`/admin/productos/${id}/asignar`, { method: 'PATCH', body: JSON.stringify(datos) }),
   alternarPremium: (id) =>
     request(`/admin/profesionales/${id}/premium`, { method: 'PATCH' }),
+  configurarPremium: (id, datos) =>
+    request(`/admin/profesionales/${id}/plan`, { method: 'PATCH', body: JSON.stringify(datos) }),
   alternarSuspension: (id) =>
     request(`/admin/usuarios/${id}/suspendido`, { method: 'PATCH' }),
   eliminarResena: (id) =>
@@ -145,6 +213,8 @@ export const api = {
     request(`/admin/banners/${id}`, { method: 'PUT', body: JSON.stringify(datos) }),
   alternarBanner: (id) =>
     request(`/admin/banners/${id}/activo`, { method: 'PATCH' }),
+  extenderBanner: (id, datos) =>
+    request(`/admin/banners/${id}/extender`, { method: 'PATCH', body: JSON.stringify(datos) }),
   guardarFarmacia: (datos) =>
     request('/admin/pueblo/farmacia', { method: 'PUT', body: JSON.stringify(datos) }),
   guardarColectivos: (datos) =>

@@ -20,7 +20,9 @@ public class BannerService {
 
     @Cacheable("banners")
     public List<Banner> obtenerVigentes() {
-        return bannerRepository.findByActivoTrueAndVenceGreaterThanEqualOrderByIdAsc(LocalDate.now());
+        return bannerRepository.findByActivoTrueAndVenceGreaterThanEqualOrderByIdAsc(
+                LocalDate.now(java.time.ZoneId.of("America/Argentina/Cordoba"))
+        );
     }
 
     @Transactional

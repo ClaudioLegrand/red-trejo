@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.cache.annotation.CacheEvict;
+import java.time.format.DateTimeParseException;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -110,6 +111,7 @@ public class AdminService {
                         p.getDireccion(), p.getHorarios(), p.getDisponibilidad(),
                         Boolean.TRUE.equals(p.getUrgencias24()), p.getPlan(),
                         Boolean.TRUE.equals(p.getVerificado()),
+                        p.getPremiumHasta(),
                         p.getPromedioEstrellas() != null ? p.getPromedioEstrellas().doubleValue() : 0.0,
                         p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0,
                         Boolean.TRUE.equals(p.getActivo()),
@@ -390,13 +392,84 @@ public class AdminService {
     public Map<String, Object> alternarPremium(Integer id) {
         Profesional p = profesionalRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
-        boolean seraPremium = !"premium".equals(p.getPlan());
+        boolean seraPremium = !"premium".equalsIgnoreCase(p.getPlan());
+        LocalDate hoy = LocalDate.now(TareasProgramadasService.ZONA_CORDOBA);
         p.setPlan(seraPremium ? "premium" : "gratuito");
         p.setVerificado(seraPremium);
+        p.setPremiumHasta(seraPremium ? hoy.plusMonths(1) : null);
+        if (seraPremium) {
+            p.setInteresPremium(false);
+        }
         profesionalRepository.save(p);
-        registrar((seraPremium ? "Cliente Premium activado: " : "Premium quitado: ") + p.getNombre());
+        registrar(seraPremium
+                ? "Plan Premium activado hasta " + p.getPremiumHasta() + ": " + p.getNombre()
+                : "Premium quitado: " + p.getNombre());
         publicarCambio("PROFESIONALES");
-        return Map.of("id", id, "plan", p.getPlan(), "verificado", seraPremium);
+        return respuestaPlanProfesional(p);
+    }
+
+    @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
+    public Map<String, Object> configurarPremium(Integer id, Map<String, Object> body) {
+        Profesional p = profesionalRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+        String accion = body != null && body.get("accion") != null
+                ? String.valueOf(body.get("accion")).trim()
+                : "renovar";
+        LocalDate hoy = LocalDate.now(TareasProgramadasService.ZONA_CORDOBA);
+
+        switch (accion) {
+            case "quitar", "cancelar" -> {
+                p.setPlan("gratuito");
+                p.setVerificado(false);
+                p.setPremiumHasta(null);
+                profesionalRepository.save(p);
+                registrar("Suscripción cancelada (Plan Profesional): " + p.getNombre());
+            }
+            case "sin_vencimiento" -> {
+                p.setPlan("premium");
+                p.setVerificado(true);
+                p.setInteresPremium(false);
+                p.setPremiumHasta(null);
+                profesionalRepository.save(p);
+                registrar("Plan Profesional permanente activado: " + p.getNombre());
+            }
+            case "fecha" -> {
+                LocalDate nuevaFecha = parsearFechaOpcional(body != null ? body.get("vence") : null);
+                p.setPlan("premium");
+                p.setVerificado(true);
+                p.setInteresPremium(false);
+                p.setPremiumHasta(nuevaFecha);
+                profesionalRepository.save(p);
+                registrar(nuevaFecha != null
+                        ? "Plan Profesional renovado hasta " + nuevaFecha + ": " + p.getNombre()
+                        : "Plan Profesional permanente activado: " + p.getNombre());
+            }
+            default -> {
+                int meses = leerMeses(body);
+                LocalDate inicio = parsearFechaOpcional(body != null ? body.get("fechaInicio") : null);
+                LocalDate base = inicio != null ? inicio : hoy;
+                LocalDate nuevaFecha = base.plusMonths(meses);
+                p.setPlan("premium");
+                p.setVerificado(true);
+                p.setInteresPremium(false);
+                p.setPremiumHasta(nuevaFecha);
+                profesionalRepository.save(p);
+                registrar("Plan Profesional renovado hasta " + nuevaFecha + ": " + p.getNombre());
+            }
+        }
+
+        publicarCambio("PROFESIONALES");
+        return respuestaPlanProfesional(p);
+    }
+
+    private Map<String, Object> respuestaPlanProfesional(Profesional p) {
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("id", p.getId());
+        resp.put("plan", p.getPlan());
+        resp.put("verificado", Boolean.TRUE.equals(p.getVerificado()));
+        resp.put("premiumHasta", p.getPremiumHasta() != null ? p.getPremiumHasta().toString() : null);
+        return resp;
     }
 
     @Transactional
@@ -424,6 +497,7 @@ public class AdminService {
     @Transactional
     @CacheEvict(value = "banners", allEntries = true)
     public Banner guardarBanner(Integer id, Banner datos) {
+        LocalDate hoy = LocalDate.now(TareasProgramadasService.ZONA_CORDOBA);
         Banner b = (id != null)
                 ? bannerRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner no encontrado"))
                 : new Banner();
@@ -442,7 +516,7 @@ public class AdminService {
         b.setImagen(datos.getImagen());
         b.setVence(datos.getVence() != null
                 ? datos.getVence()
-                : b.getVence() != null ? b.getVence() : LocalDate.of(2099, 12, 31));
+                : b.getVence() != null ? b.getVence() : hoy.plusMonths(1));
         if (b.getActivo() == null) b.setActivo(true);
         Banner guardado = bannerRepository.save(b);
         registrar((id != null ? "Patrocinio editado: " : "Nuevo patrocinio: ") + guardado.getAnunciante());
@@ -453,14 +527,94 @@ public class AdminService {
     @Transactional
     @CacheEvict(value = "banners", allEntries = true)
     public Map<String, Object> alternarBanner(Integer id) {
+        LocalDate hoy = LocalDate.now(TareasProgramadasService.ZONA_CORDOBA);
         Banner b = bannerRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner no encontrado"));
         boolean nuevoEstado = !Boolean.TRUE.equals(b.getActivo());
         b.setActivo(nuevoEstado);
+        if (nuevoEstado && (b.getVence() == null || b.getVence().isBefore(hoy))) {
+            b.setVence(hoy.plusMonths(1));
+        }
         bannerRepository.save(b);
         registrar((nuevoEstado ? "Patrocinio activado: " : "Patrocinio pausado: ") + b.getAnunciante());
         publicarCambio("BANNERS");
-        return Map.of("id", id, "activo", nuevoEstado);
+        return Map.of(
+                "id", id,
+                "activo", nuevoEstado,
+                "vence", b.getVence() != null ? b.getVence().toString() : ""
+        );
+    }
+
+    @Transactional
+    @CacheEvict(value = "banners", allEntries = true)
+    public Banner extenderBanner(Integer id, Map<String, Object> body) {
+        LocalDate hoy = LocalDate.now(TareasProgramadasService.ZONA_CORDOBA);
+        Banner b = bannerRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner no encontrado"));
+        String accion = body != null && body.get("accion") != null
+                ? String.valueOf(body.get("accion")).trim()
+                : "renovar";
+
+        switch (accion) {
+            case "cancelar", "quitar" -> {
+                b.setActivo(false);
+                b.setVence(hoy.minusDays(1));
+                Banner guardado = bannerRepository.save(b);
+                registrar("Publicidad cancelada: " + b.getAnunciante());
+                publicarCambio("BANNERS");
+                return guardado;
+            }
+            case "sin_vencimiento" -> {
+                b.setActivo(true);
+                b.setVence(LocalDate.of(2099, 12, 31));
+                Banner guardado = bannerRepository.save(b);
+                registrar("Publicidad activada sin vencimiento: " + b.getAnunciante());
+                publicarCambio("BANNERS");
+                return guardado;
+            }
+            case "fecha" -> {
+                LocalDate nuevaFecha = parsearFechaOpcional(body != null ? body.get("vence") : null);
+                if (nuevaFecha == null) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indicá la fecha de vencimiento");
+                }
+                b.setActivo(true);
+                b.setVence(nuevaFecha);
+                Banner guardado = bannerRepository.save(b);
+                registrar("Publicidad renovada hasta " + nuevaFecha + ": " + b.getAnunciante());
+                publicarCambio("BANNERS");
+                return guardado;
+            }
+            default -> {
+                int meses = leerMeses(body);
+                LocalDate inicio = parsearFechaOpcional(body != null ? body.get("fechaInicio") : null);
+                LocalDate base = inicio != null ? inicio : hoy;
+                LocalDate nuevaFecha = base.plusMonths(meses);
+                b.setActivo(true);
+                b.setVence(nuevaFecha);
+                Banner guardado = bannerRepository.save(b);
+                registrar("Publicidad renovada hasta " + nuevaFecha + ": " + b.getAnunciante());
+                publicarCambio("BANNERS");
+                return guardado;
+            }
+        }
+    }
+
+    private int leerMeses(Map<String, Object> body) {
+        if (body != null && body.get("meses") instanceof Number n) {
+            return Math.max(1, Math.min(24, n.intValue()));
+        }
+        return 1;
+    }
+
+    private LocalDate parsearFechaOpcional(Object valor) {
+        if (valor == null) return null;
+        String texto = String.valueOf(valor).trim();
+        if (texto.isEmpty()) return null;
+        try {
+            return LocalDate.parse(texto);
+        } catch (DateTimeParseException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fecha no válida");
+        }
     }
 
     @Transactional

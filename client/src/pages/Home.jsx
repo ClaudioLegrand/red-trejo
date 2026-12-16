@@ -1,7 +1,7 @@
 // src/pages/Home.jsx
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bus, Siren } from 'lucide-react';
-import { api } from '../services/api';
+import { api, limpiarSesionLocal, obtenerTokenValido } from '../services/api';
 import { BarraInferior, Buscador, GrillaPopulares, HojaPublicar } from '../components/common/ControlesHome';
 import NotificacionToast from '../components/common/NotificacionToast';
 import TarjetaProfesional from '../components/servicios/TarjetaProfesional';
@@ -66,13 +66,34 @@ function guardarAdminCache(datos) {
   }
 }
 
+function leerPerfilCache(usuarioId) {
+  if (!usuarioId) return null;
+  try {
+    const guardado = JSON.parse(localStorage.getItem('redtrejo_perfil_cache') || 'null');
+    return guardado && guardado.usuarioId === usuarioId ? guardado : null;
+  } catch {
+    return null;
+  }
+}
+
+function guardarPerfilCache(usuarioId, datos) {
+  if (!usuarioId) return;
+  try {
+    localStorage.setItem('redtrejo_perfil_cache', JSON.stringify({ usuarioId, ...datos }));
+  } catch {
+    // Ignorar si el almacenamiento local está lleno o bloqueado.
+  }
+}
+
 export default function Home() {
   const { estaProcesando, ejecutar } = useEstadoCarga();
   const [usuario, setUsuario] = useState(() => {
     try {
+      if (!obtenerTokenValido()) return null;
       const guardado = localStorage.getItem('redtrejo_usuario');
       return guardado ? JSON.parse(guardado) : null;
     } catch {
+      limpiarSesionLocal();
       return null;
     }
   });
@@ -96,8 +117,9 @@ export default function Home() {
   const [publicarAbierto, setPublicarAbierto] = useState(false);
   const [avisoPerfil, setAvisoPerfil] = useState('');
   const [toast, setToast] = useState('');
-  const [serviciosPerfil, setServiciosPerfil] = useState([]);
-  const [productosPerfil, setProductosPerfil] = useState([]);
+  const [perfilCacheInicial] = useState(() => leerPerfilCache(usuario?.id));
+  const [serviciosPerfil, setServiciosPerfil] = useState(() => perfilCacheInicial?.servicios ?? []);
+  const [productosPerfil, setProductosPerfil] = useState(() => perfilCacheInicial?.productos ?? []);
   const [categoriasIniciales] = useState(() => {
     const cache = leerCategoriasCache();
     return cache.length > 0 ? cache : CATEGORIAS_BASE;
@@ -107,6 +129,7 @@ export default function Home() {
   const [revisionSocket, setRevisionSocket] = useState(0);
   const revisionCategoriasRef = useRef(0);
   const cargarDatosAdminRef = useRef(null);
+  const bloqueoSyncAdminHastaRef = useRef(0);
   const actualizarDetalleAbiertoRef = useRef(null);
   const recibirCategoriasActualizadas = useCallback((categorias) => {
     revisionCategoriasRef.current += 1;
@@ -126,7 +149,7 @@ export default function Home() {
     actualizarDetalleAbiertoRef.current?.();
   }
   const token = localStorage.getItem('redtrejo_token');
-    if (usuario?.id && token) {
+    if (usuario?.id && token && Date.now() > bloqueoSyncAdminHastaRef.current) {
       api.obtenerPerfil()
         .then((perfil) => {
           if (!Array.isArray(perfil?.servicios) || !Array.isArray(perfil?.productos)) return;
@@ -140,8 +163,10 @@ export default function Home() {
         })
         .catch((error) => console.error('Error sincronizando publicaciones del perfil:', error));
     }
-    if (usuario?.esAdmin) void cargarDatosAdminRef.current?.();
-    }, [usuario]);
+    if (usuario?.esAdmin && Date.now() > bloqueoSyncAdminHastaRef.current) {
+      void cargarDatosAdminRef.current?.();
+    }
+  }, [usuario]);
   const {
     cargando, profesionales, setProfesionales, clasificados, setClasificados,
     patrocinios, setPatrocinios, farmacia, setFarmacia, colectivos,
@@ -151,6 +176,7 @@ export default function Home() {
     onCategoriasActualizadas: recibirCategoriasActualizadas,
     onPublicacionesActualizadas: recibirPublicacionesActualizadas,
     onPlanesActualizadas: aplicarPlanes,
+    bloqueoSyncHastaRef: bloqueoSyncAdminHastaRef,
   });
   useEffect(() => {
     actualizarDetalleAbiertoRef.current = () => {
@@ -225,18 +251,22 @@ export default function Home() {
 
   useEffect(() => {
     let vigente = true;
-    const token = localStorage.getItem('redtrejo_token');
-    if (!usuario?.id || !token) return undefined;
+    if (!usuario?.id) return undefined;
 
     api.obtenerPerfil()
       .then((perfil) => {
         if (!vigente) return;
-        if (!Array.isArray(perfil.servicios) || !Array.isArray(perfil.productos)) return;
-        setServiciosPerfil(perfil.servicios.map((p) => ({
+        if (!Array.isArray(perfil?.servicios) || !Array.isArray(perfil?.productos)) return;
+        const serviciosAdaptados = perfil.servicios.map((p) => ({
           ...p,
           disponibilidad: typeof p.disponibilidad === 'string' ? JSON.parse(p.disponibilidad) : p.disponibilidad,
-        })));
+        }));
+        setServiciosPerfil(serviciosAdaptados);
         setProductosPerfil(perfil.productos);
+        guardarPerfilCache(usuario.id, {
+          servicios: serviciosAdaptados,
+          productos: perfil.productos,
+        });
       })
       .catch((err) => {
         console.error('Error cargando publicaciones del perfil:', err);
@@ -249,20 +279,48 @@ export default function Home() {
   }, [usuario]);
 
   useEffect(() => {
-    const alVencerSesion = () => {
-      setUsuario(null);
-      setServiciosPerfil([]);
-      setProductosPerfil([]);
-      setPublicarAbierto(false);
-      setVistaActual((actual) => (
-        actual && ['admin', 'form-servicio', 'form-producto'].includes(actual.tipo)
-          ? null
-          : actual
-      ));
-      setToast('Tu sesión venció. Iniciá sesión con Google para editar o publicar.');
+    const cerrarPorVencimiento = (mensaje = 'Tu sesión venció. Iniciá sesión con Google para continuar.') => {
+      limpiarSesionLocal();
+      setUsuario((actual) => {
+        if (!actual) return null;
+        setServiciosPerfil([]);
+        setProductosPerfil([]);
+        setPublicarAbierto(false);
+        setVistaActual((vista) => (
+          vista && ['admin', 'form-servicio', 'form-producto'].includes(vista.tipo)
+            ? null
+            : vista
+        ));
+        setToast(mensaje);
+        return null;
+      });
     };
+
+    const verificarVigenciaSesion = () => {
+      if (localStorage.getItem('redtrejo_usuario') && !obtenerTokenValido()) {
+        cerrarPorVencimiento();
+      }
+    };
+
+    const alVencerSesion = (evento) => {
+      cerrarPorVencimiento(evento?.detail?.mensaje);
+    };
+
+    const alCambiarVisibilidad = () => {
+      if (document.visibilityState === 'visible') {
+        verificarVigenciaSesion();
+      }
+    };
+
+    verificarVigenciaSesion();
     window.addEventListener('redtrejo:sesion-vencida', alVencerSesion);
-    return () => window.removeEventListener('redtrejo:sesion-vencida', alVencerSesion);
+    window.addEventListener('focus', verificarVigenciaSesion);
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    return () => {
+      window.removeEventListener('redtrejo:sesion-vencida', alVencerSesion);
+      window.removeEventListener('focus', verificarVigenciaSesion);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+    };
   }, []);
 
   const estadoNavegacion = {
@@ -334,8 +392,8 @@ export default function Home() {
 }, [cargando, clasificados, profesionales]);
 
   const cargarDatosAdmin = async () => {
-    if (cargandoAdminRef.current) return;
-    cargandoAdminRef.current = true;
+    if (cargandoAdminRef.current || Date.now() < bloqueoSyncAdminHastaRef.current) return;
+      cargandoAdminRef.current = true;
     const revisionInicial = revisionCategoriasRef.current;
     try {
       const [data, categorias] = await Promise.all([
@@ -507,8 +565,7 @@ export default function Home() {
   };
 
   const cerrarSesion = () => {
-    localStorage.removeItem('redtrejo_token');
-    localStorage.removeItem('redtrejo_usuario');
+    limpiarSesionLocal();
     setUsuario(null);
     setServiciosPerfil([]);
     setProductosPerfil([]);
@@ -648,10 +705,18 @@ export default function Home() {
     .map((p) => {
       const cat = seccionesCatalogo.servicios.porSlug[p.categoriaSlug];
       const titulo = separarRubroDelTitulo(p.nombre);
-      return { id: p.id, titulo: titulo.titulo || 'Sin nombre',
-               detalle: titulo.rubro || cat?.nombre || (typeof p.categoria === 'string' ? p.categoria : ''),
-               imagen: Array.isArray(p.fotos) ? p.fotos[0] : undefined, Icono: cat?.Icono, esGratis: p.plan !== 'premium',
-               activo: p.activo === true };
+      return {
+        id: p.id,
+        titulo: titulo.titulo || 'Sin nombre',
+        detalle: titulo.rubro || cat?.nombre || (typeof p.categoria === 'string' ? p.categoria : ''),
+        imagen: Array.isArray(p.fotos) ? p.fotos[0] : undefined,
+        Icono: cat?.Icono,
+        plan: p.plan,
+        verificado: Boolean(p.verificado),
+        premiumHasta: p.premiumHasta ?? null,
+        esGratis: p.plan !== 'premium' && !p.verificado,
+        activo: p.activo === true,
+      };
     })),
   [usuario, serviciosPerfil, seccionesCatalogo]);
 
@@ -973,13 +1038,90 @@ export default function Home() {
     return ejecutar(`premium-${id}`, async () => {
       try {
         const res = await api.alternarPremium(id);
-        setProfesionales((l) =>
-          l.map((x) => (x.id === id ? { ...x, plan: res.plan, verificado: res.verificado } : x))
-        );
+        const actualizarItem = (x) => (x.id === id
+          ? {
+              ...x,
+              plan: res.plan,
+              verificado: res.verificado,
+              premiumHasta: res.premiumHasta ?? null,
+              interesPremium: res.verificado ? false : x.interesPremium,
+            }
+          : x);
+        setProfesionales((l) => l.map(actualizarItem));
+        setServiciosPerfil((l) => l.map(actualizarItem));
         setToast(res.verificado ? 'Premium y verificado activados' : 'Premium quitado');
         cargarDatosAdmin();
       } catch {
         setToast('Error al actualizar el plan Premium');
+      }
+    });
+  };
+
+  const extenderBanner = async (id, payload) => {
+    return ejecutar(`banner-${id}`, async () => {
+      try {
+        bloqueoSyncAdminHastaRef.current = Date.now() + 3000;
+        const res = await api.extenderBanner(id, payload);
+        setPatrocinios((prev) => {
+          const actualizados = prev.map((b) =>
+            String(b.id) === String(id) ? { ...b, ...(res || {}) } : b
+          );
+          guardarAdminCache({ usuarios, patrocinios: actualizados, registros });
+          return actualizados;
+        });
+        const banner = patrocinios.find((b) => String(b.id) === String(id));
+        const texto = `Suscripción de publicidad "${banner?.titulo || banner?.empresa || id}" actualizada`;
+        registrar(texto);
+        setToast(texto);
+        return res;
+      } catch (err) {
+        setToast(err.message || 'No se pudo actualizar la publicidad');
+        throw err;
+      }
+    });
+  };
+
+  const configurarPremium = async (id, payload) => {
+    return ejecutar(`premium-${id}`, async () => {
+      try {
+        bloqueoSyncAdminHastaRef.current = Date.now() + 3000;
+        const res = await api.configurarPremium(id, payload);
+        const esCancelacion = payload?.accion === 'cancelar';
+        const verificadoNuevo = res?.verificado !== undefined ? Boolean(res.verificado) : !esCancelacion;
+        const planNuevo = res?.plan ?? (verificadoNuevo ? 'premium' : 'estandar');
+        const hastaNuevo = res?.premiumHasta !== undefined ? res.premiumHasta : null;
+
+        const actualizarItem = (x) =>
+          String(x.id) === String(id)
+            ? {
+                ...x,
+                ...(res || {}),
+                plan: planNuevo,
+                verificado: verificadoNuevo,
+                premiumHasta: hastaNuevo,
+                interesPremium: verificadoNuevo ? false : x.interesPremium,
+              }
+            : x;
+
+        setProfesionales((l) => l.map(actualizarItem));
+        setServiciosPerfil((l) => {
+          const actualizados = l.map(actualizarItem);
+          if (usuario?.id) {
+            guardarPerfilCache(usuario.id, { servicios: actualizados, productos: productosPerfil });
+          }
+          return actualizados;
+        });
+
+        const prof =
+          profesionales.find((p) => String(p.id) === String(id)) ||
+          serviciosPerfil.find((p) => String(p.id) === String(id));
+        const texto = `Suscripción de "${prof?.nombre || id}" actualizada (${verificadoNuevo ? 'Plan Profesional' : 'Estándar'})`;
+        registrar(texto);
+        setToast(texto);
+        return res;
+      } catch (err) {
+        setToast(err.message || 'No se pudo actualizar el plan profesional');
+        throw err;
       }
     });
   };
@@ -1211,7 +1353,10 @@ export default function Home() {
 
   const accionesAdmin = {
     estaProcesando,
-    alternarActivo, alternarPremium, eliminar: eliminarPublicacion,
+    alternarActivo, 
+    alternarPremium, 
+    configurarPremium,
+    extenderBanner, eliminar: eliminarPublicacion,
     editar: (clase, id) => abrirDesdeAdmin(clase === 'servicio' ? 'form-servicio' : 'form-producto', id),
     nuevoServicio: () => abrirDesdeAdmin('form-servicio'),
     nuevoProducto: () => abrirDesdeAdmin('form-producto'),
@@ -1272,6 +1417,7 @@ export default function Home() {
         {tipo === 'form-servicio' && (
         <FormularioServicio
           grupos={seccionesCatalogo.servicios.grupos}
+          planes={planes}
           inicial={inicial}
           usuario={usuario}
           onVerPlanes={() => setPlanesAbierto(true)}
@@ -1404,7 +1550,7 @@ export default function Home() {
 
       <div className="mx-auto max-w-md pb-28 pt-16 md:max-w-6xl md:px-6 md:pb-12 md:pt-6">
         {esPerfil ? (
-          <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos}
+          <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos} planes={planes}
                        onLogin={iniciarSesion} onLogout={cerrarSesion}
                        onEditar={editarPublicacion} onEliminar={eliminarPublicacion} onAlternar={alternarActivo}
                        estaProcesando={estaProcesando}

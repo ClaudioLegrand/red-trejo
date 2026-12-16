@@ -255,6 +255,7 @@ public class ProfesionalService {
                 Boolean.TRUE.equals(p.getUrgencias24()),
                 p.getPlan(),
                 Boolean.TRUE.equals(p.getVerificado()),
+                p.getPremiumHasta(),
                 p.getPromedioEstrellas() != null ? p.getPromedioEstrellas().doubleValue() : 0.0,
                 p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0,
                 Boolean.TRUE.equals(p.getActivo()),

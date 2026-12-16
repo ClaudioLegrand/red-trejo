@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Briefcase, ChevronRight, Download, LogOut, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { Briefcase, ChevronRight, Download, LogOut, MessageCircle, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
@@ -56,6 +56,28 @@ function OfertaInstalacion({ instalacion }) {
 const inicialesDe = (nombre = '') =>
   String(nombre).trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
 
+function calcularVigencia(fechaIso) {
+  if (!fechaIso) return null;
+  const [y, m, d] = String(fechaIso).slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const fechaVence = new Date(y, m - 1, d);
+  const ahora = new Date();
+  const hoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  const dias = Math.round((fechaVence - hoy) / 86_400_000);
+  const fechaTexto = fechaVence.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
+  return { dias, fechaTexto, porVencer: dias <= 5 };
+}
+
+function linkRenovacionWhatsApp(planes, item, esRenovacion) {
+  const telefono = String(planes?.whatsappVentas ?? '').replace(/\D/g, '');
+  if (telefono.length < 8) return null;
+  const nombre = item.titulo || item.nombre || 'mi servicio';
+  const mensaje = esRenovacion
+    ? `Hola! Quiero renovar por 1 mes el Plan Profesional de "${nombre}" (ID #${item.id}) en Red Trejo.`
+    : `Hola! Quiero activar el Plan Profesional por 1 mes para "${nombre}" (ID #${item.id}) en Red Trejo.`;
+  return `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
+}
+
 function Resumen({ Icono, numero, etiqueta }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-gray-50 p-3">
@@ -70,14 +92,18 @@ function Resumen({ Icono, numero, etiqueta }) {
   );
 }
 
-function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar, estaProcesando }) {
+function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlternar, onMejorarPremium, estaProcesando }) {
   const [confirmando, setConfirmando] = useState(false);
   if (!item || typeof item !== 'object') return null;
 
+  
   const titulo = item.titulo || 'Sin título';
   const activo = item.activo !== false;
   const Icono = item.Icono ?? (clase === 'servicio' ? Briefcase : Tag);
   const esServicio = clase === 'servicio';
+  const esPremium = esServicio && (item.plan === 'premium' || item.verificado === true);
+  const vigencia = esPremium ? calcularVigencia(item.premiumHasta) : null;
+  const urlWhatsapp = esServicio ? linkRenovacionWhatsApp(planes, item, esPremium) : null;
   const botonIcono = 'grid h-10 w-10 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
 
   return (
@@ -96,11 +122,11 @@ function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar, est
             {activo
               ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">Activo</span>
               : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">Pausado</span>}
-            {esServicio && item.esGratis !== false && (
+            {esServicio && !esPremium && (
               <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-slate-600">Gratis</span>
             )}
-            {esServicio && item.esGratis === false && (
-              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">Premium</span>
+            {esPremium && (
+              <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">Plan Profesional</span>
             )}
           </div>
         </div>
@@ -116,6 +142,57 @@ function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar, est
           </button>
         </div>
       </div>
+
+      {esPremium && (
+        <div className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+          vigencia?.porVencer
+            ? 'border-amber-200 bg-amber-50/80 text-amber-950'
+            : 'border-blue-100 bg-blue-50/60 text-slate-700'
+        }`}>
+          <span className="font-medium">
+            {vigencia
+              ? (vigencia.dias <= 0
+                  ? `Tu Plan Profesional vence hoy (${vigencia.fechaTexto})`
+                  : `Quedan ${vigencia.dias} ${vigencia.dias === 1 ? 'día' : 'días'} · Vence el ${vigencia.fechaTexto}`)
+              : 'Plan Profesional activo'}
+          </span>
+          {urlWhatsapp ? (
+            <a
+              href={urlWhatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
+            >
+              <MessageCircle size={13} aria-hidden />
+              {vigencia?.porVencer ? 'Renovar 1 mes' : 'Extender 1 mes'}
+            </a>
+          ) : (
+            <button type="button" onClick={onMejorarPremium} className="font-bold text-blue-700 hover:underline">
+              Ver planes →
+            </button>
+          )}
+        </div>
+      )}
+
+      {esServicio && !esPremium && (
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
+          <span className="text-slate-600">Aparecé primero con 6 fotos y WhatsApp</span>
+          {urlWhatsapp ? (
+            <a
+              href={urlWhatsapp}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 font-bold text-rose-600 hover:underline"
+            >
+              Destacar →
+            </a>
+          ) : (
+            <button type="button" onClick={onMejorarPremium} className="shrink-0 font-bold text-rose-600 hover:underline">
+              Ver planes →
+            </button>
+          )}
+        </div>
+      )}
 
       {confirmando ? (
         <div role="alert" className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
@@ -147,7 +224,7 @@ function TarjetaPublicacion({ item, clase, onEditar, onEliminar, onAlternar, est
   );
 }
 
-function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
+function PerfilLogueado({ usuario, servicios, productos, planes, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
   const [pestana, setPestana] = useState('servicios');
   const lista = (v) => (Array.isArray(v) ? v : []);
   const misServicios = lista(servicios);
@@ -227,36 +304,91 @@ function PerfilLogueado({ usuario, servicios, productos, onLogout, onEditar, onE
         ) : (
           <ul className="space-y-2 md:col-span-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
             {items.map((it, i) => (
-              <TarjetaPublicacion key={it?.id ?? i} item={it} clase={clase} onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} estaProcesando={estaProcesando} />
+              <TarjetaPublicacion
+                key={it?.id ?? i}
+                item={it}
+                clase={clase}
+                planes={planes}
+                onEditar={onEditar}
+                onEliminar={onEliminar}
+                onAlternar={onAlternar}
+                onMejorarPremium={onMejorarPremium}
+                estaProcesando={estaProcesando}
+              />
             ))}
           </ul>
         )}
-
       </div>
 
-      {!usuario.esAdmin && (
-        <button
-          type="button"
-          onClick={onMejorarPremium}
-          className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
-        >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
-            <Sparkles size={19} aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold text-slate-900">Destacá tu servicio o comercio</span>
-            <span className="mt-0.5 block text-xs leading-5 text-slate-500">
-              Aparecé primero en tu rubro o anunciá en el inicio.
+      {!usuario.esAdmin && (() => {
+        const servicioActivo = misServicios.find((s) => s?.plan === 'premium' || s?.verificado === true);
+        const vig = servicioActivo ? calcularVigencia(servicioActivo.premiumHasta) : null;
+        const urlWa = servicioActivo ? linkRenovacionWhatsApp(planes, servicioActivo, true) : null;
+
+        if (servicioActivo) {
+          return (
+            <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-sm ${
+              vig?.porVencer
+                ? 'border-amber-200 bg-amber-50/70'
+                : 'border-blue-100 bg-blue-50/60'
+            }`}>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-blue-600 shadow-2xs">
+                  <Sparkles size={19} aria-hidden />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-slate-900">Plan Profesional activo</p>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {vig
+                      ? (vig.dias <= 0
+                          ? `Vence hoy (${vig.fechaTexto})`
+                          : `Vence el ${vig.fechaTexto} · Quedan ${vig.dias} ${vig.dias === 1 ? 'día' : 'días'}`)
+                      : 'Activo sin vencimiento'}
+                  </p>
+                </div>
+              </div>
+              {urlWa ? (
+                <a
+                  href={urlWa}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700"
+                >
+                  <MessageCircle size={15} aria-hidden /> Renovar
+                </a>
+              ) : (
+                <button type="button" onClick={onMejorarPremium} className="shrink-0 text-xs font-bold text-blue-700 hover:underline">
+                  Ver plan →
+                </button>
+              )}
+            </div>
+          );
+        }
+
+        return (
+          <button
+            type="button"
+            onClick={onMejorarPremium}
+            className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+          >
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+              <Sparkles size={19} aria-hidden />
             </span>
-          </span>
-          <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-400" />
-        </button>
-      )}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-slate-900">Destacá tu servicio o comercio</span>
+              <span className="mt-0.5 block text-xs leading-5 text-slate-500">
+                Aparecé primero en tu rubro o anunciá en el inicio.
+              </span>
+            </span>
+            <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-400" />
+          </button>
+        );
+      })()}
     </section>
   );
 }
 
-export default function VistaPerfil({ usuario, aviso, servicios, productos, onLogin, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
+export default function VistaPerfil({ usuario, aviso, servicios, productos, planes, onLogin, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
   const [iniciandoSesion, setIniciandoSesion] = useState(false);
   const [servidorDespertando, setServidorDespertando] = useState(false);
   const loginEnCurso = useRef(false);
@@ -344,7 +476,7 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, onLo
 
   return (
     <>
-      <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} onLogout={onLogout}
+      <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} planes={planes} onLogout={onLogout}
                       onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} onMejorarPremium={onMejorarPremium} onAbrirAdmin={onAbrirAdmin} estaProcesando={estaProcesando} />
       <div className="px-4 pb-4">
         <OfertaInstalacion instalacion={instalacion} />
@@ -352,5 +484,3 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, onLo
     </>
   );
 }
-
-/* ───────── Formularios de Publicación ───────── */
