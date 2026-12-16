@@ -74,6 +74,7 @@ public class PerfilController {
                         Boolean.TRUE.equals(profesional.getUrgencias24()),
                         profesional.getPlan(),
                         Boolean.TRUE.equals(profesional.getVerificado()),
+                        profesional.getPremiumHasta(),
                         profesional.getPromedioEstrellas() != null
                                 ? profesional.getPromedioEstrellas().doubleValue() : 0.0,
                         profesional.getTotalCalificaciones() != null ? profesional.getTotalCalificaciones() : 0,

@@ -579,7 +579,7 @@ function armarHorarios({ dias, mananaDesde, mananaHasta, tardeDesde, tardeHasta,
     .join(' · ');
 }
 
-export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCancelar, onGuardar }) {
+export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlanes, onCancelar, onGuardar }) {
   const disp = inicial?.disponibilidad ?? {};
   const categoriasPredefinidas = categoriasDeGrupos(grupos);
   const categoriaInicial = inicial?.categoriaSlug ?? '';
@@ -630,6 +630,7 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
     ? 'Ingresá un teléfono válido con código de área y número.'
     : '';
   const estaDestacado = inicial?.verificado === true || inicial?.destacado === true || inicial?.plan === 'premium';
+  const maxDescripcion = estaDestacado ? 500 : 150;
   const puedeSubirTrabajos = estaDestacado || Boolean(usuario?.esAdmin);
 
   const faltantes = [
@@ -644,8 +645,8 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
     setCategoriaNombre(nombrePersonalizado);
   };
   const agregarFrase = (frase) => setDescripcion((actual) => (
-    `${actual.trim()}${actual.trim() ? ' ' : ''}${frase}`.slice(0, 150)
-  ));
+  `${actual.trim()}${actual.trim() ? ' ' : ''}${frase}`.slice(0, maxDescripcion)
+));
 
   const alternarAbierto24 = (activo24) => {
     setAbierto24(activo24);
@@ -744,10 +745,19 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
           <SelectorCategoria id="srv-categoria" grupos={grupos} valor={categoria}
                              nombrePersonalizado={categoriaNombre} onCambio={cambiarCategoria} error={errorCategoria} />
         </Campo>
-        <Campo id="srv-descripcion" etiqueta="Breve descripción">
-          <textarea id="srv-descripcion" rows={3} value={descripcion} maxLength={150} onChange={(e) => setDescripcion(e.target.value)}
-                    placeholder="Qué hacés y en qué zonas trabajás" className={`${entrada} resize-none`} />
-          <p className="mt-1 text-right text-xs text-slate-600">{descripcion.length}/150</p>
+        <Campo id="srv-descripcion" etiqueta={estaDestacado ? 'Descripción detallada' : 'Breve descripción'}>
+          <textarea
+            id="srv-descripcion"
+            rows={estaDestacado ? 5 : 3}
+            value={descripcion}
+            maxLength={maxDescripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder="Qué hacés y en qué zonas trabajás"
+            className={`${entrada} resize-none`}
+          />
+          <p className="mt-1 text-right text-xs text-slate-600">
+            {descripcion.length}/{maxDescripcion}
+          </p>
           <AyudasDescripcion
             frases={['Atiendo a domicilio', 'Presupuesto sin cargo', 'Trabajo con garantía', 'Experiencia comprobable']}
             onElegir={agregarFrase}
@@ -920,6 +930,36 @@ export function FormularioServicio({ grupos, inicial, usuario, onVerPlanes, onCa
           >
             Ver planes y contratar →
           </button>
+        </section>
+      )}
+
+      {estaDestacado && (
+        <section aria-label="Estado de tu Plan Profesional" className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-blue-600 shadow-2xs">
+                <Sparkles size={19} aria-hidden />
+              </span>
+              <div>
+                <h2 className="font-bold text-slate-900">Plan Profesional activo</h2>
+                <p className="mt-0.5 text-sm text-slate-600">
+                  {inicial?.premiumHasta
+                    ? `Vence el ${new Date(`${String(inicial.premiumHasta).slice(0, 10)}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })}`
+                    : 'Tu perfil destacado está activo sin vencimiento.'}
+                </p>
+              </div>
+            </div>
+            {String(planes?.whatsappVentas ?? '').replace(/\D/g, '').length >= 8 && (
+              <a
+                href={`https://wa.me/${String(planes.whatsappVentas).replace(/\D/g, '')}?text=${encodeURIComponent(`Hola! Quiero renovar el Plan Profesional de "${inicial?.nombre || nombre}" (ID #${inicial?.id}) en Red Trejo.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+              >
+                Renovar
+              </a>
+            )}
+          </div>
         </section>
       )}
 

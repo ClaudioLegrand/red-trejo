@@ -69,6 +69,22 @@ public class AdminController {
         return adminService.alternarPremium(id);
     }
 
+    @PatchMapping("/profesionales/{id}/plan")
+    public Map<String, Object> configurarPremium(
+            @PathVariable Integer id,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        return adminService.configurarPremium(id, body);
+    }
+
+    @PatchMapping("/banners/{id}/extender")
+    public Banner extenderBanner(
+            @PathVariable Integer id,
+            @RequestBody(required = false) Map<String, Object> body
+    ) {
+        return adminService.extenderBanner(id, body);
+    }
+
     @PatchMapping("/usuarios/{id}/suspendido")
     public Map<String, Object> alternarSuspension(@PathVariable Integer id) {
         return adminService.alternarSuspension(id);

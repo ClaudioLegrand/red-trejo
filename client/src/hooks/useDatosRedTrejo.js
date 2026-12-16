@@ -53,7 +53,7 @@ function actualizarCache(cambios) {
   });
 }
 
-export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, onPublicacionesActualizadas, onPlanesActualizados, }) {
+export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, onPublicacionesActualizadas, onPlanesActualizados, bloqueoSyncHastaRef, }) {
   const [cacheInicial] = useState(() => leerCache());
   const [cargando, setCargando] = useState(() => !cacheInicial);
   const [profesionales, setProfesionales] = useState(() => cacheInicial?.profesionales ?? []);
@@ -132,6 +132,13 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
     const temporizadores = new Map();
     const refrescar = async (tipo) => {
       try {
+        if (
+            (tipo === 'PROFESIONALES' || tipo === 'BANNERS') &&
+            bloqueoSyncHastaRef?.current &&
+            Date.now() < bloqueoSyncHastaRef.current
+          ) {
+            return;
+          }
         if (tipo === 'CATEGORIAS') {
           const categorias = await api.obtenerCategorias();
           onCategoriasActualizadasRef.current?.(categorias);
@@ -206,7 +213,13 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
     };
   }, [
     setColectivos, setEmergencias, setPatrocinios, setProfesionales, setClasificados, setFarmacia,
+    bloqueoSyncHastaRef,
   ]);
+
+  useEffect(() => {
+    if (cargando) return;
+    actualizarCache({ profesionales, patrocinios });
+  }, [cargando, profesionales, patrocinios]);
 
   return {
     cargando,

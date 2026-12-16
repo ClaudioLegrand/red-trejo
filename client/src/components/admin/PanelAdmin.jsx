@@ -1,7 +1,7 @@
 import { createElement, useEffect, useRef, useState } from 'react';
 import {
-  Activity, ArrowDown, ArrowLeft, ArrowUp, Briefcase, Crop, Hand, LockKeyhole, Mail, Megaphone,
-  Package, Pencil, Phone, Plus, Search, Shield, Sparkles, Star, Tag, Tags, Trash2, UserPlus, Users, X,
+  Activity, ArrowDown, ArrowLeft, ArrowUp, Briefcase, Crop, Hand, History, LockKeyhole, Mail, Megaphone,
+  Package, Pencil, Phone, Plus, RefreshCw, Search, Shield, Sparkles, Star, Tag, Tags, Trash2, UserPlus, Users, X, XCircle,
 } from 'lucide-react';
 import Interruptor from '../common/Interruptor';
 import ModalRecorteImagen from '../common/ModalRecorteImagen';
@@ -23,6 +23,301 @@ const fechaLarga = (iso) => {
   const [y, m, d] = String(iso ?? '').slice(0, 10).split('-').map(Number);
   return y ? new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 };
+
+const esSinVencimiento = (fechaIso) => {
+  const anio = Number(String(fechaIso ?? '').slice(0, 4));
+  return !fechaIso || anio >= 2090;
+};
+
+function infoVencimiento(fechaIso, hoyIso) {
+  if (!fechaIso || esSinVencimiento(fechaIso)) return null;
+  const [y1, m1, d1] = String(fechaIso).slice(0, 10).split('-').map(Number);
+  const [y2, m2, d2] = String(hoyIso || '').slice(0, 10).split('-').map(Number);
+  if (!y1 || !y2) return null;
+  const fVence = new Date(y1, (m1 || 1) - 1, d1 || 1);
+  const fHoy = new Date(y2, (m2 || 1) - 1, d2 || 1);
+  const dias = Math.round((fVence - fHoy) / 86_400_000);
+  return { dias, vencido: dias < 0, porVencer: dias >= 0 && dias <= 5 };
+}
+
+function sumarMesesIso(fechaIso, meses) {
+  const [y, m, d] = String(fechaIso || '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const fecha = new Date(y, m - 1 + meses, d);
+  const yy = fecha.getFullYear();
+  const mm = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dd = String(fecha.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function ModalGestionSuscripcion({
+  tipo,
+  nombre,
+  subtituloPlan,
+  estaActiva,
+  fechaActual,
+  hoy,
+  precioMensual,
+  registros = [],
+  procesando,
+  onConfirmar,
+  onCerrar,
+}) {
+  const [paso, setPaso] = useState('menu');
+  const [duracion, setDuracion] = useState('1');
+  const [fechaInicio, setFechaInicio] = useState(() => hoy || new Date().toISOString().slice(0, 10));
+  const [fechaExacta, setFechaExacta] = useState(() => sumarMesesIso(hoy || new Date().toISOString().slice(0, 10), 1));
+  const [confirmandoBaja, setConfirmandoBaja] = useState(false);
+
+  const precioFormateado = precioMensual
+    ? `$${Number(precioMensual).toLocaleString('es-AR')}`
+    : tipo === 'servicio' ? '$15.000' : '$20.000';
+
+  const vencimientoCalculado = duracion === 'sin_vencimiento'
+    ? 'Sin vencimiento'
+    : duracion === 'fecha'
+      ? (fechaExacta ? fechaLarga(fechaExacta) : 'Elegí una fecha')
+      : fechaLarga(sumarMesesIso(fechaInicio, Number(duracion)));
+
+  const historialFiltrado = (Array.isArray(registros) ? registros : []).filter((r) =>
+    sinTildes(r.texto).includes(sinTildes(nombre))
+  );
+
+  const ejecutarRenovacion = async (event) => {
+    event.preventDefault();
+    if (duracion === 'sin_vencimiento') {
+      await onConfirmar({ accion: 'sin_vencimiento' });
+    } else if (duracion === 'fecha') {
+      if (!fechaExacta) return;
+      await onConfirmar({ accion: 'fecha', vence: fechaExacta });
+    } else {
+      await onConfirmar({
+        accion: 'renovar',
+        meses: Number(duracion),
+        fechaInicio,
+      });
+    }
+    onCerrar();
+  };
+
+  const ejecutarCancelacion = async () => {
+    await onConfirmar({ accion: 'cancelar' });
+    onCerrar();
+  };
+
+  return (
+    <div
+      role="presentation"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onCerrar(); }}
+      className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/45 p-4 backdrop-blur-xs"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-gestion-suscripcion"
+        className="w-full max-w-md space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="titulo-gestion-suscripcion" className="text-lg font-bold text-slate-900">
+              {paso === 'renovar'
+                ? (estaActiva ? 'Renovar suscripción' : 'Activar suscripción')
+                : paso === 'historial'
+                  ? 'Historial de suscripción'
+                  : 'Gestionar suscripción'}
+            </h2>
+            <p className="mt-0.5 truncate text-sm text-slate-500">
+              {nombre} · {subtituloPlan}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onCerrar}
+            aria-label="Cerrar"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-500 hover:bg-slate-100"
+          >
+            <X size={18} aria-hidden />
+          </button>
+        </div>
+
+        {paso === 'menu' && (
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => setPaso('renovar')}
+              className="flex w-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-emerald-200 hover:bg-emerald-50/40"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+                <RefreshCw size={19} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900">{estaActiva ? 'Renovar suscripción' : 'Activar suscripción'}</p>
+                <p className="text-xs text-slate-500">
+                  {estaActiva ? 'Extender plazo o cambiar fecha de vencimiento' : `Activar plan (${precioFormateado}/mes)`}
+                </p>
+              </div>
+            </button>
+
+            {estaActiva && (
+              !confirmandoBaja ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmandoBaja(true)}
+                  className="flex w-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-rose-200 hover:bg-rose-50/40"
+                >
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+                    <XCircle size={19} aria-hidden />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="font-bold text-slate-900">Cancelar suscripción</p>
+                    <p className="text-xs text-slate-500">
+                      {tipo === 'servicio' ? 'Volver a perfil gratuito y quitar sello' : 'Pausar publicidad y quitar vigencia'}
+                    </p>
+                  </div>
+                </button>
+              ) : (
+                <div role="alert" className="space-y-3 rounded-2xl border border-rose-200 bg-rose-50 p-3.5">
+                  <p className="text-sm font-semibold text-rose-950">
+                    ¿Confirmás cancelar la suscripción actual de {nombre}?
+                  </p>
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setConfirmandoBaja(false)} className={botonSecundario}>
+                      No, volver
+                    </button>
+                    <button
+                      type="button"
+                      disabled={procesando}
+                      onClick={ejecutarCancelacion}
+                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+                    >
+                      {procesando && <Spinner />} Sí, cancelar
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
+
+            <button
+              type="button"
+              onClick={() => setPaso('historial')}
+              className="flex w-full items-center gap-3.5 rounded-2xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-blue-200 hover:bg-blue-50/40"
+            >
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600">
+                <History size={19} aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <p className="font-bold text-slate-900">Historial</p>
+                <p className="text-xs text-slate-500">Ver cambios de esta suscripción</p>
+              </div>
+            </button>
+          </div>
+        )}
+
+        {paso === 'renovar' && (
+          <form onSubmit={ejecutarRenovacion} className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Elegí el plazo y la fecha de inicio para calcular el vencimiento.
+            </p>
+
+            <CampoAdmin id="suscripcion-duracion" etiqueta="Duración del plan">
+              <select
+                id="suscripcion-duracion"
+                value={duracion}
+                onChange={(e) => setDuracion(e.target.value)}
+                className={entradaForm}
+              >
+                <option value="1">1 mes ({precioFormateado})</option>
+                <option value="3">3 meses</option>
+                <option value="6">6 meses</option>
+                <option value="12">1 año (12 meses)</option>
+                <option value="sin_vencimiento">Sin vencimiento (permanente)</option>
+                <option value="fecha">Elegir fecha exacta</option>
+              </select>
+            </CampoAdmin>
+
+            {duracion === 'fecha' ? (
+              <CampoAdmin id="suscripcion-fecha-exacta" etiqueta="Fecha de vencimiento">
+                <input
+                  id="suscripcion-fecha-exacta"
+                  type="date"
+                  required
+                  value={fechaExacta}
+                  onChange={(e) => setFechaExacta(e.target.value)}
+                  className={entradaForm}
+                />
+              </CampoAdmin>
+            ) : duracion !== 'sin_vencimiento' && (
+              <CampoAdmin id="suscripcion-fecha-inicio" etiqueta="Fecha de inicio">
+                <input
+                  id="suscripcion-fecha-inicio"
+                  type="date"
+                  required
+                  value={fechaInicio}
+                  onChange={(e) => setFechaInicio(e.target.value)}
+                  className={entradaForm}
+                />
+                {estaActiva && fechaActual && !esSinVencimiento(fechaActual) && fechaActual >= hoy && (
+                  <button
+                    type="button"
+                    onClick={() => setFechaInicio(String(fechaActual).slice(0, 10))}
+                    className="mt-1.5 text-xs font-semibold text-blue-600 hover:underline"
+                  >
+                    Continuar desde vencimiento actual ({fechaLarga(fechaActual)})
+                  </button>
+                )}
+              </CampoAdmin>
+            )}
+
+            <div className="rounded-xl border border-slate-100 bg-slate-50 px-3.5 py-2.5 text-sm">
+              <span className="text-slate-500">Nuevo vencimiento: </span>
+              <span className="font-bold text-slate-900">{vencimientoCalculado}</span>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button type="button" onClick={() => setPaso('menu')} className={botonSecundario}>
+                Volver
+              </button>
+              <button
+                type="submit"
+                disabled={procesando}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              >
+                {procesando && <Spinner />}
+                {estaActiva ? 'Renovar' : 'Activar'}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {paso === 'historial' && (
+          <div className="space-y-3">
+            {historialFiltrado.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
+                Todavía no hay movimientos registrados para {nombre}.
+              </p>
+            ) : (
+              <ul className="max-h-60 divide-y divide-slate-100 overflow-y-auto rounded-2xl border border-slate-200 px-3">
+                {historialFiltrado.map((r) => (
+                  <li key={r.id} className="flex items-start justify-between gap-3 py-2.5">
+                    <p className="text-sm text-slate-800">{r.texto}</p>
+                    <time dateTime={r.fecha} className="shrink-0 text-xs text-slate-400">
+                      {formatoFechaHora(r.fecha)}
+                    </time>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="flex justify-end pt-1">
+              <button type="button" onClick={() => setPaso('menu')} className={botonSecundario}>
+                Volver
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function CampoAdmin({ id, etiqueta, children }) {
   return (
@@ -327,59 +622,125 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
 
 function SeccionPublicidad({ datos, acciones }) {
   const [editando, setEditando] = useState(null);
-  const { patrocinios, hoy } = datos;
+  const [gestionando, setGestionando] = useState(null);
+  const { patrocinios, hoy, registros, planes } = datos;
 
   if (editando !== null) {
     const inicial = editando === 'nuevo' ? null : patrocinios.find((b) => b.id === editando) ?? null;
     return (
-      <FormularioPatrocinio inicial={inicial} onCancelar={() => setEditando(null)}
-                            onGuardar={(v) => acciones.guardarPatrocinio(v, inicial?.id ?? null)} />
+      <FormularioPatrocinio
+        inicial={inicial}
+        onCancelar={() => setEditando(null)}
+        onGuardar={(v) => acciones.guardarPatrocinio(v, inicial?.id ?? null)}
+      />
     );
   }
 
   return (
     <>
-      <button type="button" onClick={() => setEditando('nuevo')}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700">
+      <button
+        type="button"
+        onClick={() => setEditando('nuevo')}
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700"
+      >
         <Plus size={18} aria-hidden /> Agregar patrocinio
       </button>
 
       <ul className="space-y-2">
         {patrocinios.map((b) => {
-          const vencido = Boolean(b.vence) && b.vence < hoy;
+          const sinVenc = esSinVencimiento(b.vence);
+          const info = sinVenc ? null : infoVencimiento(b.vence, hoy);
+          const vencido = Boolean(info?.vencido);
           const activo = b.activo !== false;
+          const vigente = activo && !vencido;
+
           return (
-            <li key={b.id} className={`rounded-2xl border border-gray-200 bg-white p-3 ${activo && !vencido ? '' : 'opacity-75'}`}>
+            <li key={b.id} className={`rounded-2xl border border-gray-200 bg-white p-3 ${vigente ? '' : 'opacity-75'}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-bold text-slate-900">{b.anunciante}</p>
                   <p className="truncate text-sm text-slate-500">{b.titulo}</p>
-                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    {vencido
-                      ? <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] text-red-700">Vencido</span>
-                      : activo
-                        ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">Activo</span>
-                        : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">Pausado</span>}
-                    {b.vence && <span className="text-xs text-slate-500">Vence: {fechaLarga(b.vence)}</span>}
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {vencido ? (
+                      <span className="rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-medium text-red-700">Vencido</span>
+                    ) : activo ? (
+                      <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Activo</span>
+                    ) : (
+                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">Pausado</span>
+                    )}
+
+                    {sinVenc ? (
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                        Sin vencimiento
+                      </span>
+                    ) : info && (
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          info.vencido
+                            ? 'bg-red-50 text-red-700'
+                            : info.porVencer
+                              ? 'bg-amber-50 text-amber-800'
+                              : 'bg-slate-100 text-slate-700'
+                        }`}
+                      >
+                        {info.vencido
+                          ? `Venció el ${fechaLarga(b.vence)}`
+                          : info.dias === 0
+                            ? 'Vence hoy'
+                            : `Quedan ${info.dias} ${info.dias === 1 ? 'día' : 'días'} · ${fechaLarga(b.vence)}`}
+                      </span>
+                    )}
+
                     <span className="text-xs font-medium text-blue-600">· {b.clics ?? 0} clics</span>
                   </div>
                 </div>
-                <button type="button" onClick={() => setEditando(b.id)} aria-label={`Editar ${b.anunciante}`} title="Editar"
-                        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-gray-600 hover:bg-gray-100 active:bg-gray-100">
+                <button
+                  type="button"
+                  onClick={() => setEditando(b.id)}
+                  aria-label={`Editar ${b.anunciante}`}
+                  title="Editar"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-gray-600 hover:bg-gray-100 active:bg-gray-100"
+                >
                   <Pencil size={18} aria-hidden />
                 </button>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
-                <p className="text-sm text-slate-600">
-                  {vencido ? 'Vencido: editá la fecha para volver a mostrarlo' : activo ? 'Se muestra en el carrusel' : 'Pausado: no se muestra'}
-                </p>
-                <Interruptor activo={activo} procesando={acciones.estaProcesando(`banner-${b.id}`)}
-                             onCambio={() => acciones.alternarPatrocinio(b.id)} etiqueta={`${activo ? 'Pausar' : 'Activar'} ${b.anunciante}`} />
+
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setGestionando(b)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100"
+                >
+                  Gestionar suscripción
+                </button>
+
+                <Interruptor
+                  activo={activo}
+                  procesando={acciones.estaProcesando(`banner-${b.id}`)}
+                  onCambio={() => acciones.alternarPatrocinio(b.id)}
+                  etiqueta={`${activo ? 'Pausar' : 'Activar'} ${b.anunciante}`}
+                />
               </div>
             </li>
           );
         })}
       </ul>
+
+      {gestionando && (
+        <ModalGestionSuscripcion
+          tipo="publicidad"
+          nombre={gestionando.anunciante}
+          subtituloPlan={gestionando.titulo || 'Publicidad en carrusel'}
+          estaActiva={gestionando.activo !== false && !(gestionando.vence && gestionando.vence < hoy)}
+          fechaActual={gestionando.vence}
+          hoy={hoy}
+          precioMensual={planes?.precioPublicidad}
+          registros={registros}
+          procesando={acciones.estaProcesando(`banner-${gestionando.id}`)}
+          onConfirmar={(payload) => acciones.extenderBanner(gestionando.id, payload)}
+          onCerrar={() => setGestionando(null)}
+        />
+      )}
     </>
   );
 }
@@ -1121,10 +1482,13 @@ function SeccionResumen({ datos }) {
   );
 }
 
-function FilaServicio({ p, categoria, usuarios, acciones }) {
+function FilaServicio({ p, categoria, usuarios, hoy, planes, registros, acciones }) {
   const [confirmando, setConfirmando] = useState(false);
+  const [gestionAbierta, setGestionAbierta] = useState(false);
   const activo = p.activo === true;
   const premium = p.plan === 'premium';
+  const procesandoPremium = acciones.estaProcesando(`premium-${p.id}`);
+  const info = premium ? infoVencimiento(p.premiumHasta, hoy) : null;
 
   return (
     <li className={`rounded-2xl border border-gray-200 bg-white p-3 ${activo ? '' : 'opacity-75'}`}>
@@ -1132,16 +1496,59 @@ function FilaServicio({ p, categoria, usuarios, acciones }) {
         <div className="min-w-0">
           <p className="truncate font-bold text-slate-900">{p.nombre || 'Sin nombre'}</p>
           <p className="truncate text-sm text-slate-500">{categoria} · {p.propietario ?? 'Sin dueño'}</p>
-          <div className="mt-1 flex flex-wrap gap-1.5">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {activo ? <Insignia tipo="ok">Activo</Insignia> : <Insignia tipo="pausa">Pausado</Insignia>}
             {premium ? <Insignia tipo="premium">Premium</Insignia> : <Insignia tipo="neutro">Gratis</Insignia>}
+            {premium && (
+              info ? (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    info.vencido
+                      ? 'bg-red-50 text-red-700'
+                      : info.porVencer
+                        ? 'bg-amber-50 text-amber-800'
+                        : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {info.vencido
+                    ? 'Vencido'
+                    : info.dias === 0
+                      ? 'Vence hoy'
+                      : `Quedan ${info.dias} ${info.dias === 1 ? 'día' : 'días'}`}
+                  {p.premiumHasta ? ` · ${fechaLarga(p.premiumHasta)}` : ''}
+                </span>
+              ) : (
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  Sin vencimiento
+                </span>
+              )
+            )}
+            {!premium && p.interesPremium && (
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                Solicitó Premium
+              </span>
+            )}
           </div>
         </div>
         <div className="flex shrink-0">
-          <button type="button" onClick={() => acciones.editar('servicio', p.id)} aria-label={`Editar ${p.nombre}`} title="Editar"
-                  className={`${botonIconoAdmin} text-gray-600 hover:bg-gray-100 active:bg-gray-100`}><Pencil size={18} aria-hidden /></button>
-          <button type="button" onClick={() => setConfirmando(true)} aria-label={`Eliminar ${p.nombre}`} title="Eliminar"
-                  className={`${botonIconoAdmin} text-red-500 hover:bg-red-50 active:bg-red-50`}><Trash2 size={18} aria-hidden /></button>
+          <button
+            type="button"
+            onClick={() => acciones.editar('servicio', p.id)}
+            aria-label={`Editar ${p.nombre}`}
+            title="Editar"
+            className={`${botonIconoAdmin} text-gray-600 hover:bg-gray-100 active:bg-gray-100`}
+          >
+            <Pencil size={18} aria-hidden />
+          </button>
+          <button
+            type="button"
+            onClick={() => setConfirmando(true)}
+            aria-label={`Eliminar ${p.nombre}`}
+            title="Eliminar"
+            className={`${botonIconoAdmin} text-red-500 hover:bg-red-50 active:bg-red-50`}
+          >
+            <Trash2 size={18} aria-hidden />
+          </button>
         </div>
       </div>
 
@@ -1153,10 +1560,20 @@ function FilaServicio({ p, categoria, usuarios, acciones }) {
         <div role="alert" className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
           <p className="text-sm font-semibold text-slate-900">¿Eliminar este servicio?</p>
           <div className="flex shrink-0 gap-2">
-            <button type="button" disabled={acciones.estaProcesando(`eliminar-servicio-${p.id}`)} onClick={() => setConfirmando(false)} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-slate-800 active:bg-gray-100 disabled:opacity-60">Cancelar</button>
-            <button type="button" disabled={acciones.estaProcesando(`eliminar-servicio-${p.id}`)}
-                    onClick={() => acciones.eliminar('servicio', p.id)}
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white active:bg-red-700 disabled:opacity-60">
+            <button
+              type="button"
+              disabled={acciones.estaProcesando(`eliminar-servicio-${p.id}`)}
+              onClick={() => setConfirmando(false)}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-slate-800 active:bg-gray-100 disabled:opacity-60"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              disabled={acciones.estaProcesando(`eliminar-servicio-${p.id}`)}
+              onClick={() => acciones.eliminar('servicio', p.id)}
+              className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white active:bg-red-700 disabled:opacity-60"
+            >
               <span className="inline-flex items-center gap-2">
                 {acciones.estaProcesando(`eliminar-servicio-${p.id}`) && <Spinner />}
                 {acciones.estaProcesando(`eliminar-servicio-${p.id}`) ? 'Eliminando...' : 'Eliminar'}
@@ -1166,38 +1583,135 @@ function FilaServicio({ p, categoria, usuarios, acciones }) {
         </div>
       ) : (
         <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
-          <FilaInterruptor titulo={activo ? 'Activo' : 'Pausado'} subtitulo="Visible en la app" activo={activo}
-                           onCambio={() => acciones.alternarActivo('servicio', p.id)} etiqueta={`${activo ? 'Pausar' : 'Activar'} ${p.nombre}`}
-                           procesando={acciones.estaProcesando(`activo-servicio-${p.id}`)} />
-          <FilaInterruptor titulo={premium ? 'Premium · Verificado' : 'Gratuito'} subtitulo="Aparece primero, con WhatsApp y sello" activo={premium}
-                           onCambio={() => acciones.alternarPremium(p.id)} etiqueta={`${premium ? 'Quitar' : 'Dar'} Premium a ${p.nombre}`}
-                           procesando={acciones.estaProcesando(`premium-${p.id}`)} />
+          <FilaInterruptor
+            titulo={activo ? 'Activo' : 'Pausado'}
+            subtitulo="Visible en la app"
+            activo={activo}
+            onCambio={() => acciones.alternarActivo('servicio', p.id)}
+            etiqueta={`${activo ? 'Pausar' : 'Activar'} ${p.nombre}`}
+            procesando={acciones.estaProcesando(`activo-servicio-${p.id}`)}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-800">
+                {premium ? 'Plan Profesional activo' : 'Plan Gratuito'}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {premium
+                  ? (p.premiumHasta ? `Vence el ${fechaLarga(p.premiumHasta)}` : 'Activo sin vencimiento')
+                  : 'Perfil estándar'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setGestionAbierta(true)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100"
+            >
+              Gestionar suscripción
+            </button>
+          </div>
         </div>
+      )}
+
+      {gestionAbierta && (
+        <ModalGestionSuscripcion
+          tipo="servicio"
+          nombre={p.nombre || 'Servicio'}
+          subtituloPlan={premium ? 'Plan Profesional' : 'Plan Gratuito'}
+          estaActiva={premium}
+          fechaActual={p.premiumHasta}
+          hoy={hoy}
+          precioMensual={planes?.precioPremium}
+          registros={registros}
+          procesando={procesandoPremium}
+          onConfirmar={(payload) => acciones.configurarPremium(p.id, payload)}
+          onCerrar={() => setGestionAbierta(false)}
+        />
       )}
     </li>
   );
 }
 
 function SeccionServicios({ datos, acciones, estado, onEstado }) {
+  const [filtroPlan, setFiltroPlan] = useState('todos');
   const q = sinTildes(estado.busqueda).split(/\s+/).filter(Boolean);
+
   const lista = datos.profesionales.filter((p) => {
+    const esPremium = p.plan === 'premium';
+    if (filtroPlan === 'premium' && !esPremium) return false;
+    if (filtroPlan === 'por_vencer') {
+      const info = esPremium ? infoVencimiento(p.premiumHasta, datos.hoy) : null;
+      if (!info || info.dias > 5) return false;
+    }
+    if (filtroPlan === 'solicitudes' && (esPremium || !p.interesPremium)) return false;
+
     if (q.length === 0) return true;
     const texto = sinTildes(`${p.nombre} ${datos.nombreCategoria(p.categoriaSlug)} ${p.propietario ?? ''}`);
     return q.every((w) => texto.includes(w));
   });
 
+  const cantPremium = datos.profesionales.filter((p) => p.plan === 'premium').length;
+  const cantPorVencer = datos.profesionales.filter((p) => {
+    if (p.plan !== 'premium') return false;
+    const info = infoVencimiento(p.premiumHasta, datos.hoy);
+    return Boolean(info && info.dias <= 5);
+  }).length;
+  const cantSolicitudes = datos.profesionales.filter((p) => p.plan !== 'premium' && p.interesPremium).length;
+
+  const filtros = [
+    ['todos', `Todos (${datos.profesionales.length})`],
+    ['premium', `Premium (${cantPremium})`],
+    ...(cantPorVencer > 0 ? [['por_vencer', `Por vencer (${cantPorVencer})`]] : []),
+    ...(cantSolicitudes > 0 ? [['solicitudes', `Solicitudes (${cantSolicitudes})`]] : []),
+  ];
+
   return (
     <>
-      <button type="button" onClick={acciones.nuevoServicio}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700">
+      <button
+        type="button"
+        onClick={acciones.nuevoServicio}
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700"
+      >
         <Plus size={18} aria-hidden /> Cargar servicio manualmente
       </button>
       <BuscadorAdmin valor={estado.busqueda} onCambio={(busqueda) => onEstado({ busqueda })} placeholder="Buscar servicio, rubro o dueño" />
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {filtros.map(([id, etiqueta]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setFiltroPlan(id)}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              filtroPlan === id
+                ? 'border-slate-900 bg-slate-900 text-white'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            {etiqueta}
+          </button>
+        ))}
+      </div>
       <p className="text-sm text-slate-600">{lista.length} {lista.length === 1 ? 'servicio' : 'servicios'}</p>
       <ul className="space-y-2">
-        {lista.map((p) => <FilaServicio key={p.id} p={p} categoria={datos.nombreCategoria(p.categoriaSlug)} usuarios={datos.usuarios} acciones={acciones} />)}
+        {lista.map((p) => (
+          <FilaServicio
+            key={p.id}
+            p={p}
+            categoria={datos.nombreCategoria(p.categoriaSlug)}
+            usuarios={datos.usuarios}
+            hoy={datos.hoy}
+            planes={datos.planes}
+            registros={datos.registros}
+            acciones={acciones}
+          />
+        ))}
       </ul>
-      {lista.length === 0 && <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-slate-600">No hay servicios con esa búsqueda.</p>}
+      {lista.length === 0 && (
+        <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-slate-600">
+          No hay servicios con ese filtro.
+        </p>
+      )}
     </>
   );
 }
@@ -1428,11 +1942,9 @@ function FilaPublicacionPerfil({ fila, usuarios, acciones }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           <Interruptor activo={fila.activo} procesando={acciones.estaProcesando(`activo-${fila.clase}-${fila.id}`)}
-                       onCambio={() => acciones.alternarActivo(fila.clase, fila.id)}
-                       etiqueta={`${fila.activo ? 'Pausar' : 'Activar'} ${fila.titulo}`} />
+                       onCambio={() => acciones.alternarActivo(fila.clase, fila.id)} etiqueta={`${fila.activo ? 'Pausar' : 'Activar'} ${fila.titulo}`} />
           {servicio && (
-            <button type="button" disabled={acciones.estaProcesando(`premium-${fila.id}`)}
-                    onClick={() => acciones.alternarPremium(fila.id)}
+            <button type="button" disabled={acciones.estaProcesando(`premium-${fila.id}`)} onClick={() => acciones.alternarPremium(fila.id)}
                     className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
               {fila.recurso.plan === 'premium' ? 'Quitar Premium' : 'Marcar Premium'}
             </button>
@@ -1449,8 +1961,7 @@ function FilaPublicacionPerfil({ fila, usuarios, acciones }) {
           <span className="text-sm font-semibold text-slate-800">¿Eliminar esta publicación?</span>
           <div className="flex gap-2">
             <button type="button" onClick={() => setConfirmando(false)} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-white">Cancelar</button>
-            <button type="button" disabled={acciones.estaProcesando(`eliminar-${fila.clase}-${fila.id}`)}
-                    onClick={() => acciones.eliminar(fila.clase, fila.id)}
+            <button type="button" disabled={acciones.estaProcesando(`eliminar-${fila.clase}-${fila.id}`)} onClick={() => acciones.eliminar(fila.clase, fila.id)}
                     className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">
               {acciones.estaProcesando(`eliminar-${fila.clase}-${fila.id}`) && <Spinner />} Eliminar
             </button>
