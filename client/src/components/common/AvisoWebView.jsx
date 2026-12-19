@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Copy, MessageCircle, X } from 'lucide-react';
+import { registrarEventoMetrica } from '../../services/metricas';
 import { linkWhatsApp } from '../../utils/formatos';
 import {
   avisoWebViewDescartado,
@@ -101,6 +102,11 @@ export default function AvisoWebView({ whatsapp, className = '' }) {
             href={enlaceWhatsapp}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => registrarEventoMetrica({
+              tipo: 'whatsapp_click',
+              destinoId: 'ayuda_webview',
+              origen: 'aviso_webview_rescate',
+            })}
             className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             <MessageCircle size={14} aria-hidden /> Ayuda por WhatsApp
