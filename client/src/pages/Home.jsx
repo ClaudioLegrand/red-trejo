@@ -17,6 +17,7 @@ import {
 } from '../utils/catalogo';
 import { separarRubroDelTitulo } from '../utils/textoPublicacion';
 import { useEstadoCarga } from '../hooks/useEstadoCarga';
+import useInstalarPwa from '../hooks/useInstalarPwa';
 import useDatosRedTrejo from '../hooks/useDatosRedTrejo';
 import useHistorialNavegacion from '../hooks/useHistorialNavegacion';
 import VistaPerfil from '../components/perfil/VistaPerfil';
@@ -87,6 +88,7 @@ function guardarPerfilCache(usuarioId, datos) {
 
 export default function Home() {
   const { estaProcesando, ejecutar } = useEstadoCarga();
+  const instalacionPwa = useInstalarPwa();
   const [usuario, setUsuario] = useState(() => {
     try {
       if (!obtenerTokenValido()) return null;
@@ -1550,7 +1552,7 @@ export default function Home() {
 
       <div className="mx-auto max-w-md pb-28 pt-16 md:max-w-6xl md:px-6 md:pb-12 md:pt-6">
         {esPerfil ? (
-          <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos} planes={planes}
+          <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos} planes={planes} instalacion={instalacionPwa}
                        onLogin={iniciarSesion} onLogout={cerrarSesion}
                        onEditar={editarPublicacion} onEliminar={eliminarPublicacion} onAlternar={alternarActivo}
                        estaProcesando={estaProcesando}

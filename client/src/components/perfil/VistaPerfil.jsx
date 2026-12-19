@@ -1,15 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { Briefcase, ChevronRight, Download, LogOut, MessageCircle, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2 } from 'lucide-react';
+import { Briefcase, ChevronRight, Download, LogOut, MessageCircle, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2, X } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
-import useInstalarPwa from '../../hooks/useInstalarPwa';
 
 function OfertaInstalacion({ instalacion }) {
+  const [mensajeInstalacion, setMensajeInstalacion] = useState('');
   if (!instalacion.mostrarGuia) return null;
 
+  const iniciarInstalacion = async () => {
+    setMensajeInstalacion('');
+    try {
+      const resultado = await instalacion.instalar();
+      if (resultado?.outcome === 'dismissed') {
+        setMensajeInstalacion('La instalación se canceló. Podés volver a intentarlo desde este perfil.');
+      }
+    } catch {
+      setMensajeInstalacion('No se pudo abrir la instalación. Probá desde el menú del navegador.');
+    }
+  };
+
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm">
+    <section className="relative rounded-2xl border border-slate-200 bg-white p-3.5 pr-12 text-left shadow-sm">
+      <button
+        type="button"
+        onClick={instalacion.descartarGuia}
+        aria-label="Cerrar aviso de instalación durante esta sesión"
+        className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+      >
+        <X size={17} aria-hidden />
+      </button>
       <div className="flex items-start gap-3">
         <img src="/icono.png?v=3" alt="" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
         <div className="min-w-0 flex-1">
@@ -19,34 +39,39 @@ function OfertaInstalacion({ instalacion }) {
               <p className="mt-1 text-xs leading-5 text-slate-500">
                 Acceso directo en tu pantalla de inicio, sin ocupar espacio.
               </p>
-              <button type="button" onClick={instalacion.instalar}
+              <button type="button" onClick={iniciarInstalacion}
                       className="mt-3 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
-                <Download size={16} aria-hidden /> Instalar aplicación
+                <Download size={16} aria-hidden /> Instalar app
               </button>
             </>
           ) : instalacion.ios ? (
             <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
               <li className="flex items-start gap-2">
                 <Share size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
-                <span>1. Tocá el botón Compartir abajo en Safari</span>
+                <span>1. Abrí esta página en Safari y tocá Compartir.</span>
               </li>
               <li className="flex items-start gap-2">
                 <Smartphone size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
                 <span>2. Elegí «Agregar a inicio».</span>
               </li>
             </ol>
-          ) : (
+          ) : instalacion.android ? (
             <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
               <li className="flex items-start gap-2">
                 <MoreVertical size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
-                <span>1. Tocá el menú (⋮) arriba a la derecha</span>
+                <span>1. Abrí Red Trejo en Chrome y tocá el menú (⋮).</span>
               </li>
               <li className="flex items-start gap-2">
                 <Download size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
                 <span>2. Elegí «Instalar aplicación» o «Agregar a la pantalla principal».</span>
               </li>
             </ol>
+          ) : (
+            <p className="mt-2 text-xs leading-5 text-slate-600">
+              Para instalarla, abrí Red Trejo en Chrome para Android o Safari en iPhone y usá la opción para agregarla a la pantalla de inicio.
+            </p>
           )}
+          {mensajeInstalacion && <p role="status" className="mt-2 text-xs font-medium text-amber-800">{mensajeInstalacion}</p>}
         </div>
       </div>
     </section>
@@ -224,7 +249,7 @@ function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlter
   );
 }
 
-function PerfilLogueado({ usuario, servicios, productos, planes, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
+function PerfilLogueado({ usuario, servicios, productos, planes, instalacion, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
   const [pestana, setPestana] = useState('servicios');
   const lista = (v) => (Array.isArray(v) ? v : []);
   const misServicios = lista(servicios);
@@ -256,6 +281,7 @@ function PerfilLogueado({ usuario, servicios, productos, planes, onLogout, onEdi
 
   return (
     <section className="space-y-4 px-4 pb-4 pt-4">
+      <OfertaInstalacion instalacion={instalacion} />
       <div className="flex items-center justify-between rounded-2xl bg-gray-50 p-4">
         <div className="flex min-w-0 items-center gap-3">
           {usuario.avatar
@@ -388,12 +414,10 @@ function PerfilLogueado({ usuario, servicios, productos, planes, onLogout, onEdi
   );
 }
 
-export default function VistaPerfil({ usuario, aviso, servicios, productos, planes, onLogin, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
+export default function VistaPerfil({ usuario, aviso, servicios, productos, planes, instalacion, onLogin, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
   const [iniciandoSesion, setIniciandoSesion] = useState(false);
   const [servidorDespertando, setServidorDespertando] = useState(false);
   const loginEnCurso = useRef(false);
-  const instalacion = useInstalarPwa();
-
   useEffect(() => {
     if (!iniciandoSesion) return undefined;
     const timer = setTimeout(() => setServidorDespertando(true), 4000);
@@ -416,6 +440,9 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, plan
 
     return (
       <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center md:mx-auto md:my-8 md:min-h-[60vh] md:max-w-3xl md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-sm">
+        <div className="w-full max-w-sm">
+          <OfertaInstalacion instalacion={instalacion} />
+        </div>
         <div className="grid h-20 w-20 place-items-center rounded-2xl bg-slate-900 text-3xl font-bold text-white" aria-hidden>RT</div>
         <h1 className="mt-4 text-3xl font-bold text-slate-900">Red Trejo</h1>
         <p className="mt-3 max-w-xs text-lg text-slate-700">
@@ -467,20 +494,14 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, plan
           </span>
           <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-400" />
         </button>
-        <div className="mt-6 w-full max-w-sm">
-          <OfertaInstalacion instalacion={instalacion} />
-        </div>
       </section>
     );
   }
 
   return (
     <>
-      <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} planes={planes} onLogout={onLogout}
+      <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} planes={planes} instalacion={instalacion} onLogout={onLogout}
                       onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} onMejorarPremium={onMejorarPremium} onAbrirAdmin={onAbrirAdmin} estaProcesando={estaProcesando} />
-      <div className="px-4 pb-4">
-        <OfertaInstalacion instalacion={instalacion} />
-      </div>
     </>
   );
 }
