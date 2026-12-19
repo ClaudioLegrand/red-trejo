@@ -3,6 +3,7 @@ import {
   ArrowLeft, BadgeCheck, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight, Clock,
   Copy, ExternalLink, Images, MapPin, MessageCircle, Phone, Share2, Sparkles, Star, Store, Tag, X,
 } from 'lucide-react';
+import { registrarEventoMetrica } from '../../services/metricas';
 import { linkWhatsApp } from '../../utils/formatos';
 import { extraerGaleriaPublicidad } from '../../utils/galeriaPublicidad';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
@@ -636,6 +637,11 @@ function DetallePublicidad({ datos, onVolver }) {
                   href={linkWa}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => registrarEventoMetrica({
+                    tipo: 'whatsapp_click',
+                    destinoId: datos.id,
+                    origen: 'detalle_publicidad',
+                  })}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 active:bg-emerald-800"
                 >
                   <MessageCircle size={20} aria-hidden /> Consultar por WhatsApp
@@ -1054,6 +1060,11 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                   href={linkWa}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => registrarEventoMetrica({
+                    tipo: 'whatsapp_click',
+                    destinoId: datos.id,
+                    origen: 'detalle_profesional',
+                  })}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3.5 text-base font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 active:bg-emerald-800"
                 >
                   <MessageCircle size={20} aria-hidden /> Consultar por WhatsApp

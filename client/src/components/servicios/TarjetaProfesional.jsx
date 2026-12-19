@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BadgeCheck, BriefcaseBusiness, ChevronRight, Images, MessageCircle, Sparkles } from 'lucide-react';
+import { registrarEventoMetrica } from '../../services/metricas';
 import { linkWhatsApp } from '../../utils/formatos';
 import { SECCIONES } from '../../utils/catalogo';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
@@ -170,7 +171,14 @@ function TarjetaPremium({ profesional, onAbrir }) {
             href={linkWa}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              registrarEventoMetrica({
+                tipo: 'whatsapp_click',
+                destinoId: profesional.id,
+                origen: 'tarjeta_profesional',
+              });
+            }}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-700 active:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
           >
             <MessageCircle size={19} aria-hidden /> Contactar por WhatsApp

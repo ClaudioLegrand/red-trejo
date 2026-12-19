@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Briefcase, ChevronRight, Download, LogOut, MessageCircle, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
+import { registrarEventoMetrica } from '../../services/metricas';
 import Interruptor from '../common/Interruptor';
 import Spinner from '../common/Spinner';
 import useInstalarPwa from '../../hooks/useInstalarPwa';
@@ -161,6 +162,11 @@ function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlter
               href={urlWhatsapp}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => registrarEventoMetrica({
+                tipo: 'whatsapp_click',
+                destinoId: item.id,
+                origen: 'perfil_renovacion',
+              })}
               className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline"
             >
               <MessageCircle size={13} aria-hidden />
@@ -182,6 +188,11 @@ function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlter
               href={urlWhatsapp}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => registrarEventoMetrica({
+                tipo: 'whatsapp_click',
+                destinoId: item.id,
+                origen: 'perfil_destacar',
+              })}
               className="shrink-0 font-bold text-rose-600 hover:underline"
             >
               Destacar →
@@ -352,6 +363,11 @@ function PerfilLogueado({ usuario, servicios, productos, planes, onLogout, onEdi
                   href={urlWa}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => registrarEventoMetrica({
+                    tipo: 'whatsapp_click',
+                    destinoId: servicioActivo.id,
+                    origen: 'perfil_renovacion',
+                  })}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700"
                 >
                   <MessageCircle size={15} aria-hidden /> Renovar

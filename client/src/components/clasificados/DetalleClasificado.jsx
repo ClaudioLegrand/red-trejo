@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, ChevronLeft, ChevronRight, Expand, MapPin, MessageCircle, Share2, X,
 } from 'lucide-react';
+import { registrarEventoMetrica } from '../../services/metricas';
 import { formatearPrecio, linkWhatsApp } from '../../utils/formatos';
 import { SECCIONES } from '../../utils/catalogo';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
@@ -327,6 +328,11 @@ export default function DetalleClasificado({ datos, onVolver }) {
         <footer className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/70 bg-white/90 p-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur-md md:static md:border-t md:bg-slate-50/70 md:p-5 md:pb-5 md:backdrop-blur-none">
           <div className="mx-auto max-w-md">
             <a href={linkWa} target="_blank" rel="noopener noreferrer"
+               onClick={() => registrarEventoMetrica({
+                 tipo: 'whatsapp_click',
+                 destinoId: datos.id,
+                 origen: 'detalle_clasificado',
+               })}
                className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3.5 text-lg font-bold text-white active:bg-green-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-600">
               <MessageCircle size={22} aria-hidden /> Contactar al vendedor
             </a>

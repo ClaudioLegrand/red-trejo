@@ -42,6 +42,34 @@ export async function subirImagen(archivo) {
   return data.secure_url;
 }
 
+export async function subirFotosPendientes(fotos, pendientes) {
+  const mapa = pendientes?.current instanceof Map ? pendientes.current : pendientes;
+  if (!(mapa instanceof Map)) {
+    throw new Error('No se pudo acceder a las fotos pendientes');
+  }
+
+  return Promise.all((Array.isArray(fotos) ? fotos : []).map(async (url) => {
+    const entrada = mapa.get(url);
+    if (!entrada?.pendienteSubida) return url;
+    if (entrada.urlSubida) return entrada.urlSubida;
+
+    entrada.urlSubida = await subirImagen(entrada.archivo);
+    return entrada.urlSubida;
+  }));
+}
+
+export function limpiarFotosPendientes(pendientes) {
+  const mapa = pendientes?.current instanceof Map ? pendientes.current : pendientes;
+  if (!(mapa instanceof Map)) return;
+
+  mapa.forEach((entrada) => {
+    if (entrada?.previewUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(entrada.previewUrl);
+    }
+  });
+  mapa.clear();
+}
+
 export function optimizarImagen(url) {
   if (typeof url !== 'string') return url;
   return url.replace(/\/image\/upload\/f_auto[^/]*\//, '/image/upload/');
