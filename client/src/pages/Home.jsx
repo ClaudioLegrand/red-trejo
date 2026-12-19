@@ -4,6 +4,7 @@ import { Bus, Siren } from 'lucide-react';
 import { api, limpiarSesionLocal, obtenerTokenValido } from '../services/api';
 import { BarraInferior, Buscador, GrillaPopulares, HojaPublicar } from '../components/common/ControlesHome';
 import NotificacionToast from '../components/common/NotificacionToast';
+import AvisoWebView from '../components/common/AvisoWebView';
 import TarjetaProfesional from '../components/servicios/TarjetaProfesional';
 import TarjetaClasificado from '../components/clasificados/TarjetaClasificado';
 import DetalleVista from '../components/common/DetalleVista';
@@ -1405,6 +1406,7 @@ export default function Home() {
     const inicial = id == null ? null : datosVista;
     return (
       <>
+        <AvisoWebView whatsapp={planes?.whatsappVentas} />
         {tipo !== 'admin' && <NotificacionToast mensaje={toast} />}
         {tipo === 'categorias' && (
           <VistaCategorias grupos={seccion.grupos} conteos={conteos} seleccionada={categoriaSel}
@@ -1489,7 +1491,6 @@ export default function Home() {
           tabActivo === 'servicios' ? 'fondo-servicios' : tabActivo === 'clasificados' ? 'fondo-clasificados' : ''
         }`}
       >
-
       <header className="fixed top-0 z-50 w-full border-b border-slate-200/70 bg-white/85 backdrop-blur-md md:sticky">
         <div className="mx-auto flex h-16 max-w-md items-center justify-between gap-2 px-3 sm:px-4 md:max-w-6xl md:px-6">
           <div className="flex min-w-0 items-center gap-2">
@@ -1547,6 +1548,7 @@ export default function Home() {
           </div>
         </div>
       </header>
+      <AvisoWebView whatsapp={planes?.whatsappVentas} className="mt-16 md:mt-0" />
 
       <div className="mx-auto max-w-md pb-28 pt-16 md:max-w-6xl md:px-6 md:pb-12 md:pt-6">
         {esPerfil ? (
