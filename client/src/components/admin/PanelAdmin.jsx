@@ -7,7 +7,8 @@ import Interruptor from '../common/Interruptor';
 import ModalRecorteImagen from '../common/ModalRecorteImagen';
 import NotificacionToast from '../common/NotificacionToast';
 import Spinner from '../common/Spinner';
-import { subirImagen } from '../../services/cloudinary';
+import { api } from '../../services/api';
+import { limpiarFotosPendientes, subirFotosPendientes } from '../../services/cloudinary';
 import { extraerGaleriaPublicidad, guardarDescripcionConGaleria, MAX_GALERIA_PUBLICIDAD } from '../../utils/galeriaPublicidad';
 import {
   GRUPOS_ICONOS_CATEGORIA,
@@ -350,10 +351,22 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
   const [originalesGaleria, setOriginalesGaleria] = useState(() => new Map());
   const selectorImagen = useRef(null);
   const selectorGaleria = useRef(null);
+  const pendientesBannerRef = useRef(new Map());
+  const pendientesGaleriaRef = useRef(originalesGaleria);
+
+  useEffect(() => {
+    pendientesGaleriaRef.current = originalesGaleria;
+  }, [originalesGaleria]);
+
+  useEffect(() => () => {
+    limpiarFotosPendientes(pendientesBannerRef);
+    limpiarFotosPendientes(pendientesGaleriaRef);
+  }, []);
 
   const poner = (campo) => (e) => setV((x) => ({ ...x, [campo]: e.target.value }));
   const completo = v.anunciante.trim() && v.titulo.trim() && v.vence;
   const subiendo = subiendoImagen || subiendoGaleria;
+  const ocupado = subiendo || guardando;
   const puedeGuardar = !subiendo && !guardando && (Boolean(v.imagen) || Boolean(completo));
   const archivoActualGaleria = colaGaleriaRecorte[0] ?? null;
 
@@ -366,21 +379,21 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
     setArchivoBannerRecorte(archivo);
   };
 
-  const confirmarRecorteBanner = async (archivoRecortado) => {
+  const confirmarRecorteBanner = (archivoRecortado) => {
     const original = archivoBannerRecorte;
     setArchivoBannerRecorte(null);
-    setSubiendoImagen(true);
     setErrorImagen('');
     setImagenNoHorizontal(false);
-    try {
-      const imagen = await subirImagen(archivoRecortado);
-      if (original) setOriginalBanner(original);
-      setV((actual) => ({ ...actual, imagen }));
-    } catch (error) {
-      setErrorImagen(error.message || 'No se pudo subir la imagen. Intentá nuevamente.');
-    } finally {
-      setSubiendoImagen(false);
-    }
+    if (!archivoRecortado) return;
+
+    const previewUrl = URL.createObjectURL(archivoRecortado);
+    pendientesBannerRef.current.set(previewUrl, {
+      archivo: archivoRecortado,
+      previewUrl,
+      pendienteSubida: true,
+    });
+    if (original) setOriginalBanner(original);
+    setV((actual) => ({ ...actual, imagen: previewUrl }));
   };
 
   const cargarGaleria = (evento) => {
@@ -402,67 +415,109 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
     setReencuadrandoGaleriaUrl(null);
   };
 
-  const confirmarRecorteGaleria = async (archivoRecortado) => {
+  const confirmarRecorteGaleria = (archivoRecortado) => {
     const original = archivoActualGaleria;
     const urlAReemplazar = reencuadrandoGaleriaUrl;
     avanzarColaGaleria();
-
-    setSubiendoGaleria(true);
     setErrorGaleria('');
-    try {
-      const urlSubida = await subirImagen(archivoRecortado);
-      if (original) {
-        setOriginalesGaleria((prev) => {
-          const siguiente = new Map(prev);
-          if (urlAReemplazar) siguiente.delete(urlAReemplazar);
-          siguiente.set(urlSubida, original);
-          return siguiente;
-        });
-      }
-      if (urlAReemplazar) {
-        setGaleria((actual) => actual.map((u) => (u === urlAReemplazar ? urlSubida : u)));
-      } else {
-        setGaleria((actual) => [...actual, urlSubida].slice(0, MAX_GALERIA_PUBLICIDAD));
-      }
-    } catch (error) {
-      setErrorGaleria(error.message || 'No se pudieron subir las imágenes adicionales.');
-    } finally {
-      setSubiendoGaleria(false);
+    if (!archivoRecortado) return;
+
+    const previewUrl = URL.createObjectURL(archivoRecortado);
+    const siguientes = new Map(originalesGaleria);
+    siguientes.set(previewUrl, {
+      archivo: archivoRecortado,
+      original: original ?? null,
+      previewUrl,
+      pendienteSubida: true,
+    });
+    pendientesGaleriaRef.current = siguientes;
+    setOriginalesGaleria(siguientes);
+    if (urlAReemplazar) {
+      setGaleria((actual) => actual.map((url) => (url === urlAReemplazar ? previewUrl : url)));
+    } else {
+      setGaleria((actual) => [...actual, previewUrl].slice(0, MAX_GALERIA_PUBLICIDAD));
     }
   };
 
   const reencuadrarItemGaleria = (url) => {
-    const original = originalesGaleria.get(url);
-    if (!original) return;
+    const entrada = originalesGaleria.get(url);
+    if (!entrada?.archivo) return;
     setReencuadrandoGaleriaUrl(url);
-    setColaGaleriaRecorte([original]);
+    setColaGaleriaRecorte([entrada.archivo]);
   };
 
   const quitarItemGaleria = (url) => {
-    setOriginalesGaleria((prev) => {
-      const siguiente = new Map(prev);
-      siguiente.delete(url);
-      return siguiente;
-    });
+    const entrada = originalesGaleria.get(url);
+    const urlBlob = entrada?.previewUrl?.startsWith('blob:')
+      ? entrada.previewUrl
+      : (url.startsWith('blob:') ? url : null);
+    if (urlBlob) URL.revokeObjectURL(urlBlob);
+    const siguientes = new Map(originalesGaleria);
+    siguientes.delete(url);
+    pendientesGaleriaRef.current = siguientes;
+    setOriginalesGaleria(siguientes);
     setGaleria((actual) => actual.filter((imagen) => imagen !== url));
+  };
+
+  const quitarBanner = () => {
+    const entrada = pendientesBannerRef.current.get(v.imagen);
+    const urlBlob = entrada?.previewUrl?.startsWith('blob:')
+      ? entrada.previewUrl
+      : (typeof v.imagen === 'string' && v.imagen.startsWith('blob:') ? v.imagen : null);
+    if (urlBlob) URL.revokeObjectURL(urlBlob);
+    pendientesBannerRef.current.delete(v.imagen);
+    setV((actual) => ({ ...actual, imagen: '' }));
+    setOriginalBanner(null);
+    setImagenNoHorizontal(false);
   };
 
   const guardar = async () => {
     if (!puedeGuardar) return;
     setGuardando(true);
+    setErrorImagen('');
+    setErrorGaleria('');
+    let etapa = 'imagen';
     try {
+      const entradaBanner = pendientesBannerRef.current.get(v.imagen);
+      setSubiendoImagen(Boolean(entradaBanner?.pendienteSubida && !entradaBanner.urlSubida));
+      const [imagenFinal] = v.imagen
+        ? await subirFotosPendientes([v.imagen], pendientesBannerRef)
+        : [null];
+
+      const pendientesGaleria = pendientesGaleriaRef.current;
+      etapa = 'galeria';
+      const haySubidasGaleria = galeria.some((url) => {
+        const entrada = pendientesGaleria.get(url);
+        return entrada?.pendienteSubida && !entrada.urlSubida;
+      });
+      setSubiendoGaleria(haySubidasGaleria);
+      const galeriaFinal = await subirFotosPendientes(galeria, pendientesGaleria);
+
+      etapa = 'guardado';
       const vencimientoPredeterminado = `${new Date().getFullYear() + 10}-12-31`;
       const guardado = await onGuardar({
         ...v,
         anunciante: v.anunciante.trim() || 'Comercio local',
         titulo: v.titulo.trim() || 'Promoción',
-        descripcion: guardarDescripcionConGaleria(v.descripcion, galeria),
+        descripcion: guardarDescripcionConGaleria(v.descripcion, galeriaFinal),
         vence: v.vence || vencimientoPredeterminado,
         etiqueta: v.etiqueta.trim() || null,
-        imagen: v.imagen || null,
+        imagen: imagenFinal || null,
       });
-      if (guardado) onCancelar();
+      if (guardado) {
+        limpiarFotosPendientes(pendientesBannerRef);
+        limpiarFotosPendientes(pendientesGaleriaRef);
+        onCancelar();
+      } else {
+        setErrorImagen('No se pudo guardar el patrocinio. Las imágenes quedan disponibles para reintentar.');
+      }
+    } catch (error) {
+      const mensaje = error?.message || 'No se pudo guardar el patrocinio. Probá de nuevo.';
+      if (etapa === 'galeria') setErrorGaleria(mensaje);
+      else setErrorImagen(mensaje);
     } finally {
+      setSubiendoImagen(false);
+      setSubiendoGaleria(false);
       setGuardando(false);
     }
   };
@@ -485,20 +540,18 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
               </p>
             )}
             <div className="flex flex-wrap gap-2">
-              <button type="button" disabled={subiendo} onClick={() => selectorImagen.current?.click()}
+              <button type="button" disabled={ocupado} onClick={() => selectorImagen.current?.click()}
                       className={botonSecundario}>
                 {subiendoImagen ? 'Subiendo imagen...' : 'Reemplazar imagen'}
               </button>
               {originalBanner && (
-                <button type="button" disabled={subiendo} onClick={() => setArchivoBannerRecorte(originalBanner)}
+                <button type="button" disabled={ocupado} onClick={() => setArchivoBannerRecorte(originalBanner)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50">
                   <Crop size={16} aria-hidden /> Reencuadrar
                 </button>
               )}
-              <button type="button" disabled={subiendo} onClick={() => {
-                setV((actual) => ({ ...actual, imagen: '' }));
-                setOriginalBanner(null);
-                setImagenNoHorizontal(false);
+              <button type="button" disabled={ocupado} onClick={() => {
+                quitarBanner();
               }}
                       className="rounded-xl border border-slate-200 bg-white px-4 py-3 font-semibold text-slate-700 transition hover:bg-slate-50">
                 ✕ Quitar imagen
@@ -506,13 +559,13 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
             </div>
           </div>
         ) : (
-          <button type="button" disabled={subiendo} onClick={() => selectorImagen.current?.click()}
+          <button type="button" disabled={ocupado} onClick={() => selectorImagen.current?.click()}
                   className="flex min-h-24 w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-5 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60">
             {subiendoImagen ? <><Spinner /> Subiendo imagen...</> : 'Elegir imagen del banner'}
           </button>
         )}
         <input ref={selectorImagen} id="pat-imagen" type="file" accept="image/jpeg,image/png,image/webp"
-               onChange={cargarImagen} className="sr-only" />
+               disabled={ocupado} onChange={cargarImagen} className="sr-only" />
         {errorImagen && <p role="alert" className="mt-2 text-xs text-rose-600">{errorImagen}</p>}
       </CampoAdmin>
 
@@ -525,7 +578,7 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
                 <img src={url} alt={`Imagen adicional ${indice + 1}`} className="h-32 w-full object-cover" />
                 <div className="absolute right-2 top-2 flex items-center gap-1">
                   {originalesGaleria.has(url) && (
-                    <button type="button" disabled={subiendo}
+                    <button type="button" disabled={ocupado}
                             onClick={() => reencuadrarItemGaleria(url)}
                             aria-label={`Reencuadrar imagen adicional ${indice + 1}`}
                             title="Reencuadrar"
@@ -533,7 +586,7 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
                       <Crop size={15} aria-hidden />
                     </button>
                   )}
-                  <button type="button" disabled={subiendo}
+                  <button type="button" disabled={ocupado}
                           onClick={() => quitarItemGaleria(url)}
                           aria-label={`Quitar imagen adicional ${indice + 1}`}
                           title="Quitar"
@@ -546,13 +599,13 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
           </ul>
         )}
         {galeria.length < MAX_GALERIA_PUBLICIDAD && (
-          <button type="button" disabled={subiendo} onClick={() => selectorGaleria.current?.click()}
+          <button type="button" disabled={ocupado} onClick={() => selectorGaleria.current?.click()}
                   className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60">
             {subiendoGaleria ? 'Subiendo imágenes...' : 'Agregar imágenes'}
           </button>
         )}
         <input ref={selectorGaleria} id="pat-galeria" type="file" accept="image/jpeg,image/png,image/webp"
-               multiple onChange={cargarGaleria} className="sr-only" />
+               multiple disabled={ocupado} onChange={cargarGaleria} className="sr-only" />
         {errorGaleria && <p role="alert" className="mt-2 text-xs text-rose-600">{errorGaleria}</p>}
       </CampoAdmin>
 
@@ -588,7 +641,7 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={guardando || subiendo} onClick={onCancelar} className={botonSecundario}>Cancelar</button>
         <button type="button" disabled={!puedeGuardar} onClick={guardar} className={botonPrimario}>
-          {guardando ? 'Guardando...' : 'Guardar'}
+          {subiendo ? 'Subiendo fotos...' : guardando ? 'Guardando...' : 'Guardar'}
         </button>
       </div>
       {!v.imagen && !completo && (
@@ -1479,6 +1532,131 @@ function SeccionResumen({ datos }) {
         )}
       </section>
     </>
+  );
+}
+
+function MetricasWhatsApp() {
+  const [resumen, setResumen] = useState(null);
+  const [cargando, setCargando] = useState(true);
+  const [error, setError] = useState('');
+
+  const cargar = async (mostrarCarga = false) => {
+    if (mostrarCarga) setCargando(true);
+    try {
+      setResumen(await api.obtenerResumenMetricasAdmin());
+      setError('');
+    } catch (err) {
+      setError(err?.message || 'No se pudieron cargar las métricas de WhatsApp.');
+    } finally {
+      setCargando(false);
+    }
+  };
+  const destinos = resumen?.porDestino ?? resumen?.topDestinos ?? [];
+
+  useEffect(() => {
+    let vigente = true;
+    api.obtenerResumenMetricasAdmin()
+      .then((data) => {
+        if (!vigente) return;
+        setResumen(data);
+        setError('');
+      })
+      .catch((err) => {
+        if (vigente) setError(err?.message || 'No se pudieron cargar las métricas de WhatsApp.');
+      })
+      .finally(() => {
+        if (vigente) setCargando(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  return (
+    <section aria-label="Métricas de WhatsApp" className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900">Métricas de WhatsApp</h2>
+          <p className="text-sm text-slate-500">Clics registrados por publicación y punto de entrada.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void cargar(true)}
+          disabled={cargando}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw size={15} aria-hidden className={cargando ? 'animate-spin' : ''} />
+          {cargando ? 'Actualizando...' : 'Refrescar'}
+        </button>
+      </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+          {error}
+        </div>
+      )}
+      {cargando && <p role="status" className="text-sm text-slate-500">Cargando métricas...</p>}
+      {!cargando && !error && resumen && (
+        <>
+          <div className="rounded-xl bg-emerald-50 p-4">
+            <p className="text-sm font-medium text-emerald-900">Clics totales en WhatsApp</p>
+            <p className="mt-1 text-3xl font-extrabold text-emerald-950">
+              {Number(resumen.totalWhatsappClicks) || 0}
+            </p>
+          </div>
+          {Number(resumen.totalWhatsappClicks) === 0 ? (
+            <p className="text-sm text-slate-500">Todavía no hay clics registrados.</p>
+          ) : (
+            <div className="space-y-4">
+              <div>
+                <h3 className="mb-2 text-sm font-bold text-slate-800">Por origen</h3>
+                {resumen.porOrigen?.length ? (
+                  <ul className="divide-y divide-slate-100">
+                    {resumen.porOrigen.map((fila) => (
+                      <li key={fila.origen} className="flex justify-between gap-3 py-2 text-sm">
+                        <span className="break-all text-slate-700">{fila.origen}</span>
+                        <strong className="text-slate-900">{fila.total}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-sm text-slate-500">Sin desglose disponible.</p>}
+              </div>
+            </div>
+          )}
+          {Number(resumen.totalWhatsappClicks) > 0 && (
+            <div>
+              <h3 className="mb-2 text-sm font-bold text-slate-800">Clics por servicio / publicación</h3>
+              {destinos.length ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[32rem] text-left text-sm">
+                    <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                      <tr>
+                        <th scope="col" className="py-2 pr-4">Servicio / publicación</th>
+                        <th scope="col" className="py-2 pr-4">Origen</th>
+                        <th scope="col" className="py-2 text-right">Clics</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {destinos.map((fila) => (
+                        <tr key={`${fila.destinoId}-${fila.origen ?? 'sin-origen'}`}>
+                          <td className="py-2.5 pr-4 font-medium text-slate-800">
+                            {fila.nombre || `ID #${fila.destinoId}`}
+                          </td>
+                          <td className="py-2.5 pr-4 text-slate-600">{fila.origen || 'Origen no disponible'}</td>
+                          <td className="py-2.5 text-right font-bold tabular-nums text-slate-900">{fila.total}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="text-sm text-slate-500">Todavía no hay clics asociados a servicios o publicaciones.</p>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -2928,6 +3106,7 @@ export default function PanelAdmin({ estado, onEstado, datos, acciones, aviso, r
           {tab === 'actividad' && (
             <div className="space-y-6">
               <SeccionResumen datos={datos} />
+              <MetricasWhatsApp />
               <Moderacion datos={datos} acciones={acciones} />
               <section className="space-y-3">
                 <div>

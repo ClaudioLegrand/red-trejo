@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Check, MessageCircle, Megaphone, Sparkles, X } from 'lucide-react';
+import { registrarEventoMetrica } from '../../services/metricas';
 
 const PLANES_DEFECTO = {
   whatsappVentas: '',
@@ -124,6 +125,11 @@ export default function ModalPlanes({ planes, onCerrar }) {
                   href={urlPremium}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => registrarEventoMetrica({
+                    tipo: 'whatsapp_click',
+                    destinoId: 'plan_premium',
+                    origen: 'modal_planes_premium',
+                  })}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
                 >
                   <MessageCircle size={17} aria-hidden /> Consultar por WhatsApp
@@ -185,6 +191,11 @@ export default function ModalPlanes({ planes, onCerrar }) {
                   href={urlPublicidad}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => registrarEventoMetrica({
+                    tipo: 'whatsapp_click',
+                    destinoId: 'plan_publicidad',
+                    origen: 'modal_planes_publicidad',
+                  })}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700"
                 >
                   <MessageCircle size={17} aria-hidden /> Consultar espacio publicitario

@@ -1,6 +1,6 @@
 import { normalizarCategorias } from '../utils/catalogo';
 
-const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/+$/, '');
+export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/+$/, '');
 const CLAVE_TOKEN = 'redtrejo_token';
 const CLAVE_USUARIO = 'redtrejo_usuario';
 const CLAVE_PERFIL_CACHE = 'redtrejo_perfil_cache';
@@ -144,6 +144,7 @@ export const api = {
 
   // Panel de Administrador
   obtenerDatosAdmin: () => request('/admin/datos'),
+  obtenerResumenMetricasAdmin: () => request('/admin/metricas/resumen'),
   obtenerCategoriasAdmin: () => request('/admin/categorias').then(normalizarCategorias),
   crearCategoriaAdmin: (datos) =>
     request('/admin/categorias', { method: 'POST', body: JSON.stringify(datos) }).then(normalizarCategorias),

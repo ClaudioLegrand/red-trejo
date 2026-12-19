@@ -37,7 +37,9 @@ public class JwtFilter extends OncePerRequestFilter {
         if ("OPTIONS".equalsIgnoreCase(method)
                 || path.startsWith("/api/auth")
                 || ("GET".equalsIgnoreCase(method) && !path.startsWith("/api/admin") && !path.startsWith("/api/perfil"))
-                || ("POST".equalsIgnoreCase(method) && path.matches("^/api/banners/\\d+/clic$"))) {
+                || ("POST".equalsIgnoreCase(method) && (
+                        path.matches("^/api/banners/\\d+/clic$")
+                                || path.equals("/api/metricas/evento")))) {
             filterChain.doFilter(request, response);
             return;
         }

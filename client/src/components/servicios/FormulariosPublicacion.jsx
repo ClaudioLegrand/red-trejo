@@ -1,6 +1,7 @@
 import { createElement, useEffect, useId, useRef, useState } from 'react';
 import { Camera, Crop, Plus, Sparkles, Star, X } from 'lucide-react';
-import { subirImagen } from '../../services/cloudinary';
+import { limpiarFotosPendientes, subirFotosPendientes } from '../../services/cloudinary';
+import { registrarEventoMetrica } from '../../services/metricas';
 import { iconoCategoria } from '../../utils/catalogo';
 import { guardarTituloConRubro, longitudMaximaTitulo, separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import Interruptor from '../common/Interruptor';
@@ -279,14 +280,16 @@ function ZonaFotos({
   onCambio,
   max,
   textoSubir,
-  onSubiendoCambio,
+  subiendo = false,
+  bloqueado = false,
+  pendientesRef,
   aspectoInicial = '4:3',
   permitirCambiarAspecto = true,
   permitirElegirPortada = false,
 }) {
   const inputId = useId();
   const ref = useRef(null);
-  const [subiendo, setSubiendo] = useState(false);
+  const ocupado = subiendo || bloqueado;
   const [errorFoto, setErrorFoto] = useState('');
   const [colaRecorte, setColaRecorte] = useState([]);
   const [reencuadrandoUrl, setReencuadrandoUrl] = useState(null);
@@ -319,43 +322,39 @@ function ZonaFotos({
     setReencuadrandoUrl(null);
   };
 
-  const confirmarRecorte = async (archivoRecortado) => {
+  const confirmarRecorte = (archivoRecortado) => {
     const archivoOriginal = archivoActualRecorte;
     const urlAReemplazar = reencuadrandoUrl;
     avanzarCola();
-
-    setSubiendo(true);
-    onSubiendoCambio?.(true);
     setErrorFoto('');
-    try {
-      const urlSubida = await subirImagen(archivoRecortado);
-      if (archivoOriginal) {
-        setArchivosOriginales((prev) => {
-          const siguiente = new Map(prev);
-          if (urlAReemplazar) siguiente.delete(urlAReemplazar);
-          siguiente.set(urlSubida, archivoOriginal);
-          return siguiente;
-        });
-      }
-      if (urlAReemplazar) {
-        onCambio(fotos.map((u) => (u === urlAReemplazar ? urlSubida : u)));
-      } else {
-        onCambio([...fotos, urlSubida].slice(0, max));
-      }
-    } catch (err) {
-      console.error(err);
-      setErrorFoto(err?.message || 'No se pudo subir la foto. Revisá tu conexión o la configuración de Cloudinary.');
-    } finally {
-      setSubiendo(false);
-      onSubiendoCambio?.(false);
+
+    if (!archivoRecortado) return;
+
+    // Identificador/preview local para mostrar en fotos sin subir todavía
+    const previewUrl = URL.createObjectURL(archivoRecortado);
+
+    const siguiente = new Map(archivosOriginales);
+    siguiente.set(previewUrl, {
+      archivo: archivoRecortado,
+      original: archivoOriginal ?? null,
+      previewUrl,
+      pendienteSubida: true,
+    });
+    pendientesRef.current = siguiente;
+    setArchivosOriginales(siguiente);
+
+    if (urlAReemplazar) {
+      onCambio(fotos.map((u) => (u === urlAReemplazar ? previewUrl : u)));
+    } else {
+      onCambio([...fotos, previewUrl].slice(0, max));
     }
   };
 
   const reencuadrarExistente = (url) => {
-    const original = archivosOriginales.get(url);
-    if (!original) return;
+    const entrada = archivosOriginales.get(url);
+    if (!entrada?.archivo) return;
     setReencuadrandoUrl(url);
-    setColaRecorte([original]);
+    setColaRecorte([entrada.archivo]);
   };
 
   const elegirComoPortada = (indice) => {
@@ -365,20 +364,30 @@ function ZonaFotos({
     onCambio([elegida, ...resto]);
   };
 
-  const quitar = (i) => {
-    const urlQuitada = fotos[i];
-    if (urlQuitada) {
-      setArchivosOriginales((prev) => {
-        const siguiente = new Map(prev);
-        siguiente.delete(urlQuitada);
-        return siguiente;
-      });
-    }
-    onCambio(fotos.filter((_, k) => k !== i));
-  };
+useEffect(() => {
+  pendientesRef.current = archivosOriginales;
+}, [archivosOriginales, pendientesRef]);
+
+const quitar = (i) => {
+  const urlQuitada = fotos[i];
+  if (urlQuitada) {
+    const entrada = archivosOriginales.get(urlQuitada);
+    const urlBlob = entrada?.previewUrl?.startsWith('blob:')
+      ? entrada.previewUrl
+      : (urlQuitada.startsWith('blob:') ? urlQuitada : null);
+    if (urlBlob) URL.revokeObjectURL(urlBlob);
+    const siguiente = new Map(archivosOriginales);
+    siguiente.delete(urlQuitada);
+    pendientesRef.current = siguiente;
+    setArchivosOriginales(siguiente);
+  }
+  onCambio(fotos.filter((_, k) => k !== i));
+};
+
+useEffect(() => () => limpiarFotosPendientes(pendientesRef), [pendientesRef]);
 
   const activarConTeclado = (e, urlReemplazo = null) => {
-    if (subiendo) return;
+    if (ocupado) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       setReencuadrandoUrl(urlReemplazo);
@@ -394,7 +403,7 @@ function ZonaFotos({
         type="file"
         accept="image/*"
         multiple={max > 1}
-        disabled={subiendo}
+        disabled={ocupado}
         onChange={agregar}
         className="sr-only"
       />
@@ -459,7 +468,7 @@ function ZonaFotos({
                     {puedeReencuadrar && (
                       <button
                         type="button"
-                        disabled={subiendo}
+                        disabled={ocupado}
                         onClick={() => reencuadrarExistente(src)}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
                       >
@@ -467,13 +476,13 @@ function ZonaFotos({
                       </button>
                     )}
                     <label
-                      htmlFor={subiendo ? undefined : inputId}
+                      htmlFor={ocupado ? undefined : inputId}
                       role="button"
-                      tabIndex={subiendo ? -1 : 0}
-                      onClick={() => !subiendo && setReencuadrandoUrl(src)}
+                      tabIndex={ocupado ? -1 : 0}
+                      onClick={() => !ocupado && setReencuadrandoUrl(src)}
                       onKeyDown={(e) => activarConTeclado(e, src)}
                       className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 ${
-                        subiendo ? 'pointer-events-none opacity-60' : ''
+                        ocupado ? 'pointer-events-none opacity-60' : ''
                       }`}
                     >
                       <Camera size={14} aria-hidden /> Cambiar imagen
@@ -490,13 +499,13 @@ function ZonaFotos({
 
       {fotos.length === 0 ? (
         <label
-          htmlFor={subiendo ? undefined : inputId}
+          htmlFor={ocupado ? undefined : inputId}
           role="button"
-          tabIndex={subiendo ? -1 : 0}
-          onClick={() => !subiendo && setReencuadrandoUrl(null)}
+          tabIndex={ocupado ? -1 : 0}
+          onClick={() => !ocupado && setReencuadrandoUrl(null)}
           onKeyDown={(e) => activarConTeclado(e, null)}
           className={`flex w-full cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed border-gray-300 bg-white px-4 py-6 text-center text-slate-800 transition hover:border-rose-300 hover:bg-rose-50/40 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
-            subiendo ? 'pointer-events-none opacity-60' : ''
+            ocupado ? 'pointer-events-none opacity-60' : ''
           }`}
         >
           <Camera size={30} aria-hidden className="text-slate-600" />
@@ -511,13 +520,13 @@ function ZonaFotos({
         </label>
       ) : fotos.length < max && (
         <label
-          htmlFor={subiendo ? undefined : inputId}
+          htmlFor={ocupado ? undefined : inputId}
           role="button"
-          tabIndex={subiendo ? -1 : 0}
-          onClick={() => !subiendo && setReencuadrandoUrl(null)}
+          tabIndex={ocupado ? -1 : 0}
+          onClick={() => !ocupado && setReencuadrandoUrl(null)}
           onKeyDown={(e) => activarConTeclado(e, null)}
           className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:border-rose-300 hover:bg-rose-50/50 hover:text-rose-700 ${
-            subiendo ? 'pointer-events-none opacity-60' : ''
+            ocupado ? 'pointer-events-none opacity-60' : ''
           }`}
         >
           <Camera size={17} aria-hidden />
@@ -610,6 +619,7 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
   const [conTurnoTarde, setConTurnoTarde] = useState(!abierto24Inicial && Boolean(disp.tardeDesde || disp.tardeHasta));
   const [abierto24, setAbierto24] = useState(abierto24Inicial);
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 6));
+  const fotosPendientesRef = useRef(new Map());
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
@@ -689,6 +699,13 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
     setGuardando(true);
     setErrorGuardar('');
     try {
+      const pendientes = fotosPendientesRef.current;
+      const haySubidasPendientes = fotosFinales.some((foto) => {
+        const entrada = pendientes.get(foto);
+        return entrada?.pendienteSubida && !entrada.urlSubida;
+      });
+      setSubiendoFotos(haySubidasPendientes);
+      const fotosConUrl = await subirFotosPendientes(fotosFinales, pendientes);
       await onGuardar({
         nombre: guardarTituloConRubro(nombre, categoria === OTRA_CATEGORIA ? categoriaNombre : ''),
         categoriaSlug: categoria === OTRA_CATEGORIA ? 'personalizada' : categoria,
@@ -719,14 +736,17 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
           facebook: facebookLimpio,
         },
         urgencias24: abierto24,
-        foto: fotosFinales[0] ?? '',
-        fotos: fotosFinales,
+        foto: fotosConUrl[0] ?? '',
+        fotos: fotosConUrl,
         interesPremium: Boolean(inicial?.interesPremium),
         activo,
       });
-    } catch {
-      setErrorGuardar('No se pudo guardar el servicio. Tus datos siguen en el formulario; probá de nuevo.');
+      limpiarFotosPendientes(pendientes);
+      setFotos(fotosConUrl);
+    } catch (error) {
+      setErrorGuardar(error?.message || 'No se pudo guardar el servicio. Tus datos siguen en el formulario; probá de nuevo.');
     } finally {
+      setSubiendoFotos(false);
       setGuardando(false);
     }
   };
@@ -902,10 +922,12 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
             fotos={puedeSubirTrabajos ? fotos : fotos.slice(0, 1)}
             onCambio={setFotos}
             max={puedeSubirTrabajos ? 6 : 1}
+            subiendo={subiendoFotos}
+            bloqueado={guardando}
+            pendientesRef={fotosPendientesRef}
             aspectoInicial="16:9"
             permitirElegirPortada={puedeSubirTrabajos}
             textoSubir={puedeSubirTrabajos ? 'Subir fotos (hasta 6)' : 'Subir foto de portada'}
-            onSubiendoCambio={setSubiendoFotos}
           />
         </div>
       </SeccionForm>
@@ -954,6 +976,11 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
                 href={`https://wa.me/${String(planes.whatsappVentas).replace(/\D/g, '')}?text=${encodeURIComponent(`Hola! Quiero renovar el Plan Profesional de "${inicial?.nombre || nombre}" (ID #${inicial?.id}) en Red Trejo.`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => registrarEventoMetrica({
+                  tipo: 'whatsapp_click',
+                  destinoId: inicial?.id ?? 'plan_profesional',
+                  origen: 'formulario_renovacion',
+                })}
                 className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
               >
                 Renovar
@@ -996,6 +1023,7 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const [telefono, setTelefono] = useState(inicial?.whatsapp ?? '');
   const [barrio, setBarrio] = useState(inicial?.barrio ?? '');
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 3));
+  const fotosPendientesRef = useRef(new Map());
   const [variantes, setVariantes] = useState(variantesIniciales);
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
@@ -1061,6 +1089,13 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
     setGuardando(true);
     setErrorGuardar('');
     try {
+      const pendientes = fotosPendientesRef.current;
+      const haySubidasPendientes = fotos.some((foto) => {
+        const entrada = pendientes.get(foto);
+        return entrada?.pendienteSubida && !entrada.urlSubida;
+      });
+      setSubiendoFotos(haySubidasPendientes);
+      const fotosConUrl = await subirFotosPendientes(fotos, pendientes);
       await onGuardar({
         titulo: guardarTituloConRubro(titulo, categoria === OTRA_CATEGORIA ? categoriaNombre : ''),
         precio: Number(precio),
@@ -1070,13 +1105,16 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
         descripcion: descripcion.trim(),
         telefono: limpiarTelefono(telefono),
         barrio: barrio.trim(),
-        fotos,
+        fotos: fotosConUrl,
         variantes: variantesLimpias,
         activo,
       });
-    } catch {
-      setErrorGuardar('No se pudo guardar el producto. Tus datos siguen en el formulario; probá de nuevo.');
+      limpiarFotosPendientes(pendientes);
+      setFotos(fotosConUrl);
+    } catch (error) {
+      setErrorGuardar(error?.message || 'No se pudo guardar el producto. Tus datos siguen en el formulario; probá de nuevo.');
     } finally {
+      setSubiendoFotos(false);
       setGuardando(false);
     }
   };
@@ -1220,9 +1258,11 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
           fotos={fotos}
           onCambio={setFotos}
           max={3}
+          subiendo={subiendoFotos}
+          bloqueado={guardando}
+          pendientesRef={fotosPendientesRef}
           aspectoInicial="1:1"
           textoSubir="Subir fotos (hasta 3)"
-          onSubiendoCambio={setSubiendoFotos}
         />
       </SeccionForm>
 
