@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Copy, MessageCircle, X } from 'lucide-react';
+import { Copy, ExternalLink, MessageCircle, X } from 'lucide-react';
 import { registrarEventoMetrica } from '../../services/metricas';
 import { linkWhatsApp } from '../../utils/formatos';
 import {
@@ -80,46 +80,60 @@ export default function AvisoWebView({ whatsapp, className = '' }) {
   return (
     <aside
       aria-label={`Aviso para navegador integrado de ${nombreWebView}`}
-      className={`relative z-40 flex flex-wrap items-center justify-between gap-3 border-b border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-950 sm:px-4 ${className}`}
+      className={`mx-auto w-full max-w-6xl px-3 sm:px-4 md:px-6 ${className}`}
     >
-      <div className="min-w-0 flex-1">
-        <p className="font-semibold">Estás viendo Red Trejo dentro de {nombreWebView}.</p>
-        <p className="text-xs text-amber-900">
-          Para una mejor experiencia, abrí el menú ⋯ y elegí abrir en Chrome o Safari.
-        </p>
-        {feedbackCopia && <p role="status" className="mt-1 text-xs font-semibold">{feedbackCopia}</p>}
-      </div>
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={copiarEnlace}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-amber-950 hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
-        >
-          <Copy size={14} aria-hidden /> Copiar enlace
-        </button>
-        {enlaceWhatsapp && (
-          <a
-            href={enlaceWhatsapp}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => registrarEventoMetrica({
-              tipo: 'whatsapp_click',
-              destinoId: 'ayuda_webview',
-              origen: 'aviso_webview_rescate',
-            })}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-          >
-            <MessageCircle size={14} aria-hidden /> Ayuda por WhatsApp
-          </a>
-        )}
-        <button
-          type="button"
-          onClick={cerrarAviso}
-          aria-label="Descartar aviso durante esta sesión"
-          className="grid min-h-9 min-w-9 place-items-center rounded-lg text-amber-900 hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700"
-        >
-          <X size={17} aria-hidden />
-        </button>
+      <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-slate-900 shadow-sm sm:gap-4 sm:p-4">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+          <ExternalLink size={19} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Navegador integrado · {nombreWebView}
+              </p>
+              <h2 className="text-sm font-bold leading-5 text-slate-900">Continuá en tu navegador</h2>
+            </div>
+            <button
+              type="button"
+              onClick={cerrarAviso}
+              aria-label="Descartar aviso durante esta sesión"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+            >
+              <X size={17} aria-hidden />
+            </button>
+          </div>
+          <p className="mt-1 text-xs leading-5 text-slate-600">
+            Para instalarla, abrí el menú de {nombreWebView} (⋮ / …) y elegí abrir este enlace en Chrome (Android) o Safari (iPhone).
+          </p>
+          {feedbackCopia && (
+            <p role="status" className="mt-2 text-xs font-semibold text-rose-700">{feedbackCopia}</p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={copiarEnlace}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+            >
+              <Copy size={15} aria-hidden /> Copiar enlace
+            </button>
+            {enlaceWhatsapp && (
+              <a
+                href={enlaceWhatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => registrarEventoMetrica({
+                  tipo: 'whatsapp_click',
+                  destinoId: 'ayuda_webview',
+                  origen: 'aviso_webview_rescate',
+                })}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                <MessageCircle size={14} aria-hidden /> Ayuda por WhatsApp
+              </a>
+            )}
+          </div>
+        </div>
       </div>
     </aside>
   );
