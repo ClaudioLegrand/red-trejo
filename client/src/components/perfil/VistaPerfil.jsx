@@ -7,6 +7,13 @@ import Spinner from '../common/Spinner';
 
 function OfertaInstalacion({ instalacion }) {
   const [mensajeInstalacion, setMensajeInstalacion] = useState('');
+  const [cerrando, setCerrando] = useState(false);
+  const temporizadorCierre = useRef(null);
+
+  useEffect(() => () => {
+    if (temporizadorCierre.current) window.clearTimeout(temporizadorCierre.current);
+  }, []);
+
   if (!instalacion.mostrarGuia) return null;
 
   const iniciarInstalacion = async () => {
@@ -21,61 +28,89 @@ function OfertaInstalacion({ instalacion }) {
     }
   };
 
+  const finalizarCierre = () => {
+    if (temporizadorCierre.current) window.clearTimeout(temporizadorCierre.current);
+    instalacion.descartarGuia();
+  };
+
+  const cerrarGuia = () => {
+    if (cerrando) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      finalizarCierre();
+      return;
+    }
+    setCerrando(true);
+    temporizadorCierre.current = window.setTimeout(finalizarCierre, 260);
+  };
+
+  const alTerminarCierre = (event) => {
+    if (event.target === event.currentTarget && event.propertyName === 'grid-template-rows') {
+      finalizarCierre();
+    }
+  };
+
   return (
-    <section className="relative rounded-2xl border border-slate-200 bg-white p-3.5 pr-12 text-left shadow-sm">
-      <button
-        type="button"
-        onClick={instalacion.descartarGuia}
-        aria-label="Cerrar aviso de instalación durante esta sesión"
-        className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
-      >
-        <X size={17} aria-hidden />
-      </button>
-      <div className="flex items-start gap-3">
-        <img src="/icono.png?v=3" alt="" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-bold text-slate-900">Instalá Red Trejo en tu celular</h2>
-          {instalacion.puedeInstalar ? (
-            <>
-              <p className="mt-1 text-xs leading-5 text-slate-500">
-                Acceso directo en tu pantalla de inicio, sin ocupar espacio.
-              </p>
-              <button type="button" onClick={iniciarInstalacion}
-                      className="mt-3 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
-                <Download size={16} aria-hidden /> Instalar app
-              </button>
-            </>
-          ) : instalacion.ios ? (
-            <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
-              <li className="flex items-start gap-2">
-                <Share size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
-                <span>1. Abrí esta página en Safari y tocá Compartir.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Smartphone size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
-                <span>2. Elegí «Agregar a inicio».</span>
-              </li>
-            </ol>
-          ) : instalacion.android ? (
-            <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
-              <li className="flex items-start gap-2">
-                <MoreVertical size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
-                <span>1. Abrí Red Trejo en Chrome y tocá el menú (⋮).</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Download size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
-                <span>2. Elegí «Instalar aplicación» o «Agregar a la pantalla principal».</span>
-              </li>
-            </ol>
-          ) : (
-            <p className="mt-2 text-xs leading-5 text-slate-600">
-              Para instalarla, abrí Red Trejo en Chrome para Android o Safari en iPhone y usá la opción para agregarla a la pantalla de inicio.
-            </p>
-          )}
-          {mensajeInstalacion && <p role="status" className="mt-2 text-xs font-medium text-amber-800">{mensajeInstalacion}</p>}
-        </div>
+    <div
+      onTransitionEnd={alTerminarCierre}
+      className={`grid overflow-hidden transition-[grid-template-rows,opacity,transform] duration-200 ease-out motion-reduce:transition-none ${cerrando ? 'pointer-events-none grid-rows-[0fr] -translate-y-1 opacity-0' : 'grid-rows-[1fr] translate-y-0 opacity-100'}`}
+    >
+      <div className="min-h-0 overflow-hidden">
+        <section className="relative rounded-2xl border border-slate-200 bg-white p-3.5 pr-12 text-left shadow-sm">
+          <button
+            type="button"
+            onClick={cerrarGuia}
+            aria-label="Cerrar aviso de instalación durante esta sesión"
+            className="absolute right-2 top-2 grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+          >
+            <X size={17} aria-hidden />
+          </button>
+          <div className="flex items-start gap-3">
+            <img src="/icono.png?v=3" alt="" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-bold text-slate-900">Instalá Red Trejo en tu celular</h2>
+              {instalacion.puedeInstalar ? (
+                <>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Acceso directo en tu pantalla de inicio, sin ocupar espacio.
+                  </p>
+                  <button type="button" onClick={iniciarInstalacion}
+                          className="mt-3 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+                    <Download size={16} aria-hidden /> Instalar app
+                  </button>
+                </>
+              ) : instalacion.ios ? (
+                <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
+                  <li className="flex items-start gap-2">
+                    <Share size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                    <span>1. Abrí esta página en Safari y tocá Compartir.</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Smartphone size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                    <span>2. Elegí «Agregar a inicio».</span>
+                  </li>
+                </ol>
+              ) : instalacion.android ? (
+                <ol className="mt-2 space-y-1.5 text-xs leading-5 text-slate-600">
+                  <li className="flex items-start gap-2">
+                    <MoreVertical size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                    <span>1. Abrí Red Trejo en Chrome y tocá el menú (⋮).</span>
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Download size={15} aria-hidden className="mt-0.5 shrink-0 text-slate-500" />
+                    <span>2. Elegí «Instalar aplicación» o «Agregar a la pantalla principal».</span>
+                  </li>
+                </ol>
+              ) : (
+                <p className="mt-2 text-xs leading-5 text-slate-600">
+                  Para instalarla, abrí Red Trejo en Chrome para Android o Safari en iPhone y usá la opción para agregarla a la pantalla de inicio.
+                </p>
+              )}
+              {mensajeInstalacion && <p role="status" className="mt-2 text-xs font-medium text-amber-800">{mensajeInstalacion}</p>}
+            </div>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -291,7 +326,7 @@ function PerfilLogueado({ usuario, servicios, productos, planes, instalacion, on
   };
 
   return (
-    <section className="space-y-4 px-4 pb-4 pt-4">
+    <section className="space-y-4 px-4 pb-4 pt-5">
       <OfertaInstalacion instalacion={instalacion} />
       <div className="flex items-center justify-between rounded-2xl bg-gray-50 p-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -455,7 +490,7 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, plan
     };
 
     return (
-      <section className="flex min-h-[70vh] flex-col items-center justify-center px-6 text-center md:mx-auto md:my-8 md:min-h-[60vh] md:max-w-3xl md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-sm">
+      <section className="flex flex-col items-center px-6 pt-4 text-center md:mx-auto md:my-4 md:max-w-3xl md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-sm">
         <div className="w-full max-w-sm">
           <OfertaInstalacion instalacion={instalacion} />
         </div>

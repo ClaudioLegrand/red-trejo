@@ -1408,7 +1408,7 @@ export default function Home() {
     const inicial = id == null ? null : datosVista;
     return (
       <>
-        <AvisoWebView whatsapp={planes?.whatsappVentas} />
+        <AvisoWebView whatsapp={planes?.whatsappVentas} className="mb-3 mt-3" />
         {tipo !== 'admin' && <NotificacionToast mensaje={toast} />}
         {tipo === 'categorias' && (
           <VistaCategorias grupos={seccion.grupos} conteos={conteos} seleccionada={categoriaSel}
@@ -1550,9 +1550,9 @@ export default function Home() {
           </div>
         </div>
       </header>
-      <AvisoWebView whatsapp={planes?.whatsappVentas} className="mt-16 md:mt-0" />
 
       <div className="mx-auto max-w-md pb-28 pt-16 md:max-w-6xl md:px-6 md:pb-12 md:pt-6">
+        <AvisoWebView whatsapp={planes?.whatsappVentas} className="mb-3 mt-2" />
         {esPerfil ? (
           <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos} planes={planes} instalacion={instalacionPwa}
                        onLogin={iniciarSesion} onLogout={cerrarSesion}
