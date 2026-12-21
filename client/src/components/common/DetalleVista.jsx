@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft, BadgeCheck, BriefcaseBusiness, CalendarDays, Check, ChevronLeft, ChevronRight, Clock,
-  Copy, ExternalLink, Images, MapPin, MessageCircle, Phone, Share2, Sparkles, Star, Store, Tag, X,
+  Copy, ExternalLink, Images, MapPin, MessageCircle, Phone, Share2, Star, Store, Tag, X,
 } from 'lucide-react';
 import { registrarEventoMetrica } from '../../services/metricas';
 import { linkWhatsApp } from '../../utils/formatos';
@@ -10,7 +10,6 @@ import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
 import DetalleClasificado from '../clasificados/DetalleClasificado';
 import Spinner from './Spinner';
-import Estrellas from '../servicios/Estrellas';
 
 const COLORES_PORTADA_SIMPLE = ['bg-slate-700', 'bg-emerald-700', 'bg-blue-700', 'bg-amber-700', 'bg-rose-700', 'bg-indigo-700'];
 const ANIO_LIMITE_VENCIMIENTO = new Date().getFullYear() + 3;
@@ -35,7 +34,7 @@ function EstrellasFijas({ valor = 0, size = 16 }) {
   );
 }
 
-function CabeceraGratuita({ foto, nombre, categoriaVisible, promedio, totalVotos, clave }) {
+function CabeceraGratuita({ foto, nombre, categoriaVisible, promedio, totalVotos, clave, verificado }) {
   const [fotoFallida, setFotoFallida] = useState(false);
 
   return (
@@ -56,13 +55,50 @@ function CabeceraGratuita({ foto, nombre, categoriaVisible, promedio, totalVotos
         </div>
       )}
       <div className="min-w-0 flex-1 space-y-1">
-        <h1 className="text-xl font-bold leading-snug text-slate-900">{nombre}</h1>
+        <h1 className="flex min-w-0 items-center gap-1.5 text-xl font-bold leading-snug text-slate-900">
+          <span className="truncate">{nombre}</span>
+          {verificado === true && (
+            <BadgeCheck size={18} role="img" aria-label="Perfil verificado" className="shrink-0 text-sky-500" />
+          )}
+        </h1>
         {categoriaVisible && <p className="text-sm font-medium text-slate-600">{categoriaVisible}</p>}
-        <div className="pt-0.5">
-          <Estrellas promedio={promedio} total={totalVotos} size={17} />
-        </div>
+        <CalificacionCompacta promedio={promedio} total={totalVotos} />
       </div>
     </div>
+  );
+}
+
+function CalificacionCompacta({ promedio, total }) {
+  if (total <= 0) return null;
+  const texto = `${Number(promedio).toFixed(1)} (${total})`;
+  return (
+    <span role="img" aria-label={`Calificación: ${texto}`} className="inline-flex items-center gap-1.5 text-sm text-slate-600">
+      <Star size={15} aria-hidden className="fill-amber-400 text-amber-400" />
+      {texto}
+    </span>
+  );
+}
+
+function BloquePromocion({ texto }) {
+  if (!texto) return null;
+  return (
+    <section className="relative overflow-hidden rounded-2xl border border-rose-200/80 bg-gradient-to-br from-rose-50 via-white to-emerald-50/70 p-4 shadow-sm shadow-rose-950/[0.03]">
+      <div aria-hidden className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-rose-400 to-emerald-400" />
+      <div className="flex items-start gap-3 pl-1.5">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-rose-600 shadow-xs ring-1 ring-rose-100">
+          <Tag size={17} aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h2 className="text-sm font-bold text-slate-900">Promoción disponible</h2>
+            <span className="rounded-full bg-rose-100/80 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">
+              Oferta
+            </span>
+          </div>
+          <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-slate-700">{texto}</p>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -874,13 +910,18 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   const trabajos = imagenes.slice(1);
   const promedio = Number(datos.promedio) || 0;
   const totalVotos = Number(datos.totalVotos) || 0;
+  const promocion = typeof datos.promocion === 'string' ? datos.promocion.trim() : '';
 
   const linkWa = esDestacado
     ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
     : null;
 
   const compartir = async () => {
-    const url = `${window.location.origin}/?servicio=${encodeURIComponent(datos.id)}`;
+    if (!datos.codigoPublico) {
+      setAvisoCompartir('Enlace público no disponible. Actualizá e intentá nuevamente.');
+      return;
+    }
+    const url = `${window.location.origin}/?servicio=${encodeURIComponent(datos.codigoPublico)}`;
     if (navigator.share) {
       try {
         await navigator.share({
@@ -1027,11 +1068,6 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                       {categoriaVisible}
                     </span>
                   )}
-                  {datos.verificado === true && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 ring-1 ring-emerald-200/80">
-                      <BadgeCheck size={14} aria-hidden className="text-emerald-600" /> Verificado
-                    </span>
-                  )}
                   {datos.urgencias24 && (
                     <span className="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200/80">
                       Abierto 24hs
@@ -1039,20 +1075,14 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                   )}
                 </div>
 
-                <h1 className="text-2xl font-extrabold tracking-tight text-slate-950">{nombre}</h1>
-
-                <div>
-                  {totalVotos > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-900 ring-1 ring-amber-200/70">
-                      <Star size={13} aria-hidden className="fill-amber-400 text-amber-500" />
-                      {promedio.toFixed(1)} · {totalVotos} {totalVotos === 1 ? 'reseña' : 'reseñas'}
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-800">
-                      <Sparkles size={12} aria-hidden className="text-amber-500" /> Perfil destacado
-                    </span>
+                <h1 className="flex min-w-0 items-center gap-1.5 text-2xl font-extrabold tracking-tight text-slate-950">
+                  <span className="truncate">{nombre}</span>
+                  {datos.verificado === true && (
+                    <BadgeCheck size={20} role="img" aria-label="Perfil verificado" className="shrink-0 text-sky-500" />
                   )}
-                </div>
+                </h1>
+
+                <CalificacionCompacta promedio={promedio} total={totalVotos} />
               </div>
 
               {linkWa && (
@@ -1070,6 +1100,8 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                   <MessageCircle size={20} aria-hidden /> Consultar por WhatsApp
                 </a>
               )}
+
+              <BloquePromocion texto={promocion} />
 
               {datos.descripcion && (
                 <section className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-2xs">
@@ -1151,9 +1183,12 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
               promedio={promedio}
               totalVotos={totalVotos}
               clave={datos.id}
+              verificado={datos.verificado}
             />
 
             <div className="space-y-5 p-4 pb-8">
+              <BloquePromocion texto={promocion} />
+
               {datos.descripcion && (
                 <section>
                   <h2 className="mb-1 text-sm font-bold text-slate-900">Sobre el servicio</h2>

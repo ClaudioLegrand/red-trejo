@@ -144,7 +144,11 @@ export default function DetalleClasificado({ datos, onVolver }) {
   }, [avisoCompartir]);
 
   const compartir = async () => {
-    const url = `${window.location.origin}/?producto=${encodeURIComponent(datos.id)}`;
+    if (!datos.codigoPublico) {
+      setAvisoCompartir('Enlace público no disponible. Actualizá e intentá nuevamente.');
+      return;
+    }
+    const url = `${window.location.origin}/?producto=${encodeURIComponent(datos.codigoPublico)}`;
     if (navigator.share) {
       try {
         await navigator.share({

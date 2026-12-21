@@ -116,8 +116,9 @@ export const api = {
   obtenerBanners: () => request('/banners'),
   obtenerCategorias: () => request('/categorias').then(normalizarCategorias),
   obtenerProfesionales: () => request('/profesionales'),
-  obtenerProfesional: (id) => request(`/profesionales/${id}`),
+  obtenerProfesional: (identificador) => request(`/profesionales/${encodeURIComponent(identificador)}`),
   obtenerClasificados: () => request('/clasificados'),
+  obtenerClasificado: (identificador) => request(`/clasificados/${encodeURIComponent(identificador)}`),
   obtenerPerfil: () => request('/perfil'),
 
   // Servicios / Profesionales
