@@ -599,12 +599,12 @@ public class AdminService {
     public List<BannerDto> reordenarBanners(List<Integer> ids) {
         List<Banner> banners = bannerRepository.findAllByOrderByPosicionAscIdAsc();
         Set<Integer> idsSolicitados = ids == null ? Set.of() : new HashSet<>(ids);
-        Set<Integer> idsExistentes = banners.stream().map(Banner::getId).collect(Collectors.toSet());
+        Set<Integer> idsExistentes = banners.stream().map(banner -> banner.getId()).collect(Collectors.toSet());
         if (ids == null || idsSolicitados.size() != ids.size() || !idsSolicitados.equals(idsExistentes)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El orden de publicidades no es válido");
         }
 
-        Map<Integer, Banner> porId = banners.stream().collect(Collectors.toMap(Banner::getId, banner -> banner));
+        Map<Integer, Banner> porId = banners.stream().collect(Collectors.toMap(banner -> banner.getId(), banner -> banner));
         List<Banner> ordenados = new ArrayList<>(ids.size());
         for (int indice = 0; indice < ids.size(); indice++) {
             Banner banner = porId.get(ids.get(indice));
