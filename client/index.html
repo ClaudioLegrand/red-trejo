@@ -32,71 +32,181 @@
         box-sizing: border-box;
         min-height: 100vh;
         min-height: 100dvh;
-        display: grid;
-        place-items: center;
-        padding: 24px;
         background: #f8fafc;
         font-family: system-ui, sans-serif;
       }
-      .inicio-carga__contenido {
-        width: min(100%, 448px);
-      }
-      .inicio-carga__estado {
-        margin: 0 0 16px;
-        color: #475569;
-        font-size: 14px;
-        font-weight: 600;
-      }
-      .inicio-carga__tarjeta {
+      .inicio-carga__encabezado {
         height: 64px;
-        margin-top: 12px;
-        padding: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px;
+        border-bottom: 1px solid #e2e8f0;
+        background: #fff;
+      }
+      .inicio-carga__marca {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .inicio-carga__contenido {
+        max-width: 1152px;
+        margin: 0 auto;
+        padding: 12px 16px 32px;
+      }
+      .inicio-carga__anuncio {
+        width: 85%;
+        max-width: 320px;
+        aspect-ratio: 2 / 1;
         border: 1px solid #e2e8f0;
         border-radius: 16px;
         background: #fff;
       }
+      .inicio-carga__busqueda {
+        max-width: 640px;
+        height: 48px;
+        margin: 16px auto 0;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background: #fff;
+      }
+      .inicio-carga__categorias {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+        margin-top: 12px;
+      }
+      .inicio-carga__filtro {
+        width: 92px;
+        height: 32px;
+        margin-top: 16px;
+        border-radius: 999px;
+      }
+      .inicio-carga__categoria {
+        height: 68px;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+      }
+      .inicio-carga__titulo {
+        width: 38%;
+        height: 16px;
+        margin: 20px 0 12px;
+        border-radius: 999px;
+      }
+      .inicio-carga__tarjetas {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 12px;
+      }
+      .inicio-carga__tarjeta {
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+      }
+      .inicio-carga__foto {
+        height: 160px;
+      }
+      .inicio-carga__cuerpo {
+        display: grid;
+        gap: 10px;
+        padding: 16px;
+      }
       .inicio-carga__linea {
         height: 12px;
         border-radius: 999px;
-        background: #e2e8f0;
-        animation: inicio-carga-pulso 1.4s ease-in-out infinite;
       }
-      .inicio-carga__linea--larga {
-        width: 66%;
+      .inicio-carga__linea--titulo { width: 72%; height: 16px; }
+      .inicio-carga__linea--rubro { width: 44%; }
+      .inicio-carga__linea--rating { width: 32%; }
+      .inicio-carga__boton {
+        height: 44px;
+        margin-top: 4px;
+        border-radius: 12px;
       }
-      .inicio-carga__linea--corta {
-        width: 42%;
-        margin-top: 8px;
-        animation-delay: 120ms;
+      .skeleton-shimmer {
+        background-color: #e2e8f0;
+        background-image: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, 0.68) 45%, transparent 70%);
+        background-size: 220% 100%;
+        animation: skeleton-shimmer 1.7s ease-in-out infinite;
       }
-      @keyframes inicio-carga-pulso {
-        50% { opacity: 0.45; }
+      @keyframes skeleton-shimmer {
+        from { background-position: 100% 0; }
+        to { background-position: -120% 0; }
+      }
+      @media (min-width: 768px) {
+        .inicio-carga__encabezado { padding: 0 max(24px, calc((100% - 1152px) / 2)); }
+        .inicio-carga__contenido { padding: 24px 24px 32px; }
+        .inicio-carga__anuncio { width: calc((100% - 12px) / 2); max-width: none; height: 160px; aspect-ratio: auto; }
+        .inicio-carga__categorias { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
+        .inicio-carga__tarjetas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+      }
+      @media (min-width: 1024px) {
+        .inicio-carga__tarjetas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       }
       @media (prefers-reduced-motion: reduce) {
-        .inicio-carga__linea {
-          animation: none;
-        }
+        .skeleton-shimmer { animation: none; }
       }
     </style>
   </head>
   <body>
     <div id="root">
       <div class="inicio-carga" role="status" aria-live="polite">
-        <div class="inicio-carga__contenido">
-          <p class="inicio-carga__estado">Cargando Red Trejo...</p>
-          <div class="inicio-carga__tarjeta" aria-hidden="true">
-            <div class="inicio-carga__linea inicio-carga__linea--larga"></div>
-            <div class="inicio-carga__linea inicio-carga__linea--corta"></div>
+        <p style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">
+          Cargando Red Trejo...
+        </p>
+        <div class="inicio-carga__encabezado" aria-hidden="true">
+          <div class="inicio-carga__marca">
+            <div class="skeleton-shimmer" style="width:36px;height:36px;border-radius:10px"></div>
+            <div class="skeleton-shimmer" style="width:120px;height:18px;border-radius:999px"></div>
           </div>
-          <div class="inicio-carga__tarjeta" aria-hidden="true">
-            <div class="inicio-carga__linea inicio-carga__linea--larga"></div>
-            <div class="inicio-carga__linea inicio-carga__linea--corta"></div>
-          </div>
-          <div class="inicio-carga__tarjeta" aria-hidden="true">
-            <div class="inicio-carga__linea inicio-carga__linea--larga"></div>
-            <div class="inicio-carga__linea inicio-carga__linea--corta"></div>
-          </div>
+          <div class="skeleton-shimmer" style="width:92px;height:36px;border-radius:12px"></div>
         </div>
+        <main class="inicio-carga__contenido" aria-hidden="true">
+          <div class="skeleton-shimmer inicio-carga__anuncio"></div>
+          <div class="skeleton-shimmer inicio-carga__busqueda"></div>
+          <div class="skeleton-shimmer inicio-carga__filtro"></div>
+          <div class="inicio-carga__categorias">
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+            <div class="skeleton-shimmer inicio-carga__categoria"></div>
+          </div>
+          <div class="skeleton-shimmer inicio-carga__titulo"></div>
+          <div class="inicio-carga__tarjetas">
+            <div class="inicio-carga__tarjeta">
+              <div class="skeleton-shimmer inicio-carga__foto"></div>
+              <div class="inicio-carga__cuerpo">
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--titulo"></div>
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--rubro"></div>
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--rating"></div>
+                <div class="skeleton-shimmer inicio-carga__boton"></div>
+              </div>
+            </div>
+            <div class="inicio-carga__tarjeta">
+              <div class="skeleton-shimmer inicio-carga__foto"></div>
+              <div class="inicio-carga__cuerpo">
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--titulo"></div>
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--rubro"></div>
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--rating"></div>
+                <div class="skeleton-shimmer inicio-carga__boton"></div>
+              </div>
+            </div>
+            <div class="inicio-carga__tarjeta">
+              <div class="skeleton-shimmer inicio-carga__foto"></div>
+              <div class="inicio-carga__cuerpo">
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--titulo"></div>
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--rubro"></div>
+                <div class="skeleton-shimmer inicio-carga__linea inicio-carga__linea--rating"></div>
+                <div class="skeleton-shimmer inicio-carga__boton"></div>
+              </div>
+            </div>
+          </div>
+        </main>
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>

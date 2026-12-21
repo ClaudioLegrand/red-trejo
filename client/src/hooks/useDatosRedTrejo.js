@@ -56,6 +56,9 @@ function actualizarCache(cambios) {
 export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, onPublicacionesActualizadas, onPlanesActualizados, bloqueoSyncHastaRef, }) {
   const [cacheInicial] = useState(() => leerCache());
   const [cargando, setCargando] = useState(() => !cacheInicial);
+  const [cargandoBanners, setCargandoBanners] = useState(
+    () => !Array.isArray(cacheInicial?.patrocinios),
+  );
   const [profesionales, setProfesionales] = useState(() => cacheInicial?.profesionales ?? []);
   const [clasificados, setClasificados] = useState(() => cacheInicial?.clasificados ?? []);
   const [patrocinios, setPatrocinios] = useState(() => cacheInicial?.patrocinios ?? []);
@@ -92,7 +95,12 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
       try {
         const [pueblo, banners, profs, clas] = await Promise.all([
           api.obtenerPueblo(),
-          api.obtenerBanners(),
+          api.obtenerBanners()
+            .then((lista) => {
+              setPatrocinios(lista);
+              return lista;
+            })
+            .finally(() => setCargandoBanners(false)),
           api.obtenerProfesionales(),
           api.obtenerClasificados(),
         ]);
@@ -105,7 +113,6 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
         if (pueblo?.farmacia) setFarmacia(pueblo.farmacia);
         if (pueblo?.colectivos) setColectivos(pueblo.colectivos);
         if (pueblo?.emergencias) setEmergencias(pueblo.emergencias);
-        setPatrocinios(banners);
         setProfesionales(profsAdaptados);
         setClasificados(clasAdaptados);
 
@@ -223,6 +230,7 @@ export default function useDatosRedTrejo({ onError, onCategoriasActualizadas, on
 
   return {
     cargando,
+    cargandoBanners,
     profesionales,
     setProfesionales,
     clasificados,

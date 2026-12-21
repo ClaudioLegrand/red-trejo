@@ -35,6 +35,57 @@ const tienePromocion = (item, promoPruebaActiva) => (
   (typeof item.promocion === 'string' && item.promocion.trim().length > 0) || promoPruebaActiva
 );
 
+function EsqueletoInicio({ esServicios, mostrarAnuncio }) {
+  const tarjetas = [0, 1, 2, 3, 4, 5];
+
+  return (
+    <div role="status" aria-label="Cargando publicaciones">
+      <div aria-hidden="true">
+        {mostrarAnuncio && (
+          <div className="px-4 pt-3 md:px-0">
+            <div className="skeleton-shimmer aspect-[2/1] w-[85%] max-w-[320px] rounded-2xl md:aspect-auto md:h-40 md:w-[calc(50%-0.375rem)] md:max-w-none" />
+          </div>
+        )}
+        <div className="flex justify-end px-4 pt-2">
+          <div className="skeleton-shimmer h-3 w-36 rounded-full" />
+        </div>
+        <div className="mx-4 mt-3 h-12 rounded-xl border border-slate-200 bg-white md:mx-auto md:max-w-2xl" />
+        {esServicios && (
+          <div className="px-4 pt-3">
+            <div className="skeleton-shimmer h-8 w-24 rounded-full" />
+          </div>
+        )}
+        <div className="grid grid-cols-4 gap-2 px-4 pt-3 md:grid-cols-8 md:gap-3">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((categoria) => (
+            <div key={categoria} className="flex h-[68px] flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white">
+              <div className="skeleton-shimmer h-5 w-5 rounded-full" />
+              <div className="skeleton-shimmer h-2 w-3/4 rounded-full" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 px-4">
+          <div className="skeleton-shimmer h-4 w-40 rounded-full" />
+        </div>
+        <div className={`mt-3 grid gap-3 px-4 md:gap-5 ${
+          esServicios ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 md:grid-cols-2 lg:grid-cols-3'
+        }`}>
+          {tarjetas.map((tarjeta) => (
+            <article key={tarjeta} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="skeleton-shimmer h-40 sm:h-44" />
+              <div className="space-y-3 p-4">
+                <div className="skeleton-shimmer h-4 w-3/4 rounded-full" />
+                <div className="skeleton-shimmer h-3 w-1/2 rounded-full" />
+                <div className="skeleton-shimmer h-3 w-1/3 rounded-full" />
+                <div className="skeleton-shimmer h-11 rounded-xl" />
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const PLANES_BASE = {
   whatsappVentas: '',
   precioPremium: '15000',
@@ -176,7 +227,7 @@ export default function Home() {
     }
   }, [usuario]);
   const {
-    cargando, profesionales, setProfesionales, clasificados, setClasificados,
+    cargando, cargandoBanners, profesionales, setProfesionales, clasificados, setClasificados,
     patrocinios, setPatrocinios, farmacia, setFarmacia, colectivos,
     setColectivos, emergencias, setEmergencias,
   } = useDatosRedTrejo({
@@ -1639,6 +1690,11 @@ export default function Home() {
                        estaProcesando={estaProcesando}
                        onMejorarPremium={() => setPlanesAbierto(true)}
                        onAbrirAdmin={usuario?.esAdmin ? abrirAdmin : undefined} />
+        ) : cargando ? (
+          <EsqueletoInicio
+            esServicios={esServicios}
+            mostrarAnuncio={cargandoBanners || patrociniosVisibles.length > 0}
+          />
         ) : (
           <>
             <CarruselPatrocinios banners={patrociniosVisibles} onAbrir={(b) => abrir('publicidad', b.id)} />
@@ -1718,19 +1774,7 @@ export default function Home() {
                 </p>
               )}
 
-              {cargando && filtrados.length === 0 ? (
-                <ul aria-label="Cargando publicaciones" className={esServicios
-                  ? 'space-y-2 px-4 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3'
-                  : 'grid grid-cols-2 gap-3 px-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3'}>
-                  {[1, 2, 3, 4].map((n) => (
-                    <li key={n} className={`animate-pulse rounded-2xl border border-gray-200 bg-white p-4 ${esServicios ? 'h-14' : 'h-56'}`}>
-                      <div className="h-4 w-2/3 rounded bg-gray-200" />
-                      {!esServicios && <div className="mt-3 h-3 w-1/2 rounded bg-gray-200" />}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <>
+              <>
                   {esServicios && !categoriaSel ? (
                     <ul className="space-y-6 px-4">
                       {gruposServiciosVisibles.map((grupo) => {
@@ -1778,8 +1822,7 @@ export default function Home() {
                         : seccion.vacioCategoria}
                     </p>
                   )}
-                </>
-              )}
+              </>
 
               {esServicios && !hayBusqueda && !categoriaSel && !cargando && profesionales.length < 3 && (
                 <section className="mx-4 mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
