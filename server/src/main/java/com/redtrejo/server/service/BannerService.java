@@ -21,7 +21,7 @@ public class BannerService {
     @Cacheable("banners")
     @Transactional(readOnly = true)
     public List<BannerDto> obtenerVigentes() {
-        return bannerRepository.findByActivoTrueAndVenceGreaterThanEqualOrderByIdAsc(
+        return bannerRepository.findByActivoTrueAndVenceGreaterThanEqualOrderByPosicionAscIdAsc(
                 LocalDate.now(java.time.ZoneId.of("America/Argentina/Cordoba"))
         ).stream().map(BannerDto::desde).toList();
     }

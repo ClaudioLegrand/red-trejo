@@ -193,7 +193,7 @@ public class AdminService {
         resp.put("usuarios", usuarios);
         resp.put("profesionales", profesionales);
         resp.put("clasificados", clasificados);
-        resp.put("patrocinios", bannerRepository.findAll().stream().map(BannerDto::desde).toList());
+        resp.put("patrocinios", bannerRepository.findAllByOrderByPosicionAscIdAsc().stream().map(BannerDto::desde).toList());
         resp.put("registros", registros);
         return resp;
     }
@@ -544,6 +544,12 @@ public class AdminService {
         Banner b = (id != null)
                 ? bannerRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner no encontrado"))
                 : new Banner();
+        if (id == null) {
+            b.setPosicion(bannerRepository.findAll().stream()
+                    .mapToInt(banner -> banner.getPosicion() != null ? banner.getPosicion() : 0)
+                    .max()
+                    .orElse(0) + 1);
+        }
         b.setAnunciante(datos.anunciante() == null || datos.anunciante().isBlank()
                 ? (b.getAnunciante() == null ? "Comercio local" : b.getAnunciante())
                 : datos.anunciante().trim());
@@ -557,6 +563,11 @@ public class AdminService {
         b.setCondiciones(datos.condiciones());
         b.setWhatsapp(datos.whatsapp());
         b.setImagen(datos.imagen());
+        if (datos.modoApertura() != null) {
+            b.setModoApertura(datos.modoApertura());
+        } else if (b.getModoApertura() == null || b.getModoApertura().isBlank()) {
+            b.setModoApertura("perfil");
+        }
         if (datos.profesionalId() != null) {
             String profesionalId = datos.profesionalId().trim();
             if (profesionalId.isEmpty()) {
@@ -581,6 +592,29 @@ public class AdminService {
         registrar((id != null ? "Patrocinio editado: " : "Nuevo patrocinio: ") + guardado.getAnunciante());
         publicarCambio("BANNERS");
         return BannerDto.desde(guardado);
+    }
+
+    @Transactional
+    @CacheEvict(value = "banners", allEntries = true)
+    public List<BannerDto> reordenarBanners(List<Integer> ids) {
+        List<Banner> banners = bannerRepository.findAllByOrderByPosicionAscIdAsc();
+        Set<Integer> idsSolicitados = ids == null ? Set.of() : new HashSet<>(ids);
+        Set<Integer> idsExistentes = banners.stream().map(Banner::getId).collect(Collectors.toSet());
+        if (ids == null || idsSolicitados.size() != ids.size() || !idsSolicitados.equals(idsExistentes)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El orden de publicidades no es válido");
+        }
+
+        Map<Integer, Banner> porId = banners.stream().collect(Collectors.toMap(Banner::getId, banner -> banner));
+        List<Banner> ordenados = new ArrayList<>(ids.size());
+        for (int indice = 0; indice < ids.size(); indice++) {
+            Banner banner = porId.get(ids.get(indice));
+            banner.setPosicion(indice + 1);
+            ordenados.add(banner);
+        }
+        bannerRepository.saveAll(ordenados);
+        registrar("Orden de publicidades actualizado");
+        publicarCambio("BANNERS");
+        return ordenados.stream().map(BannerDto::desde).toList();
     }
 
     @Transactional

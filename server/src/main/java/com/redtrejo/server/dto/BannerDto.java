@@ -17,7 +17,9 @@ public record BannerDto(
         Integer clics,
         Boolean activo,
         LocalDate vence,
-        Integer profesionalId
+        Integer profesionalId,
+        String modoApertura,
+        Integer posicion
 ) {
     public static BannerDto desde(Banner banner) {
         return new BannerDto(
@@ -34,7 +36,9 @@ public record BannerDto(
                 banner.getClics(),
                 banner.getActivo(),
                 banner.getVence(),
-                banner.getProfesional() != null ? banner.getProfesional().getId() : null
+                banner.getProfesional() != null ? banner.getProfesional().getId() : null,
+                banner.getModoApertura(),
+                banner.getPosicion()
         );
     }
 }

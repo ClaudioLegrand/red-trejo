@@ -215,6 +215,8 @@ export const api = {
     request('/admin/banners', { method: 'POST', body: JSON.stringify(datos) }),
   editarBanner: (id, datos) =>
     request(`/admin/banners/${id}`, { method: 'PUT', body: JSON.stringify(datos) }),
+  reordenarBannersAdmin: (ids) =>
+    request('/admin/banners/reordenar', { method: 'PATCH', body: JSON.stringify(ids) }),
   alternarBanner: (id) =>
     request(`/admin/banners/${id}/activo`, { method: 'PATCH' }),
   extenderBanner: (id, datos) =>

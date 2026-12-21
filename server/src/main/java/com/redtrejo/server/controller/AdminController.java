@@ -119,6 +119,11 @@ public class AdminController {
         return adminService.guardarBanner(id, banner);
     }
 
+    @PatchMapping("/banners/reordenar")
+    public List<BannerDto> reordenarBanners(@RequestBody List<Integer> ids) {
+        return adminService.reordenarBanners(ids);
+    }
+
     @PatchMapping("/banners/{id}/activo")
     public Map<String, Object> alternarBanner(@PathVariable Integer id) {
         return adminService.alternarBanner(id);

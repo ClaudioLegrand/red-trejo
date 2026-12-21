@@ -80,22 +80,104 @@ function CalificacionCompacta({ promedio, total }) {
   );
 }
 
-function FranjaBannerVinculado({ banner, onVerDetalles }) {
+function normalizarTextoComparacion(valor) {
+  return String(valor ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function contenidoBannerAdicional(banner, contenidoVisible = []) {
+  const conocidos = [
+    ...contenidoVisible,
+    banner?.titulo,
+  ].map(normalizarTextoComparacion).filter(Boolean);
+  const descripcion = extraerGaleriaPublicidad(banner?.descripcion).descripcion;
+  const candidatos = [
+    { titulo: 'Resumen', texto: banner?.detalle },
+    { titulo: 'Descripción', texto: descripcion },
+    { titulo: 'Condiciones', texto: banner?.condiciones },
+  ];
+  const campos = [];
+
+  candidatos.forEach((campo) => {
+    const texto = String(campo.texto ?? '').trim();
+    const normalizado = normalizarTextoComparacion(texto);
+    if (!normalizado || conocidos.some((existente) => existente.includes(normalizado))) return;
+    campos.push({ ...campo, texto });
+    conocidos.push(normalizado);
+  });
+
+  const vence = String(banner?.vence ?? '').slice(0, 10);
+  const anioVence = Number(vence.slice(0, 4));
+  const textoVencimiento = vence && anioVence > 0 && anioVence <= ANIO_LIMITE_VENCIMIENTO
+    ? `Válido hasta el ${fechaCorta(vence)}`
+    : '';
+  const vencimientoRepetido = vence && conocidos.some((existente) => (
+    existente.includes(normalizarTextoComparacion(vence))
+    || existente.includes(normalizarTextoComparacion(textoVencimiento))
+  ));
+  if (textoVencimiento && !vencimientoRepetido) {
+    campos.push({ titulo: 'Vigencia', texto: textoVencimiento });
+  }
+
+  const imagen = typeof banner?.imagen === 'string' && banner.imagen.trim() ? banner.imagen : null;
+  const anunciante = String(banner?.anunciante ?? '').trim();
+  const etiqueta = [banner?.etiqueta, banner?.sub].filter(Boolean).join(' ').trim();
+  const conocidosConCampos = [...conocidos, ...campos.map((campo) => normalizarTextoComparacion(campo.texto))];
+  const mostrarAnunciante = anunciante
+    && !conocidosConCampos.some((existente) => existente.includes(normalizarTextoComparacion(anunciante)));
+  const mostrarEtiqueta = etiqueta
+    && !conocidosConCampos.some((existente) => existente.includes(normalizarTextoComparacion(etiqueta)));
+
+  return {
+    campos,
+    imagen,
+    anunciante: mostrarAnunciante ? anunciante : '',
+    etiqueta: mostrarEtiqueta ? etiqueta : '',
+    tieneDetalles: campos.length > 0 || Boolean(imagen) || Boolean(mostrarAnunciante) || Boolean(mostrarEtiqueta),
+  };
+}
+
+function FranjaBannerVinculado({
+  banner,
+  onVerDetalles,
+  mostrarDetalles,
+  textoAccion = 'Ver condiciones',
+}) {
   const titulo = banner.titulo || banner.anunciante || 'Promoción vinculada';
+  const contenido = (
+    <>
+      <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200/80">
+        Publicidad
+      </span>
+      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{titulo}</span>
+      {mostrarDetalles && (
+        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-rose-200/80 bg-white px-2 py-1 text-[11px] font-bold text-rose-700 transition-colors group-hover:bg-rose-100">
+          {textoAccion} <ChevronRight size={13} aria-hidden />
+        </span>
+      )}
+    </>
+  );
+
+  if (!mostrarDetalles) {
+    return (
+      <div aria-label="Publicidad vinculada" className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+        {contenido}
+      </div>
+    );
+  }
+
   return (
     <section aria-label="Publicidad vinculada">
       <button
         type="button"
         onClick={onVerDetalles}
-        className="group flex w-full min-w-0 items-center gap-2 rounded-xl border border-rose-200/80 bg-rose-50/50 px-3 py-2 text-left transition-colors hover:border-rose-300 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+        className="group flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left transition-colors hover:border-rose-200 hover:bg-rose-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
       >
-        <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200/80">
-          Publicidad
-        </span>
-        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{titulo}</span>
-        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-rose-200/80 bg-white px-2 py-1 text-[11px] font-bold text-rose-700 transition-colors group-hover:bg-rose-100">
-          Ver condiciones <ChevronRight size={13} aria-hidden />
-        </span>
+        {contenido}
       </button>
     </section>
   );
@@ -528,7 +610,73 @@ function prepararEnlace(valor, esInstagram = false) {
   }
 }
 
-function DetallePublicidad({ datos, onVolver }) {
+function GaleriaVitrina({ imagenes, nombre, onAbrir, onError, encabezado }) {
+  const portada = imagenes[0];
+  const adicionales = imagenes.slice(1);
+  return (
+    <section aria-label={`Vitrina de ${nombre}`} className="bg-slate-100 pb-5">
+      <div
+        className="group relative overflow-hidden bg-slate-900"
+      >
+        <button
+          type="button"
+          onClick={() => onAbrir(0)}
+          aria-label={`Ampliar banner de ${nombre}`}
+          className="block aspect-[16/10] w-full overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-white sm:aspect-[2/1]"
+        >
+          <img
+            src={portada}
+            alt={`Banner de ${nombre}`}
+            onError={onError}
+            className="h-full w-full object-cover"
+          />
+        </button>
+        <span className="pointer-events-none absolute bottom-3 left-4 rounded-full border border-white/30 bg-slate-950/55 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-white backdrop-blur-sm">
+          Vitrina de {nombre}
+        </span>
+        <span className="pointer-events-none absolute bottom-3 right-4 rounded-full bg-slate-950/65 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+          1 / {imagenes.length}
+        </span>
+      </div>
+      {encabezado}
+      {adicionales.length > 0 && (
+        <div className="mx-auto max-w-3xl px-4 pt-5 sm:px-6">
+          <div className="mb-3 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-rose-600">La colección</p>
+              <h2 className="mt-0.5 text-base font-extrabold text-slate-900">Más imágenes</h2>
+            </div>
+            <span className="pb-0.5 text-xs font-semibold text-slate-500">{adicionales.length} fotos</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {adicionales.map((src, posicion) => (
+              <button
+                key={`${src}-${posicion + 1}`}
+                type="button"
+                onClick={() => onAbrir(posicion + 1)}
+                aria-label={`Ampliar imagen ${posicion + 2} de ${imagenes.length} de ${nombre}`}
+                className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-white bg-white p-1 shadow-sm shadow-slate-900/10 transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+              >
+                <img
+                  src={src}
+                  alt={`Imagen ${posicion + 2} de ${nombre}`}
+                  loading="lazy"
+                  onError={onError}
+                  className="h-full w-full rounded-xl object-cover"
+                />
+                <span className="absolute bottom-2 right-2 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700 shadow-sm">
+                  {String(posicion + 2).padStart(2, '0')}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function DetallePublicidad({ datos, onVolver, onVerPerfil }) {
   const [imagenFallida, setImagenFallida] = useState(false);
   const [indiceLightbox, setIndiceLightbox] = useState(null);
   const [avisoCompartir, setAvisoCompartir] = useState('');
@@ -536,6 +684,7 @@ function DetallePublicidad({ datos, onVolver }) {
 
   const comercio = datos.anunciante || 'Comercio local';
   const titulo = datos.titulo || datos.detalle || comercio;
+  const esVitrina = datos.modoApertura === 'vitrina';
   const contenidoDescripcion = extraerGaleriaPublicidad(datos.descripcion);
   const promo = contenidoDescripcion.descripcion || datos.detalle;
   const subtituloDetalle = datos.detalle && datos.detalle !== titulo && datos.detalle !== promo ? datos.detalle : '';
@@ -548,6 +697,39 @@ function DetallePublicidad({ datos, onVolver }) {
   const mostrarVence = Boolean(datos.vence) && anioVence > 0 && anioVence <= ANIO_LIMITE_VENCIMIENTO;
 
   const linkWa = linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${comercio}, vi la promoción en Red Trejo y quiero aprovecharla.`);
+  const puedeVerPerfil = esVitrina && datos.profesionalId != null && onVerPerfil;
+  const encabezadoVitrina = (
+    <div className="mx-auto w-full max-w-3xl space-y-3 bg-white px-5 py-5 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-xs font-extrabold text-rose-600 ring-1 ring-rose-200/70">
+            {inicialesProfesional(comercio)}
+          </span>
+          <span className="text-sm font-bold text-slate-700">{comercio}</span>
+        </div>
+        {datos.etiqueta && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-600 ring-1 ring-rose-200/80">
+            <Tag size={13} aria-hidden /> {datos.etiqueta} {datos.sub}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="min-w-0 flex-1 text-2xl font-extrabold tracking-tight text-slate-950">{titulo}</h1>
+        {puedeVerPerfil && (
+          <button
+            type="button"
+            onClick={() => onVerPerfil(datos)}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 shadow-sm transition hover:border-rose-200 hover:bg-rose-50/50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+          >
+            <Store size={17} aria-hidden /> Ver perfil
+          </button>
+        )}
+      </div>
+      {subtituloDetalle && (
+        <p className="text-sm font-medium text-slate-500">{subtituloDetalle}</p>
+      )}
+    </div>
+  );
   const enlaces = [
     { etiqueta: 'Instagram', valor: datos.instagram, url: prepararEnlace(datos.instagram, true) },
     {
@@ -601,7 +783,9 @@ function DetallePublicidad({ datos, onVolver }) {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm">
+    <div className={`flex flex-col text-slate-900 md:mx-auto md:my-6 md:min-h-0 md:max-w-3xl md:overflow-hidden md:rounded-3xl md:border md:border-slate-200/80 md:shadow-sm ${
+      esVitrina ? 'bg-gradient-to-b from-slate-50 via-white to-rose-50/50' : 'min-h-screen bg-white'
+    }`}>
       <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
         <div className="flex items-center justify-between gap-2 px-4">
           <button
@@ -622,8 +806,16 @@ function DetallePublicidad({ datos, onVolver }) {
         </div>
       </header>
 
-      <main className="flex-1">
-        {portada && !imagenFallida ? (
+      <main className={esVitrina ? 'flex-none bg-slate-100' : 'flex-1'}>
+        {esVitrina && imagenes.length > 0 && !imagenFallida ? (
+          <GaleriaVitrina
+            imagenes={imagenes}
+            nombre={comercio}
+            onAbrir={setIndiceLightbox}
+            onError={() => setImagenFallida(true)}
+            encabezado={encabezadoVitrina}
+          />
+        ) : portada && !imagenFallida ? (
           <div className="relative overflow-hidden bg-slate-950">
             <img
               src={portada}
@@ -665,8 +857,10 @@ function DetallePublicidad({ datos, onVolver }) {
           </div>
         )}
 
-        <div className="relative z-10 -mt-5 space-y-5 rounded-t-3xl bg-white px-5 pb-10 pt-5 shadow-[0_-6px_20px_rgba(15,23,42,0.06)] md:shadow-none">
-          <div className="space-y-2.5">
+        <div className={`relative z-10 space-y-5 bg-white px-5 pt-5 md:shadow-none ${
+          esVitrina ? 'mx-auto w-full max-w-3xl pb-8' : '-mt-5 rounded-t-3xl pb-10 shadow-[0_-6px_20px_rgba(15,23,42,0.06)]'
+        }`}>
+          {!esVitrina && <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-50 text-xs font-extrabold text-rose-600 ring-1 ring-rose-200/70">
@@ -686,7 +880,7 @@ function DetallePublicidad({ datos, onVolver }) {
             {subtituloDetalle && (
               <p className="text-sm font-medium text-slate-500">{subtituloDetalle}</p>
             )}
-          </div>
+          </div>}
 
           {(linkWa || enlaces.length > 0) && (
             <div className="space-y-2.5">
@@ -730,7 +924,7 @@ function DetallePublicidad({ datos, onVolver }) {
             </section>
           )}
 
-          {extras.length > 0 && (
+          {!esVitrina && extras.length > 0 && (
             <GaleriaTrabajosMosaico
               trabajos={extras}
               nombre={comercio}
@@ -897,7 +1091,18 @@ function BloqueRedesSociales({ instagram, facebook, compacto = false }) {
   );
 }
 
-export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolver, onResena, usuario, onIniciarSesion }) {
+export default function DetalleVista({
+  tipo,
+  datos,
+  bannerOrigen = null,
+  vitrinaAsociada = null,
+  onVolver,
+  onResena,
+  usuario,
+  onIniciarSesion,
+  onVerPerfil,
+  onVerVitrina,
+}) {
   const [telefonoCopiado, setTelefonoCopiado] = useState(false);
   const [errorCopiar, setErrorCopiar] = useState(false);
   const [avisoCompartir, setAvisoCompartir] = useState('');
@@ -926,7 +1131,7 @@ export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolve
     return <DetalleClasificado key={datos.id ?? datos.titulo} datos={datos} onVolver={onVolver} />;
   }
   if (tipo === 'publicidad') {
-    return <DetallePublicidad datos={datos} onVolver={onVolver} />;
+    return <DetallePublicidad datos={datos} onVolver={onVolver} onVerPerfil={onVerPerfil} />;
   }
 
   const textoTitulo = separarRubroDelTitulo(datos.nombre);
@@ -943,9 +1148,19 @@ export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolve
   const promedio = Number(datos.promedio) || 0;
   const totalVotos = Number(datos.totalVotos) || 0;
   const promocion = promocionVigente(datos) ? datos.promocion.trim() : '';
-  const descripcionBanner = bannerOrigen
-    ? extraerGaleriaPublicidad(bannerOrigen.descripcion).descripcion
-    : '';
+  const bannerPerfil = bannerOrigen?.modoApertura === 'vitrina' ? null : bannerOrigen;
+  const bannerVitrina = (bannerOrigen?.modoApertura === 'vitrina' ? bannerOrigen : null) ?? vitrinaAsociada;
+  const detallesBanner = bannerPerfil
+    ? contenidoBannerAdicional(bannerPerfil, [
+        datos.nombre,
+        datos.descripcion,
+        promocion,
+        datos.direccion,
+        infoExtra.textoUnico,
+        infoExtra.manana,
+        infoExtra.tarde,
+      ])
+    : null;
 
   const linkWa = esDestacado
     ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
@@ -1120,10 +1335,19 @@ export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolve
                 <CalificacionCompacta promedio={promedio} total={totalVotos} />
               </div>
 
-              {bannerOrigen && (
+              {bannerVitrina && (
                 <FranjaBannerVinculado
-                  banner={bannerOrigen}
+                  banner={bannerVitrina}
+                  onVerDetalles={() => onVerVitrina?.(bannerVitrina)}
+                  mostrarDetalles
+                  textoAccion="Ver vitrina"
+                />
+              )}
+              {bannerPerfil && (
+                <FranjaBannerVinculado
+                  banner={bannerPerfil}
                   onVerDetalles={() => setBannerDetallesAbiertos(true)}
+                  mostrarDetalles={detallesBanner.tieneDetalles}
                 />
               )}
 
@@ -1229,10 +1453,19 @@ export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolve
             />
 
             <div className="space-y-5 p-4 pb-8">
-              {bannerOrigen && (
+              {bannerVitrina && (
                 <FranjaBannerVinculado
-                  banner={bannerOrigen}
+                  banner={bannerVitrina}
+                  onVerDetalles={() => onVerVitrina?.(bannerVitrina)}
+                  mostrarDetalles
+                  textoAccion="Ver vitrina"
+                />
+              )}
+              {bannerPerfil && (
+                <FranjaBannerVinculado
+                  banner={bannerPerfil}
                   onVerDetalles={() => setBannerDetallesAbiertos(true)}
+                  mostrarDetalles={detallesBanner.tieneDetalles}
                 />
               )}
 
@@ -1335,7 +1568,7 @@ export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolve
         </footer>
       )}
 
-      {bannerDetallesAbiertos && bannerOrigen && (
+      {bannerDetallesAbiertos && bannerPerfil && detallesBanner?.tieneDetalles && (
         <div
           role="dialog"
           aria-modal="true"
@@ -1351,7 +1584,7 @@ export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolve
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600">Promoción vinculada</p>
                 <h2 id="banner-vinculado-titulo" className="mt-1 text-lg font-extrabold text-slate-950">
-                  {bannerOrigen.titulo || bannerOrigen.anunciante || 'Detalles de la promoción'}
+                  {bannerPerfil.titulo || bannerPerfil.anunciante || 'Detalles de la promoción'}
                 </h2>
               </div>
               <button
@@ -1364,44 +1597,27 @@ export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolve
               </button>
             </header>
 
-            {bannerOrigen.imagen && (
+            {detallesBanner.imagen && (
               <img
-                src={bannerOrigen.imagen}
+                src={detallesBanner.imagen}
                 alt=""
                 className="mt-4 max-h-40 w-full rounded-xl object-cover"
               />
             )}
-            {bannerOrigen.anunciante && (
-              <p className="mt-3 text-xs font-semibold text-slate-500">{bannerOrigen.anunciante}</p>
+            {detallesBanner.anunciante && (
+              <p className="mt-3 text-xs font-semibold text-slate-500">{detallesBanner.anunciante}</p>
             )}
-            {bannerOrigen.etiqueta && (
+            {detallesBanner.etiqueta && (
               <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
-                <Tag size={13} aria-hidden /> {bannerOrigen.etiqueta} {bannerOrigen.sub}
+                <Tag size={13} aria-hidden /> {detallesBanner.etiqueta}
               </p>
             )}
-            {bannerOrigen.detalle && (
-              <section className="mt-4 rounded-xl bg-slate-50 p-3.5">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">Resumen</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-700">{bannerOrigen.detalle}</p>
+            {detallesBanner.campos.map((campo) => (
+              <section key={campo.titulo} className="mt-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">{campo.titulo}</h3>
+                <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">{campo.texto}</p>
               </section>
-            )}
-            {descripcionBanner && (
-              <section className="mt-3 rounded-xl bg-slate-50 p-3.5">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">Descripción</h3>
-                <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">{descripcionBanner}</p>
-              </section>
-            )}
-            {(bannerOrigen.condiciones || bannerOrigen.vence) && (
-              <section className="mt-3 rounded-xl border border-slate-200 p-3.5">
-                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">Condiciones</h3>
-                {bannerOrigen.condiciones && <p className="mt-1 text-sm leading-relaxed text-slate-700">{bannerOrigen.condiciones}</p>}
-                {bannerOrigen.vence && (
-                  <p className="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-xs font-medium text-slate-600">
-                    <CalendarDays size={14} aria-hidden /> Válido hasta el {fechaCorta(bannerOrigen.vence)}
-                  </p>
-                )}
-              </section>
-            )}
+            ))}
             <button
               type="button"
               onClick={() => setBannerDetallesAbiertos(false)}

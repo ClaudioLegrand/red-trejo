@@ -1306,6 +1306,17 @@ export default function Home() {
     }
   };
 
+  const reordenarPatrocinios = (ids) => ejecutar('orden-patrocinios', async () => {
+    try {
+      const ordenados = await api.reordenarBannersAdmin(ids);
+      setPatrocinios(ordenados);
+      setToast('Orden de publicidades actualizado');
+      void cargarDatosAdmin();
+    } catch (error) {
+      setToast(error?.message || 'No se pudo guardar el orden de las publicidades');
+    }
+  });
+
   const guardarPromocionProfesionalAdmin = (id, datos) => ejecutar(`promo-profesional-${id}`, async () => {
     try {
       const promocionActualizada = await api.actualizarPromocionProfesionalAdmin(id, datos);
@@ -1509,7 +1520,7 @@ export default function Home() {
     cambiarRolUsuario: cambiarRolUsuarioAdmin,
     asignarPublicacion: asignarPublicacionAdmin,
     suspender: alternarSuspension, eliminarResena,
-    alternarPatrocinio, guardarPatrocinio,
+    alternarPatrocinio, guardarPatrocinio, reordenarPatrocinios,
     guardarPromocionProfesional: guardarPromocionProfesionalAdmin,
     guardarFarmacia, guardarColectivos, guardarSos,
     guardarPlanes,
@@ -1571,14 +1582,30 @@ export default function Home() {
             tipo={tipo}
             datos={datosVista}
             bannerOrigen={tipo === 'profesional'
-              ? vistaActual.bannerOrigen ?? patrocinios.find((banner) => (
-                  Number(banner.profesionalId) === Number(id)
+              ? (vistaActual.bannerOrigen?.modoApertura !== 'vitrina'
+                ? vistaActual.bannerOrigen
+                : null) ?? patrocinios.find((banner) => (
+                  banner.modoApertura !== 'vitrina'
+                  && Number(banner.profesionalId) === Number(id)
+                )) ?? null
+              : null}
+            vitrinaAsociada={tipo === 'profesional'
+              ? (vistaActual.bannerOrigen?.modoApertura === 'vitrina'
+                ? vistaActual.bannerOrigen
+                : null) ?? patrocinios.find((banner) => (
+                  banner.modoApertura === 'vitrina'
+                  && Number(banner.profesionalId) === Number(id)
                 )) ?? null
               : null}
             onVolver={volver}
             onResena={agregarResena}
             usuario={usuario}
             onIniciarSesion={() => irAPerfil('Iniciá sesión para dejar una reseña.')}
+            onVerPerfil={(banner) => {
+              const profesionalId = Number(banner.profesionalId);
+              if (Number.isFinite(profesionalId)) abrir('profesional', profesionalId, banner);
+            }}
+            onVerVitrina={(banner) => abrir('publicidad', banner.id)}
           />
         )}
         {planesAbierto && (
@@ -1718,7 +1745,9 @@ export default function Home() {
               banners={patrociniosVisibles}
               onAbrir={(banner) => {
                 const profesionalId = Number(banner.profesionalId);
-                if (banner.profesionalId != null && Number.isFinite(profesionalId)) {
+                if (banner.modoApertura === 'vitrina') {
+                  abrir('publicidad', banner.id);
+                } else if (banner.profesionalId != null && Number.isFinite(profesionalId)) {
                   abrir('profesional', profesionalId, banner);
                 } else {
                   abrir('publicidad', banner.id);

@@ -336,6 +336,7 @@ function FormularioPatrocinio({ inicial, profesionales, onCancelar, onGuardar })
     etiqueta: inicial?.etiqueta ?? '', sub: inicial?.sub ?? '', whatsapp: inicial?.whatsapp ?? '',
     descripcion: descripcionInicial, condiciones: inicial?.condiciones ?? '', vence: inicial?.vence ?? '',
     imagen: inicial?.imagen ?? '', profesionalId: inicial?.profesionalId != null ? String(inicial.profesionalId) : '',
+    modoApertura: inicial?.modoApertura === 'vitrina' ? 'vitrina' : 'perfil',
   });
   const [galeria, setGaleria] = useState(galeriaInicial);
   const [subiendoGaleria, setSubiendoGaleria] = useState(false);
@@ -502,6 +503,7 @@ function FormularioPatrocinio({ inicial, profesionales, onCancelar, onGuardar })
         descripcion: guardarDescripcionConGaleria(v.descripcion, galeriaFinal),
         vence: v.vence || vencimientoPredeterminado,
         profesionalId: v.profesionalId,
+        modoApertura: v.modoApertura,
         etiqueta: v.etiqueta.trim() || null,
         imagen: imagenFinal || null,
       });
@@ -624,7 +626,21 @@ function FormularioPatrocinio({ inicial, profesionales, onCancelar, onGuardar })
             </option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-slate-500">Al tocar el banner vinculado, se abrirá la ficha del profesional.</p>
+        <p className="mt-1 text-xs text-slate-500">Vinculá opcionalmente esta campaña con una ficha de profesional.</p>
+      </CampoAdmin>
+      <CampoAdmin id="pat-modo-apertura" etiqueta="Al tocar el banner">
+        <select
+          id="pat-modo-apertura"
+          className={entradaForm}
+          value={v.modoApertura}
+          onChange={poner('modoApertura')}
+        >
+          <option value="perfil">Perfil directo</option>
+          <option value="vitrina">Vitrina de producto</option>
+        </select>
+        <p className="mt-1 text-xs text-slate-500">
+          Perfil abre el profesional vinculado; vitrina presenta la campaña y permite ir al perfil.
+        </p>
       </CampoAdmin>
       <CampoAdmin id="pat-titulo" etiqueta="Título (opcional)">
         <input id="pat-titulo" className={entradaForm} value={v.titulo} onChange={poner('titulo')} placeholder="Ej. Todo para tu instalación" />
@@ -715,12 +731,21 @@ function SeccionPublicidad({ datos, acciones }) {
       </button>
 
       <ul className="space-y-2">
-        {patrocinios.map((b) => {
+        {patrocinios.map((b, indice) => {
           const sinVenc = esSinVencimiento(b.vence);
           const info = sinVenc ? null : infoVencimiento(b.vence, hoy);
           const vencido = Boolean(info?.vencido);
           const activo = b.activo !== false;
           const vigente = activo && !vencido;
+          const moviendo = acciones.estaProcesando('orden-patrocinios');
+
+          const mover = (delta) => {
+            const destino = indice + delta;
+            if (destino < 0 || destino >= patrocinios.length || moviendo) return;
+            const ids = patrocinios.map((banner) => banner.id);
+            [ids[indice], ids[destino]] = [ids[destino], ids[indice]];
+            acciones.reordenarPatrocinios(ids);
+          };
 
           return (
             <li key={b.id} className={`rounded-2xl border border-gray-200 bg-white p-3 ${vigente ? '' : 'opacity-75'}`}>
@@ -762,15 +787,39 @@ function SeccionPublicidad({ datos, acciones }) {
                     <span className="text-xs font-medium text-blue-600">· {b.clics ?? 0} clics</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setEditando(b.id)}
-                  aria-label={`Editar ${b.anunciante}`}
-                  title="Editar"
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-gray-600 hover:bg-gray-100 active:bg-gray-100"
-                >
-                  <Pencil size={18} aria-hidden />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() => mover(-1)}
+                      disabled={indice === 0 || moviendo}
+                      aria-label={`Mover ${b.anunciante} una posición arriba`}
+                      title="Mover arriba"
+                      className="grid h-7 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ArrowUp size={15} aria-hidden />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => mover(1)}
+                      disabled={indice === patrocinios.length - 1 || moviendo}
+                      aria-label={`Mover ${b.anunciante} una posición abajo`}
+                      title="Mover abajo"
+                      className="grid h-7 w-8 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-30"
+                    >
+                      <ArrowDown size={15} aria-hidden />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditando(b.id)}
+                    aria-label={`Editar ${b.anunciante}`}
+                    title="Editar"
+                    className="grid h-10 w-10 place-items-center rounded-xl text-gray-600 hover:bg-gray-100 active:bg-gray-100"
+                  >
+                    <Pencil size={18} aria-hidden />
+                  </button>
+                </div>
               </div>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3">

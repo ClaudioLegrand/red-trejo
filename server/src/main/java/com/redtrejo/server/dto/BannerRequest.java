@@ -22,5 +22,7 @@ public record BannerRequest(
         LocalDate vence,
         @Size(max = 10)
         @Pattern(regexp = "^$|^[1-9]\\d*$", message = "La publicación asociada no es válida")
-        String profesionalId
+        String profesionalId,
+        @Pattern(regexp = "^(perfil|vitrina)$", message = "El modo de apertura no es válido")
+        String modoApertura
 ) {}
