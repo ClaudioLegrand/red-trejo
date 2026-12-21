@@ -27,9 +27,78 @@
     <meta name="twitter:title" content="Red Trejo — Servicios y utilidades de Obispo Trejo" />
     <meta name="twitter:description" content="Encontrá profesionales, oficios, comercios y clasificados de Obispo Trejo en un solo lugar." />
     <meta name="twitter:image" content="https://red-trejo.vercel.app/og-red-trejo.jpg" />
+    <style>
+      .inicio-carga {
+        box-sizing: border-box;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #f8fafc;
+        font-family: system-ui, sans-serif;
+      }
+      .inicio-carga__contenido {
+        width: min(100%, 448px);
+      }
+      .inicio-carga__estado {
+        margin: 0 0 16px;
+        color: #475569;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .inicio-carga__tarjeta {
+        height: 64px;
+        margin-top: 12px;
+        padding: 16px;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        background: #fff;
+      }
+      .inicio-carga__linea {
+        height: 12px;
+        border-radius: 999px;
+        background: #e2e8f0;
+        animation: inicio-carga-pulso 1.4s ease-in-out infinite;
+      }
+      .inicio-carga__linea--larga {
+        width: 66%;
+      }
+      .inicio-carga__linea--corta {
+        width: 42%;
+        margin-top: 8px;
+        animation-delay: 120ms;
+      }
+      @keyframes inicio-carga-pulso {
+        50% { opacity: 0.45; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .inicio-carga__linea {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="inicio-carga" role="status" aria-live="polite">
+        <div class="inicio-carga__contenido">
+          <p class="inicio-carga__estado">Cargando Red Trejo...</p>
+          <div class="inicio-carga__tarjeta" aria-hidden="true">
+            <div class="inicio-carga__linea inicio-carga__linea--larga"></div>
+            <div class="inicio-carga__linea inicio-carga__linea--corta"></div>
+          </div>
+          <div class="inicio-carga__tarjeta" aria-hidden="true">
+            <div class="inicio-carga__linea inicio-carga__linea--larga"></div>
+            <div class="inicio-carga__linea inicio-carga__linea--corta"></div>
+          </div>
+          <div class="inicio-carga__tarjeta" aria-hidden="true">
+            <div class="inicio-carga__linea inicio-carga__linea--larga"></div>
+            <div class="inicio-carga__linea inicio-carga__linea--corta"></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
