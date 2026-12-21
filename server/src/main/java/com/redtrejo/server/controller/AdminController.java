@@ -1,11 +1,15 @@
 package com.redtrejo.server.controller;
 
+import com.redtrejo.server.dto.BannerDto;
+import com.redtrejo.server.dto.BannerRequest;
+import com.redtrejo.server.dto.PromocionAdminRequest;
+import com.redtrejo.server.dto.PromocionAdminResponse;
 import com.redtrejo.server.dto.PuebloResponse;
-import com.redtrejo.server.entity.Banner;
 import com.redtrejo.server.entity.Emergencia;
 import com.redtrejo.server.entity.Farmacia;
 import com.redtrejo.server.service.AdminService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -77,8 +81,16 @@ public class AdminController {
         return adminService.configurarPremium(id, body);
     }
 
+    @PatchMapping("/profesionales/{id}/promocion")
+    public PromocionAdminResponse actualizarPromocionProfesional(
+            @PathVariable Integer id,
+            @Valid @RequestBody PromocionAdminRequest promocion
+    ) {
+        return adminService.actualizarPromocionProfesional(id, promocion);
+    }
+
     @PatchMapping("/banners/{id}/extender")
-    public Banner extenderBanner(
+    public BannerDto extenderBanner(
             @PathVariable Integer id,
             @RequestBody(required = false) Map<String, Object> body
     ) {
@@ -98,13 +110,18 @@ public class AdminController {
 
     @PostMapping("/banners")
     @ResponseStatus(HttpStatus.CREATED)
-    public Banner crearBanner(@RequestBody Banner banner) {
+    public BannerDto crearBanner(@Valid @RequestBody BannerRequest banner) {
         return adminService.guardarBanner(null, banner);
     }
 
     @PutMapping("/banners/{id}")
-    public Banner editarBanner(@PathVariable Integer id, @RequestBody Banner banner) {
+    public BannerDto editarBanner(@PathVariable Integer id, @Valid @RequestBody BannerRequest banner) {
         return adminService.guardarBanner(id, banner);
+    }
+
+    @PatchMapping("/banners/reordenar")
+    public List<BannerDto> reordenarBanners(@RequestBody List<Integer> ids) {
+        return adminService.reordenarBanners(ids);
     }
 
     @PatchMapping("/banners/{id}/activo")

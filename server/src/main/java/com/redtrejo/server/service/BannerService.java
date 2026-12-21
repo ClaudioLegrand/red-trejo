@@ -1,6 +1,6 @@
 package com.redtrejo.server.service;
 
-import com.redtrejo.server.entity.Banner;
+import com.redtrejo.server.dto.BannerDto;
 import com.redtrejo.server.repository.BannerRepository;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
@@ -19,10 +19,11 @@ public class BannerService {
     }
 
     @Cacheable("banners")
-    public List<Banner> obtenerVigentes() {
-        return bannerRepository.findByActivoTrueAndVenceGreaterThanEqualOrderByIdAsc(
+    @Transactional(readOnly = true)
+    public List<BannerDto> obtenerVigentes() {
+        return bannerRepository.findByActivoTrueAndVenceGreaterThanEqualOrderByPosicionAscIdAsc(
                 LocalDate.now(java.time.ZoneId.of("America/Argentina/Cordoba"))
-        );
+        ).stream().map(BannerDto::desde).toList();
     }
 
     @Transactional

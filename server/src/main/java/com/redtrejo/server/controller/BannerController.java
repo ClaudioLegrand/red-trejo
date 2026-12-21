@@ -1,6 +1,6 @@
 package com.redtrejo.server.controller;
 
-import com.redtrejo.server.entity.Banner;
+import com.redtrejo.server.dto.BannerDto;
 import com.redtrejo.server.service.BannerService;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.http.HttpStatus;
@@ -22,7 +22,7 @@ public class BannerController {
     }
 
     @GetMapping
-    public List<Banner> listarVigentes() {
+    public List<BannerDto> listarVigentes() {
         return bannerService.obtenerVigentes();
     }
 

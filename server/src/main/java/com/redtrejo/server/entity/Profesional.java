@@ -68,6 +68,15 @@ public class Profesional {
     @Column(name = "premium_hasta")
     private LocalDate premiumHasta;
 
+    @Column(columnDefinition = "TEXT")
+    private String promocion;
+
+    @Column(name = "promo_activa", nullable = false)
+    private Boolean promoActiva = false;
+
+    @Column(name = "promo_hasta")
+    private LocalDate promoHasta;
+
     @Column(nullable = false)
     private Boolean activo = true;
 

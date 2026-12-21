@@ -116,8 +116,9 @@ export const api = {
   obtenerBanners: () => request('/banners'),
   obtenerCategorias: () => request('/categorias').then(normalizarCategorias),
   obtenerProfesionales: () => request('/profesionales'),
-  obtenerProfesional: (id) => request(`/profesionales/${id}`),
+  obtenerProfesional: (identificador) => request(`/profesionales/${encodeURIComponent(identificador)}`),
   obtenerClasificados: () => request('/clasificados'),
+  obtenerClasificado: (identificador) => request(`/clasificados/${encodeURIComponent(identificador)}`),
   obtenerPerfil: () => request('/perfil'),
 
   // Servicios / Profesionales
@@ -204,6 +205,8 @@ export const api = {
     request(`/admin/profesionales/${id}/premium`, { method: 'PATCH' }),
   configurarPremium: (id, datos) =>
     request(`/admin/profesionales/${id}/plan`, { method: 'PATCH', body: JSON.stringify(datos) }),
+  actualizarPromocionProfesionalAdmin: (id, datos) =>
+    request(`/admin/profesionales/${id}/promocion`, { method: 'PATCH', body: JSON.stringify(datos) }),
   alternarSuspension: (id) =>
     request(`/admin/usuarios/${id}/suspendido`, { method: 'PATCH' }),
   eliminarResena: (id) =>
@@ -212,6 +215,8 @@ export const api = {
     request('/admin/banners', { method: 'POST', body: JSON.stringify(datos) }),
   editarBanner: (id, datos) =>
     request(`/admin/banners/${id}`, { method: 'PUT', body: JSON.stringify(datos) }),
+  reordenarBannersAdmin: (ids) =>
+    request('/admin/banners/reordenar', { method: 'PATCH', body: JSON.stringify(ids) }),
   alternarBanner: (id) =>
     request(`/admin/banners/${id}/activo`, { method: 'PATCH' }),
   extenderBanner: (id, datos) =>

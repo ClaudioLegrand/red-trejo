@@ -1,9 +1,13 @@
 package com.redtrejo.server.service;
 
+import com.redtrejo.server.dto.BannerDto;
+import com.redtrejo.server.dto.BannerRequest;
 import com.redtrejo.server.dto.PuebloResponse;
 import com.redtrejo.server.dto.ClasificadoDto;
 import com.redtrejo.server.dto.ClasificadoVarianteDto;
 import com.redtrejo.server.dto.ProfesionalDto;
+import com.redtrejo.server.dto.PromocionAdminRequest;
+import com.redtrejo.server.dto.PromocionAdminResponse;
 import com.redtrejo.server.entity.*;
 import com.redtrejo.server.repository.*;
 import com.redtrejo.server.event.RecursoActualizadoEvent;
@@ -81,6 +85,7 @@ public class AdminService {
     }
 
     // Trae todo junto para el Panel Admin y para que "Mi Perfil" vea también los pausados
+    @Transactional(readOnly = true)
     public Map<String, Object> obtenerTodoAdmin() {
         var usuarios = usuarioRepository.findAll().stream().map(u -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -122,7 +127,10 @@ public class AdminService {
                         p.getUsuario() != null ? p.getUsuario().getId() : null,
                         p.getUsuario() != null && esCuentaGestionada(p.getUsuario().getEmail()),
                         fotosProf.getOrDefault(p.getId(), List.of()),
-                        resenasPorProf.getOrDefault(p.getId(), List.of())
+                        resenasPorProf.getOrDefault(p.getId(), List.of()),
+                        p.getPromocion(),
+                        Boolean.TRUE.equals(p.getPromoActiva()),
+                        p.getPromoHasta()
                 )).toList();
 
         Map<Integer, List<String>> fotosClas = clasificadoFotoRepository.findAllByOrderByPosicionAsc().stream()
@@ -185,7 +193,7 @@ public class AdminService {
         resp.put("usuarios", usuarios);
         resp.put("profesionales", profesionales);
         resp.put("clasificados", clasificados);
-        resp.put("patrocinios", bannerRepository.findAll());
+        resp.put("patrocinios", bannerRepository.findAllByOrderByPosicionAscIdAsc().stream().map(BannerDto::desde).toList());
         resp.put("registros", registros);
         return resp;
     }
@@ -422,6 +430,29 @@ public class AdminService {
 
     @Transactional
     @CacheEvict(value = "profesionales", allEntries = true)
+    public PromocionAdminResponse actualizarPromocionProfesional(Integer id, PromocionAdminRequest datos) {
+        Profesional profesional = profesionalRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+        String promocion = datos.promocion() == null ? "" : datos.promocion().trim();
+        boolean activa = Boolean.TRUE.equals(datos.promoActiva()) && !promocion.isEmpty();
+
+        profesional.setPromocion(promocion.isEmpty() ? null : promocion);
+        profesional.setPromoActiva(activa);
+        profesional.setPromoHasta(promocion.isEmpty() ? null : datos.promoHasta());
+        profesionalRepository.save(profesional);
+
+        registrar("Promoción actualizada: " + profesional.getNombre());
+        publicarCambio("PROFESIONALES");
+        return new PromocionAdminResponse(
+                profesional.getId(),
+                profesional.getPromocion(),
+                Boolean.TRUE.equals(profesional.getPromoActiva()),
+                profesional.getPromoHasta()
+        );
+    }
+
+    @Transactional
+    @CacheEvict(value = "profesionales", allEntries = true)
     public Map<String, Object> configurarPremium(Integer id, Map<String, Object> body) {
         Profesional p = profesionalRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
@@ -508,32 +539,82 @@ public class AdminService {
 
     @Transactional
     @CacheEvict(value = "banners", allEntries = true)
-    public Banner guardarBanner(Integer id, Banner datos) {
+    public BannerDto guardarBanner(Integer id, BannerRequest datos) {
         LocalDate hoy = LocalDate.now(TareasProgramadasService.ZONA_CORDOBA);
         Banner b = (id != null)
                 ? bannerRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner no encontrado"))
                 : new Banner();
-        b.setAnunciante(datos.getAnunciante() == null || datos.getAnunciante().isBlank()
+        if (id == null) {
+            b.setPosicion(bannerRepository.findAll().stream()
+                    .mapToInt(banner -> banner.getPosicion() != null ? banner.getPosicion() : 0)
+                    .max()
+                    .orElse(0) + 1);
+        }
+        b.setAnunciante(datos.anunciante() == null || datos.anunciante().isBlank()
                 ? (b.getAnunciante() == null ? "Comercio local" : b.getAnunciante())
-                : datos.getAnunciante().trim());
-        b.setTitulo(datos.getTitulo() == null || datos.getTitulo().isBlank()
+                : datos.anunciante().trim());
+        b.setTitulo(datos.titulo() == null || datos.titulo().isBlank()
                 ? (b.getTitulo() == null ? "Promoción" : b.getTitulo())
-                : datos.getTitulo().trim());
-        b.setDetalle(datos.getDetalle());
-        b.setEtiqueta(datos.getEtiqueta());
-        b.setSub(datos.getSub());
-        b.setDescripcion(datos.getDescripcion());
-        b.setCondiciones(datos.getCondiciones());
-        b.setWhatsapp(datos.getWhatsapp());
-        b.setImagen(datos.getImagen());
-        b.setVence(datos.getVence() != null
-                ? datos.getVence()
+                : datos.titulo().trim());
+        b.setDetalle(datos.detalle());
+        b.setEtiqueta(datos.etiqueta());
+        b.setSub(datos.sub());
+        b.setDescripcion(datos.descripcion());
+        b.setCondiciones(datos.condiciones());
+        b.setWhatsapp(datos.whatsapp());
+        b.setImagen(datos.imagen());
+        if (datos.modoApertura() != null) {
+            b.setModoApertura(datos.modoApertura());
+        } else if (b.getModoApertura() == null || b.getModoApertura().isBlank()) {
+            b.setModoApertura("perfil");
+        }
+        if (datos.profesionalId() != null) {
+            String profesionalId = datos.profesionalId().trim();
+            if (profesionalId.isEmpty()) {
+                b.setProfesional(null);
+            } else {
+                Integer idProfesional;
+                try {
+                    idProfesional = Integer.valueOf(profesionalId);
+                } catch (NumberFormatException error) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La publicación asociada no es válida");
+                }
+                Profesional profesional = profesionalRepository.findById(idProfesional)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional asociado no encontrado"));
+                b.setProfesional(profesional);
+            }
+        }
+        b.setVence(datos.vence() != null
+                ? datos.vence()
                 : b.getVence() != null ? b.getVence() : hoy.plusMonths(1));
         if (b.getActivo() == null) b.setActivo(true);
         Banner guardado = bannerRepository.save(b);
         registrar((id != null ? "Patrocinio editado: " : "Nuevo patrocinio: ") + guardado.getAnunciante());
         publicarCambio("BANNERS");
-        return guardado;
+        return BannerDto.desde(guardado);
+    }
+
+    @Transactional
+    @CacheEvict(value = "banners", allEntries = true)
+    public List<BannerDto> reordenarBanners(List<Integer> ids) {
+        List<Banner> banners = bannerRepository.findAllByOrderByPosicionAscIdAsc();
+        Set<Integer> idsSolicitados = ids == null ? Set.of() : new HashSet<>(ids);
+        Set<Integer> idsExistentes = banners.stream().map(banner -> banner.getId()).collect(Collectors.toSet());
+        if (ids == null || idsSolicitados.size() != ids.size() || !idsSolicitados.equals(idsExistentes)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El orden de publicidades no es válido");
+        }
+
+        Map<Integer, Banner> porId = banners.stream().collect(Collectors.toMap(banner -> banner.getId(), banner -> banner));
+        List<Banner> ordenados = new ArrayList<>(ids.size());
+        for (int indice = 0; indice < ids.size(); indice++) {
+            Banner banner = porId.get(ids.get(indice));
+            banner.setPosicion(indice + 1);
+            ordenados.add(banner);
+        }
+        bannerRepository.saveAll(ordenados);
+        registrar("Orden de publicidades actualizado");
+        publicarCambio("BANNERS");
+        return ordenados.stream().map(BannerDto::desde).toList();
     }
 
     @Transactional
@@ -559,7 +640,7 @@ public class AdminService {
 
     @Transactional
     @CacheEvict(value = "banners", allEntries = true)
-    public Banner extenderBanner(Integer id, Map<String, Object> body) {
+    public BannerDto extenderBanner(Integer id, Map<String, Object> body) {
         LocalDate hoy = LocalDate.now(TareasProgramadasService.ZONA_CORDOBA);
         Banner b = bannerRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Banner no encontrado"));
@@ -574,7 +655,7 @@ public class AdminService {
                 Banner guardado = bannerRepository.save(b);
                 registrar("Publicidad cancelada: " + b.getAnunciante());
                 publicarCambio("BANNERS");
-                return guardado;
+                return BannerDto.desde(guardado);
             }
             case "sin_vencimiento" -> {
                 b.setActivo(true);
@@ -582,7 +663,7 @@ public class AdminService {
                 Banner guardado = bannerRepository.save(b);
                 registrar("Publicidad activada sin vencimiento: " + b.getAnunciante());
                 publicarCambio("BANNERS");
-                return guardado;
+                return BannerDto.desde(guardado);
             }
             case "fecha" -> {
                 LocalDate nuevaFecha = parsearFechaOpcional(body != null ? body.get("vence") : null);
@@ -594,7 +675,7 @@ public class AdminService {
                 Banner guardado = bannerRepository.save(b);
                 registrar("Publicidad renovada hasta " + nuevaFecha + ": " + b.getAnunciante());
                 publicarCambio("BANNERS");
-                return guardado;
+                return BannerDto.desde(guardado);
             }
             default -> {
                 int meses = leerMeses(body);
@@ -606,7 +687,7 @@ public class AdminService {
                 Banner guardado = bannerRepository.save(b);
                 registrar("Publicidad renovada hasta " + nuevaFecha + ": " + b.getAnunciante());
                 publicarCambio("BANNERS");
-                return guardado;
+                return BannerDto.desde(guardado);
             }
         }
     }

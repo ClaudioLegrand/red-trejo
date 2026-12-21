@@ -292,7 +292,10 @@ public class ProfesionalService {
                 p.getUsuario() != null && p.getUsuario().getEmail() != null
                         && p.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                 fotos,
-                comentarios
+                comentarios,
+                p.getPromocion(),
+                Boolean.TRUE.equals(p.getPromoActiva()),
+                p.getPromoHasta()
         );
     }
 

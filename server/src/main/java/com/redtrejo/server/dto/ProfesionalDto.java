@@ -28,7 +28,10 @@ public record ProfesionalDto(
         Integer propietarioId,
         boolean cuentaGestionada,
         List<String> fotos,
-        List<ResenaDto> comentarios
+        List<ResenaDto> comentarios,
+        String promocion,
+        boolean promoActiva,
+        LocalDate promoHasta
 ) {
     public ProfesionalDto(
             Integer id,
@@ -58,7 +61,7 @@ public record ProfesionalDto(
                 id, codigoPublico, categoriaSlug, categoria, nombre, telefono, whatsapp, descripcion,
                 direccion, horarios, disponibilidad, urgencias24, plan, verificado,
                 null, promedio, totalVotos, activo, propietario, propietarioId,
-                cuentaGestionada, fotos, comentarios
+                cuentaGestionada, fotos, comentarios, null, false, null
         );
     }
 

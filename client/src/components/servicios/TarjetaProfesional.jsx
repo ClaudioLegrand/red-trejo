@@ -1,18 +1,18 @@
 import { useState } from 'react';
-import { BadgeCheck, BriefcaseBusiness, ChevronRight, Images, MessageCircle, Sparkles } from 'lucide-react';
+import { BadgeCheck, BriefcaseBusiness, ChevronRight, Images, MessageCircle, Star, Tag } from 'lucide-react';
 import { registrarEventoMetrica } from '../../services/metricas';
+import { promocionVigente } from '../../utils/promociones';
 import { linkWhatsApp } from '../../utils/formatos';
 import { SECCIONES } from '../../utils/catalogo';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
-import Estrellas from './Estrellas';
 
 const fotosDe = (profesional) => (
   Array.isArray(profesional?.fotos) ? profesional.fotos.filter(Boolean).slice(0, 6) : []
 );
 const mensajeWa = (nombre) => `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`;
 
-function PortadaProfesional({ foto, nombre, identificador, verificado, abierto24, cantTrabajos }) {
+function PortadaProfesional({ foto, nombre, identificador, abierto24, cantTrabajos }) {
   const [imagenFallida, setImagenFallida] = useState(false);
   const [cargando, setCargando] = useState(Boolean(foto));
   const degradado = fondoProfesionalPorId(identificador ?? nombre);
@@ -53,12 +53,6 @@ function PortadaProfesional({ foto, nombre, identificador, verificado, abierto24
         </span>
       )}
 
-      {verificado === true && (
-        <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-bold text-emerald-800 shadow-xs backdrop-blur-xs">
-          <BadgeCheck size={13} aria-hidden className="text-emerald-600" /> Verificado
-        </span>
-      )}
-
       {cantTrabajos > 0 && (
         <span className="absolute bottom-2.5 right-3 inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-xs">
           <Images size={12} aria-hidden /> +{cantTrabajos} {cantTrabajos === 1 ? 'trabajo' : 'trabajos'}
@@ -68,8 +62,33 @@ function PortadaProfesional({ foto, nombre, identificador, verificado, abierto24
   );
 }
 
+function CalificacionCompacta({ promedio, total }) {
+  if (total <= 0) {
+    return <span className="text-xs text-slate-400">Sin reseñas aún</span>;
+  }
+
+  const texto = `${Number(promedio).toFixed(1)} (${total})`;
+  return (
+    <span role="img" aria-label={`Calificación: ${texto}`} className="inline-flex items-center gap-1.5 text-sm text-slate-600">
+      <Star size={15} aria-hidden className="fill-amber-400 text-amber-400" />
+      {texto}
+    </span>
+  );
+}
+
+function EtiquetaPromocion({ visible }) {
+  if (!visible) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700">
+      <Tag size={13} aria-hidden className="shrink-0" />
+      Tiene promo
+    </span>
+  );
+}
+
 function TarjetaGratis({ profesional, onAbrir }) {
   const { nombre = 'Sin nombre', categoria = '', urgencias24, promedio = 0, totalVotos = 0 } = profesional;
+  const promocion = promocionVigente(profesional);
   const textoTitulo = separarRubroDelTitulo(nombre);
   const nombreVisible = textoTitulo.titulo || nombre;
   const categoriaVisible = textoTitulo.rubro || categoria;
@@ -90,15 +109,18 @@ function TarjetaGratis({ profesional, onAbrir }) {
           </span>
         )}
         <span className="mt-2 flex flex-wrap items-center gap-2">
-          {totalVotos > 0
-            ? <Estrellas promedio={promedio} total={totalVotos} />
-            : <span className="text-xs text-slate-400">Sin reseñas aún</span>}
+          <CalificacionCompacta promedio={promedio} total={totalVotos} />
           {urgencias24 && (
             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200/80">
               Abierto 24hs
             </span>
           )}
         </span>
+        {promocion && (
+          <span className="mt-3 flex border-t border-rose-100 pt-2">
+            <EtiquetaPromocion visible />
+          </span>
+        )}
       </span>
       <ChevronRight size={20} aria-hidden className="shrink-0 text-slate-500" />
     </button>
@@ -121,12 +143,11 @@ function TarjetaPremium({ profesional, onAbrir }) {
   const categoriaVisible = textoTitulo.rubro || categoria;
   const categoriaPersonalizada = Boolean(textoTitulo.rubro) || !SECCIONES.servicios.porSlug[profesional.categoriaSlug];
   const fotos = fotosDe(profesional);
+  const promocion = promocionVigente(profesional);
   const miniatura = fotos[0] || profesional.imagen;
   const cantTrabajos = Math.max(0, fotos.length - 1);
   const linkWa = linkWhatsApp(whatsapp || telefono, mensajeWa(nombreVisible));
-  const claseTarjeta = verificado === true
-    ? 'borde-dorado-animado__contenido'
-    : 'overflow-hidden rounded-2xl border-2 border-amber-400 bg-white shadow-sm';
+  const claseTarjeta = 'overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-rose-200 hover:shadow-md';
 
   const tarjeta = (
     <article className={`group ${claseTarjeta}`}>
@@ -140,13 +161,17 @@ function TarjetaPremium({ profesional, onAbrir }) {
           foto={miniatura}
           nombre={nombreVisible}
           identificador={profesional.id ?? nombreVisible}
-          verificado={verificado}
           abierto24={Boolean(urgencias24)}
           cantTrabajos={cantTrabajos}
         />
         <div className="space-y-2.5 px-4 pb-3.5 pt-3">
           <div className="min-w-0">
-            <h3 className="truncate text-lg font-extrabold tracking-tight text-slate-900">{nombreVisible}</h3>
+            <h3 className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold tracking-tight text-slate-900">
+              <span className="truncate">{nombreVisible}</span>
+              {verificado === true && (
+                <BadgeCheck size={18} aria-label="Verificado" className="shrink-0 text-sky-500" />
+              )}
+            </h3>
             {categoriaVisible && (
               <p className="mt-0.5 flex items-center gap-1.5 truncate text-sm font-medium text-slate-600">
                 {categoriaPersonalizada && <BriefcaseBusiness size={14} aria-hidden className="shrink-0 text-slate-400" />}
@@ -155,12 +180,11 @@ function TarjetaPremium({ profesional, onAbrir }) {
             )}
           </div>
 
-          {totalVotos > 0 ? (
-            <Estrellas promedio={promedio} total={totalVotos} />
-          ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
-              <Sparkles size={12} aria-hidden className="text-amber-500" /> Profesional destacado
-            </span>
+          <CalificacionCompacta promedio={promedio} total={totalVotos} />
+          {promocion && (
+            <div className="border-t border-rose-100 pt-2">
+              <EtiquetaPromocion visible />
+            </div>
           )}
         </div>
       </button>
@@ -188,9 +212,7 @@ function TarjetaPremium({ profesional, onAbrir }) {
     </article>
   );
 
-  return verificado === true
-    ? <div className="borde-dorado-animado">{tarjeta}</div>
-    : tarjeta;
+  return tarjeta;
 }
 
 export default function TarjetaProfesional({ profesional, onAbrir }) {

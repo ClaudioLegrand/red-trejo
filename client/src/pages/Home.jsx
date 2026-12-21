@@ -1,6 +1,6 @@
 // src/pages/Home.jsx
 import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Bus, Siren } from 'lucide-react';
+import { Bus, Siren, Tag } from 'lucide-react';
 import { api, limpiarSesionLocal, obtenerTokenValido } from '../services/api';
 import { BarraInferior, Buscador, GrillaPopulares, HojaPublicar } from '../components/common/ControlesHome';
 import NotificacionToast from '../components/common/NotificacionToast';
@@ -13,10 +13,11 @@ import CarruselPatrocinios from '../components/banners/CarruselPatrocinios';
 import { Hoja, ColectivosContenido, SosContenido } from '../components/pueblo/ModalesPueblo';
 import { formatearPrecio } from '../utils/formatos';
 import {
-  CATEGORIAS_BASE, POR_PAGINA, categoriasIguales, conCategoria, guardarCategoriasCache, hoyLocal,
+  CATEGORIAS_BASE, POR_PAGINA, categoriasIguales, conCategoria, guardarCategoriasCache, hoyLocal, iconoCategoria,
   leerCategoriasCache, mensajeGuardado, normalizar, seccionesConCategorias, textoBuscable,
 } from '../utils/catalogo';
 import { separarRubroDelTitulo } from '../utils/textoPublicacion';
+import { promocionVigente } from '../utils/promociones';
 import { useEstadoCarga } from '../hooks/useEstadoCarga';
 import useInstalarPwa from '../hooks/useInstalarPwa';
 import useDatosRedTrejo from '../hooks/useDatosRedTrejo';
@@ -29,6 +30,59 @@ import ModalPlanes from '../components/pueblo/ModalPlanes';
 const esProfesionalDestacado = (profesional) => (
   profesional?.verificado === true || profesional?.plan === 'premium'
 );
+
+const tienePromocion = (item) => promocionVigente(item);
+
+function EsqueletoInicio({ esServicios, mostrarAnuncio }) {
+  const tarjetas = [0, 1, 2, 3, 4, 5];
+
+  return (
+    <div role="status" aria-label="Cargando publicaciones">
+      <div aria-hidden="true">
+        {mostrarAnuncio && (
+          <div className="px-4 pt-3 md:px-0">
+            <div className="skeleton-shimmer aspect-[2/1] w-[85%] max-w-[320px] rounded-2xl md:aspect-auto md:h-40 md:w-[calc(50%-0.375rem)] md:max-w-none" />
+          </div>
+        )}
+        <div className="flex justify-end px-4 pt-2">
+          <div className="skeleton-shimmer h-3 w-36 rounded-full" />
+        </div>
+        <div className="mx-4 mt-3 h-12 rounded-xl border border-slate-200 bg-white md:mx-auto md:max-w-2xl" />
+        {esServicios && (
+          <div className="px-4 pt-3">
+            <div className="skeleton-shimmer h-8 w-24 rounded-full" />
+          </div>
+        )}
+        <div className="grid grid-cols-4 gap-2 px-4 pt-3 md:grid-cols-8 md:gap-3">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((categoria) => (
+            <div key={categoria} className="flex h-[68px] flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white">
+              <div className="skeleton-shimmer h-5 w-5 rounded-full" />
+              <div className="skeleton-shimmer h-2 w-3/4 rounded-full" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-5 px-4">
+          <div className="skeleton-shimmer h-4 w-40 rounded-full" />
+        </div>
+        <div className={`mt-3 grid gap-3 px-4 md:gap-5 ${
+          esServicios ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-2 md:grid-cols-2 lg:grid-cols-3'
+        }`}>
+          {tarjetas.map((tarjeta) => (
+            <article key={tarjeta} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="skeleton-shimmer h-40 sm:h-44" />
+              <div className="space-y-3 p-4">
+                <div className="skeleton-shimmer h-4 w-3/4 rounded-full" />
+                <div className="skeleton-shimmer h-3 w-1/2 rounded-full" />
+                <div className="skeleton-shimmer h-3 w-1/3 rounded-full" />
+                <div className="skeleton-shimmer h-11 rounded-xl" />
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const PLANES_BASE = {
   whatsappVentas: '',
@@ -171,7 +225,7 @@ export default function Home() {
     }
   }, [usuario]);
   const {
-    cargando, profesionales, setProfesionales, clasificados, setClasificados,
+    cargando, cargandoBanners, profesionales, setProfesionales, clasificados, setClasificados,
     patrocinios, setPatrocinios, farmacia, setFarmacia, colectivos,
     setColectivos, emergencias, setEmergencias,
   } = useDatosRedTrejo({
@@ -213,6 +267,7 @@ export default function Home() {
     clasificados: { categoria: null, busqueda: '' },
   });
   const [visibles, setVisibles] = useState(POR_PAGINA);
+  const [soloPromos, setSoloPromos] = useState(false);
   // Estado de la plataforma
   const [volverA, setVolverA] = useState(null);
   const [admin, setAdmin] = useState({ tab: 'usuarios', usuarioId: null, busqueda: '' });
@@ -224,6 +279,7 @@ export default function Home() {
   const scrollGuardado = useRef(0);
   const scrollAdmin = useRef(0);
   const enlaceDirectoProcesado = useRef(false);
+  const codigoPublicoPendiente = useRef(null);
   const toqueTabInicio = useRef(null);
 
   useEffect(() => {
@@ -362,37 +418,75 @@ export default function Home() {
   };
 
   useEffect(() => {
-  if (enlaceDirectoProcesado.current) return;
-  const parametros = new URLSearchParams(window.location.search);
-  const productoId = parametros.get('producto');
-  const servicioId = parametros.get('servicio');
+    if (enlaceDirectoProcesado.current) return;
+    const parametros = new URLSearchParams(window.location.search);
+    const productoId = parametros.get('producto');
+    const servicioId = parametros.get('servicio');
 
-  if (!productoId && !servicioId) {
+    if (!productoId && !servicioId) {
+      enlaceDirectoProcesado.current = true;
+      return;
+    }
+    if (cargando) return;
+
+    const limpiarParametros = () => {
+      parametros.delete('producto');
+      parametros.delete('servicio');
+      const busqueda = parametros.toString();
+      const urlLimpia = `${window.location.pathname}${busqueda ? `?${busqueda}` : ''}${window.location.hash}`;
+      window.history.replaceState(window.history.state, '', urlLimpia);
+    };
+    const abrirPublicacion = (tipo, item) => {
+      if (item.codigoPublico) {
+        codigoPublicoPendiente.current = { tipo, id: item.id, codigo: item.codigoPublico };
+      }
+      startTransition(() => abrirEnlaceDirecto(tipo, item));
+    };
+    const producto = productoId
+      ? clasificados.find((item) => String(item.id) === productoId || item.codigoPublico === productoId)
+      : null;
+    const servicio = !producto && servicioId
+      ? profesionales.find((item) => String(item.id) === servicioId || item.codigoPublico === servicioId)
+      : null;
+
     enlaceDirectoProcesado.current = true;
-    return;
-  }
-  if (cargando) return;
-
-  const producto = productoId
-    ? clasificados.find((item) => String(item.id) === productoId)
-    : null;
-  const servicio = !producto && servicioId
-    ? profesionales.find((item) => String(item.id) === servicioId)
-    : null;
-
-  enlaceDirectoProcesado.current = true;
-  parametros.delete('producto');
-  parametros.delete('servicio');
-  const busqueda = parametros.toString();
-  const urlLimpia = `${window.location.pathname}${busqueda ? `?${busqueda}` : ''}${window.location.hash}`;
-  window.history.replaceState(window.history.state, '', urlLimpia);
-
-  if (producto) {
-    startTransition(() => abrirEnlaceDirecto('clasificado', producto));
-  } else if (servicio) {
-    startTransition(() => abrirEnlaceDirecto('profesional', servicio));
-  }
-}, [cargando, clasificados, profesionales]);
+    limpiarParametros();
+    if (producto) {
+      abrirPublicacion('clasificado', producto);
+    } else if (servicio) {
+      abrirPublicacion('profesional', servicio);
+    } else if (productoId) {
+      api.obtenerClasificado(productoId)
+        .then((item) => {
+          setClasificados((lista) => lista.some((actual) => actual.id === item.id)
+            ? lista.map((actual) => actual.id === item.id ? { ...actual, ...item } : actual)
+            : [item, ...lista]);
+          abrirPublicacion('clasificado', item);
+        })
+        .catch((error) => {
+          console.error('Error abriendo clasificado compartido:', error);
+          setToast('No se pudo abrir la publicación compartida.');
+        });
+    } else if (servicioId) {
+      api.obtenerProfesional(servicioId)
+        .then((item) => {
+          const servicioNormalizado = {
+            ...item,
+            disponibilidad: typeof item.disponibilidad === 'string'
+              ? JSON.parse(item.disponibilidad)
+              : item.disponibilidad,
+          };
+          setProfesionales((lista) => lista.some((actual) => actual.id === item.id)
+            ? lista.map((actual) => actual.id === item.id ? { ...actual, ...servicioNormalizado } : actual)
+            : [servicioNormalizado, ...lista]);
+          abrirPublicacion('profesional', servicioNormalizado);
+        })
+        .catch((error) => {
+          console.error('Error abriendo servicio compartido:', error);
+          setToast('No se pudo abrir la publicación compartida.');
+        });
+    }
+  }, [cargando, clasificados, profesionales, setClasificados, setProfesionales]);
 
   const cargarDatosAdmin = async () => {
     if (cargandoAdminRef.current || Date.now() < bloqueoSyncAdminHastaRef.current) return;
@@ -480,9 +574,21 @@ export default function Home() {
   }, [vistaActual, profesionales, clasificados, patrocinios, serviciosPerfil, productosPerfil, seccionesCatalogo]);
   const enOtraVista = Boolean(vistaActual && datosVista);
 
-  const abrir = async (tipo, id) => {
+  useEffect(() => {
+    const pendiente = codigoPublicoPendiente.current;
+    if (!pendiente || !enOtraVista || vistaActual?.tipo !== pendiente.tipo || vistaActual?.id !== pendiente.id) return;
+
+    codigoPublicoPendiente.current = null;
+    const parametros = new URLSearchParams(window.location.search);
+    parametros.set(pendiente.tipo === 'clasificado' ? 'producto' : 'servicio', pendiente.codigo);
+    const busqueda = parametros.toString();
+    const urlCanonica = `${window.location.pathname}${busqueda ? `?${busqueda}` : ''}${window.location.hash}`;
+    window.history.replaceState(window.history.state, '', urlCanonica);
+  }, [enOtraVista, vistaActual]);
+
+  const abrir = async (tipo, id, bannerOrigen = null) => {
     scrollGuardado.current = window.scrollY;
-    setVistaActual({ tipo, id });
+    setVistaActual({ tipo, id, bannerOrigen: tipo === 'profesional' ? bannerOrigen : null });
     if (tipo === 'profesional' && id != null) {
       try {
         const detalle = await api.obtenerProfesional(id);
@@ -927,11 +1033,17 @@ export default function Home() {
       });
   }, [tabDatos, profesionales, clasificados, usuarios]);
 
+  const cantidadPromos = useMemo(
+    () => itemsTab.filter(tienePromocion).length,
+    [itemsTab],
+  );
+
   const patrociniosVisibles = patrocinios.filter((b) => b.activo !== false && (!b.vence || b.vence >= hoyLocal()));
 
   const filtrados = useMemo(() => {
     const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean);
     const base = itemsTab.filter((it) => {
+      if (tabDatos === 'servicios' && soloPromos && !tienePromocion(it)) return false;
       if (categoriaSel && it.categoriaSlug !== categoriaSel) return false;
       if (palabras.length === 0) return true;
       const texto = textoBuscable(tabDatos, it, seccion);
@@ -941,7 +1053,7 @@ export default function Home() {
       ? (a, b) => Number(esProfesionalDestacado(b)) - Number(esProfesionalDestacado(a))
         || (b.promedio ?? 0) - (a.promedio ?? 0)
       : (a, b) => String(b.fecha ?? '').localeCompare(String(a.fecha ?? '')));
-  }, [itemsTab, tabDatos, categoriaSel, busqueda, seccion]);
+  }, [itemsTab, tabDatos, soloPromos, categoriaSel, busqueda, seccion]);
 
   const gruposServicios = useMemo(() => {
     if (tabDatos !== 'servicios' || categoriaSel) return [];
@@ -952,6 +1064,7 @@ export default function Home() {
       if (!porCategoria.has(slug)) {
         porCategoria.set(slug, {
           nombre: seccion.porSlug[slug]?.nombre || profesional.categoria || 'Otros servicios',
+          icono: seccion.porSlug[slug]?.Icono,
           items: [],
         });
       }
@@ -962,6 +1075,7 @@ export default function Home() {
       .map(([slug, grupo]) => ({
         slug,
         nombre: grupo.nombre,
+        icono: grupo.icono,
         tieneDestacado: grupo.items.some(esProfesionalDestacado),
         items: [...grupo.items].sort((a, b) => (
           Number(esProfesionalDestacado(b)) - Number(esProfesionalDestacado(a))
@@ -1192,6 +1306,35 @@ export default function Home() {
     }
   };
 
+  const reordenarPatrocinios = (ids) => ejecutar('orden-patrocinios', async () => {
+    try {
+      const ordenados = await api.reordenarBannersAdmin(ids);
+      setPatrocinios(ordenados);
+      setToast('Orden de publicidades actualizado');
+      void cargarDatosAdmin();
+    } catch (error) {
+      setToast(error?.message || 'No se pudo guardar el orden de las publicidades');
+    }
+  });
+
+  const guardarPromocionProfesionalAdmin = (id, datos) => ejecutar(`promo-profesional-${id}`, async () => {
+    try {
+      const promocionActualizada = await api.actualizarPromocionProfesionalAdmin(id, datos);
+      setProfesionales((lista) => lista.map((profesional) => (
+        profesional.id === id ? { ...profesional, ...promocionActualizada } : profesional
+      )));
+      setServiciosPerfil((lista) => lista.map((profesional) => (
+        profesional.id === id ? { ...profesional, ...promocionActualizada } : profesional
+      )));
+      setToast('Promoción actualizada');
+      void cargarDatosAdmin();
+      return true;
+    } catch (error) {
+      setToast(error?.message || 'No se pudo actualizar la promoción');
+      return false;
+    }
+  });
+
   const guardarFarmacia = async (v) => {
     try {
       const guardada = await api.guardarFarmacia(v);
@@ -1377,7 +1520,8 @@ export default function Home() {
     cambiarRolUsuario: cambiarRolUsuarioAdmin,
     asignarPublicacion: asignarPublicacionAdmin,
     suspender: alternarSuspension, eliminarResena,
-    alternarPatrocinio, guardarPatrocinio,
+    alternarPatrocinio, guardarPatrocinio, reordenarPatrocinios,
+    guardarPromocionProfesional: guardarPromocionProfesionalAdmin,
     guardarFarmacia, guardarColectivos, guardarSos,
     guardarPlanes,
     guardarCategoria, reordenarCategorias, eliminarCategoria,
@@ -1434,8 +1578,35 @@ export default function Home() {
                               onCancelar={volver} onGuardar={(v) => guardarProducto(v, id)} />
         )}
         {['profesional', 'clasificado', 'publicidad'].includes(tipo) && (
-          <DetalleVista tipo={tipo} datos={datosVista} onVolver={volver} onResena={agregarResena}
-                        usuario={usuario} onIniciarSesion={() => irAPerfil('Iniciá sesión para dejar una reseña.')} />
+          <DetalleVista
+            tipo={tipo}
+            datos={datosVista}
+            bannerOrigen={tipo === 'profesional'
+              ? (vistaActual.bannerOrigen?.modoApertura !== 'vitrina'
+                ? vistaActual.bannerOrigen
+                : null) ?? patrocinios.find((banner) => (
+                  banner.modoApertura !== 'vitrina'
+                  && Number(banner.profesionalId) === Number(id)
+                )) ?? null
+              : null}
+            vitrinaAsociada={tipo === 'profesional'
+              ? (vistaActual.bannerOrigen?.modoApertura === 'vitrina'
+                ? vistaActual.bannerOrigen
+                : null) ?? patrocinios.find((banner) => (
+                  banner.modoApertura === 'vitrina'
+                  && Number(banner.profesionalId) === Number(id)
+                )) ?? null
+              : null}
+            onVolver={volver}
+            onResena={agregarResena}
+            usuario={usuario}
+            onIniciarSesion={() => irAPerfil('Iniciá sesión para dejar una reseña.')}
+            onVerPerfil={(banner) => {
+              const profesionalId = Number(banner.profesionalId);
+              if (Number.isFinite(profesionalId)) abrir('profesional', profesionalId, banner);
+            }}
+            onVerVitrina={(banner) => abrir('publicidad', banner.id)}
+          />
         )}
         {planesAbierto && (
           <ModalPlanes planes={planes} onCerrar={() => setPlanesAbierto(false)} />
@@ -1447,9 +1618,12 @@ export default function Home() {
   /* ── Home ── */
   const hayBusqueda = busqueda.trim().length > 0;
   const esServicios = tabDatos === 'servicios';
-  const renderServicio = (item) => (
-    <TarjetaProfesional profesional={conCategoria('servicios', item, seccionesCatalogo)} onAbrir={(p) => abrir('profesional', p.id)} />
-  );
+  const renderServicio = (item) => {
+    const profesional = conCategoria('servicios', item, seccionesCatalogo);
+    return (
+      <TarjetaProfesional profesional={profesional} onAbrir={(p) => abrir('profesional', p.id)} />
+    );
+  };
 
   const TABS_DESLIZABLES = ['servicios', 'clasificados', 'perfil'];
 
@@ -1560,9 +1734,26 @@ export default function Home() {
                        estaProcesando={estaProcesando}
                        onMejorarPremium={() => setPlanesAbierto(true)}
                        onAbrirAdmin={usuario?.esAdmin ? abrirAdmin : undefined} />
+        ) : cargando ? (
+          <EsqueletoInicio
+            esServicios={esServicios}
+            mostrarAnuncio={cargandoBanners || patrociniosVisibles.length > 0}
+          />
         ) : (
           <>
-            <CarruselPatrocinios banners={patrociniosVisibles} onAbrir={(b) => abrir('publicidad', b.id)} />
+            <CarruselPatrocinios
+              banners={patrociniosVisibles}
+              onAbrir={(banner) => {
+                const profesionalId = Number(banner.profesionalId);
+                if (banner.modoApertura === 'vitrina') {
+                  abrir('publicidad', banner.id);
+                } else if (banner.profesionalId != null && Number.isFinite(profesionalId)) {
+                  abrir('profesional', profesionalId, banner);
+                } else {
+                  abrir('publicidad', banner.id);
+                }
+              }}
+            />
             <div className="flex justify-end px-4 pt-1.5">
               <button
                 type="button"
@@ -1573,13 +1764,42 @@ export default function Home() {
               </button>
             </div>
             <Buscador valor={busqueda} onCambio={cambiarBusqueda} placeholder={seccion.placeholder} />
+            {esServicios && (
+              <nav aria-label="Filtros de promociones" className="px-4 pt-3">
+                <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                  <button
+                    type="button"
+                    aria-pressed={soloPromos}
+                    onClick={() => {
+                      setSoloPromos((actual) => !actual);
+                      setVisibles(POR_PAGINA);
+                    }}
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 ${
+                      soloPromos
+                        ? 'border-rose-300 bg-rose-50 text-rose-700'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-rose-200 hover:text-rose-700'
+                    }`}
+                  >
+                    <Tag size={15} aria-hidden />
+                    Promos
+                    <span className={`rounded-full px-1.5 py-0.5 text-xs ${
+                      soloPromos ? 'bg-white/80' : 'bg-slate-100'
+                    }`}>
+                      {cantidadPromos}
+                    </span>
+                  </button>
+                </div>
+              </nav>
+            )}
             <GrillaPopulares populares={seccion.populares} seleccionada={categoriaSel}
                              onSeleccionar={seleccionar} onVerTodas={() => abrir('categorias')} />
 
             <main>
               <div className="flex items-center justify-between gap-2 px-4 pb-2 pt-5">
                 <h2 className="text-base font-semibold text-slate-900" aria-live="polite">
-                  {categoriaSel ? `Mostrando: ${seccion.porSlug[categoriaSel]?.nombre ?? ''}` : seccion.tituloTodos}
+                  {categoriaSel
+                    ? `Mostrando: ${seccion.porSlug[categoriaSel]?.nombre ?? ''}`
+                    : esServicios && soloPromos ? 'Servicios con promoción' : seccion.tituloTodos}
                 </h2>
                 {categoriaSel && (
                   <button type="button" onClick={() => seleccionar(null)}
@@ -1594,34 +1814,30 @@ export default function Home() {
                 </p>
               )}
 
-              {cargando && filtrados.length === 0 ? (
-                <ul aria-label="Cargando publicaciones" className={esServicios
-                  ? 'space-y-2 px-4 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3'
-                  : 'grid grid-cols-2 gap-3 px-4 md:grid-cols-2 md:gap-5 lg:grid-cols-3'}>
-                  {[1, 2, 3, 4].map((n) => (
-                    <li key={n} className={`animate-pulse rounded-2xl border border-gray-200 bg-white p-4 ${esServicios ? 'h-14' : 'h-56'}`}>
-                      <div className="h-4 w-2/3 rounded bg-gray-200" />
-                      {!esServicios && <div className="mt-3 h-3 w-1/2 rounded bg-gray-200" />}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <>
+              <>
                   {esServicios && !categoriaSel ? (
                     <ul className="space-y-6 px-4">
-                      {gruposServiciosVisibles.map((grupo) => (
-                        <li key={grupo.slug}>
-                          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-700">
-                            {grupo.nombre}
-                            <span className="font-medium text-slate-400">· {grupo.items.length}</span>
-                          </h3>
-                          <ul className="space-y-3 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3">
-                            {grupo.itemsVisibles.map((item) => (
-                              <li key={item.id}>{renderServicio(item)}</li>
-                            ))}
-                          </ul>
-                        </li>
-                      ))}
+                      {gruposServiciosVisibles.map((grupo) => {
+                        const Icono = iconoCategoria(grupo.icono, grupo.nombre);
+                        return (
+                          <li key={grupo.slug}>
+                            <h3 className="sticky top-16 z-20 -mx-4 mb-3 flex items-center gap-3 border-b-2 border-rose-200 bg-white/95 px-4 py-2.5 backdrop-blur-md md:mx-0 md:rounded-xl md:border md:border-b-2 md:border-b-rose-300 md:shadow-sm">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
+                                <Icono size={18} aria-hidden />
+                              </span>
+                              <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{grupo.nombre}</span>
+                              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">
+                                {grupo.items.length}
+                              </span>
+                            </h3>
+                            <ul className="space-y-3 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3">
+                              {grupo.itemsVisibles.map((item) => (
+                                <li key={item.id}>{renderServicio(item)}</li>
+                              ))}
+                            </ul>
+                          </li>
+                        );
+                      })}
                       {hayMas && <li ref={centinela} aria-hidden className="h-8" />}
                     </ul>
                   ) : (
@@ -1646,8 +1862,7 @@ export default function Home() {
                         : seccion.vacioCategoria}
                     </p>
                   )}
-                </>
-              )}
+              </>
 
               {esServicios && !hayBusqueda && !categoriaSel && !cargando && profesionales.length < 3 && (
                 <section className="mx-4 mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">

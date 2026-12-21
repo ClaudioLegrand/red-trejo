@@ -48,8 +48,21 @@ public class Banner {
     private Integer clics = 0;
 
     @Column(nullable = false)
+    private Integer posicion = 0;
+
+    @Column(nullable = false)
     private Boolean activo;
 
     @Column(nullable = false)
     private LocalDate vence;
+
+    @Column(name = "modo_apertura", nullable = false, length = 20)
+    private String modoApertura = "perfil";
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "profesional_id",
+            foreignKey = @ForeignKey(name = "fk_banners_profesional")
+    )
+    private Profesional profesional;
 }

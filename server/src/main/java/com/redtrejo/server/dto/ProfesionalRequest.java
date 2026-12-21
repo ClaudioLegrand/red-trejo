@@ -1,9 +1,11 @@
 package com.redtrejo.server.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
+@JsonIgnoreProperties({"promocion", "promoActiva", "promoHasta"})
 public record ProfesionalRequest(
         @NotBlank(message = "La categoría es obligatoria")
         @Size(max = 60)
