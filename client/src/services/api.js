@@ -205,6 +205,8 @@ export const api = {
     request(`/admin/profesionales/${id}/premium`, { method: 'PATCH' }),
   configurarPremium: (id, datos) =>
     request(`/admin/profesionales/${id}/plan`, { method: 'PATCH', body: JSON.stringify(datos) }),
+  actualizarPromocionProfesionalAdmin: (id, datos) =>
+    request(`/admin/profesionales/${id}/promocion`, { method: 'PATCH', body: JSON.stringify(datos) }),
   alternarSuspension: (id) =>
     request(`/admin/usuarios/${id}/suspendido`, { method: 'PATCH' }),
   eliminarResena: (id) =>

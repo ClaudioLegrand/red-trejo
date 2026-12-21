@@ -329,13 +329,13 @@ function CampoAdmin({ id, etiqueta, children }) {
   );
 }
 
-function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
+function FormularioPatrocinio({ inicial, profesionales, onCancelar, onGuardar }) {
   const { descripcion: descripcionInicial, galeria: galeriaInicial } = extraerGaleriaPublicidad(inicial?.descripcion);
   const [v, setV] = useState({
     anunciante: inicial?.anunciante ?? '', titulo: inicial?.titulo ?? '', detalle: inicial?.detalle ?? '',
     etiqueta: inicial?.etiqueta ?? '', sub: inicial?.sub ?? '', whatsapp: inicial?.whatsapp ?? '',
     descripcion: descripcionInicial, condiciones: inicial?.condiciones ?? '', vence: inicial?.vence ?? '',
-    imagen: inicial?.imagen ?? '',
+    imagen: inicial?.imagen ?? '', profesionalId: inicial?.profesionalId != null ? String(inicial.profesionalId) : '',
   });
   const [galeria, setGaleria] = useState(galeriaInicial);
   const [subiendoGaleria, setSubiendoGaleria] = useState(false);
@@ -501,6 +501,7 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
         titulo: v.titulo.trim() || 'Promoción',
         descripcion: guardarDescripcionConGaleria(v.descripcion, galeriaFinal),
         vence: v.vence || vencimientoPredeterminado,
+        profesionalId: v.profesionalId,
         etiqueta: v.etiqueta.trim() || null,
         imagen: imagenFinal || null,
       });
@@ -612,6 +613,19 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
       <CampoAdmin id="pat-anunciante" etiqueta="Comercio (opcional)">
         <input id="pat-anunciante" className={entradaForm} value={v.anunciante} onChange={poner('anunciante')} placeholder="Ej. Ferretería Centro" />
       </CampoAdmin>
+      <CampoAdmin id="pat-profesional" etiqueta="Vincular con un profesional o comercio (opcional)">
+        <select id="pat-profesional" className={entradaForm} value={v.profesionalId} onChange={poner('profesionalId')}>
+          <option value="">Publicidad independiente</option>
+          {profesionales.filter((profesional) => (
+            profesional.activo !== false || String(profesional.id) === v.profesionalId
+          )).map((profesional) => (
+            <option key={profesional.id} value={profesional.id}>
+              {profesional.nombre} · {profesional.categoria || 'Sin categoría'}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-slate-500">Al tocar el banner vinculado, se abrirá la ficha del profesional.</p>
+      </CampoAdmin>
       <CampoAdmin id="pat-titulo" etiqueta="Título (opcional)">
         <input id="pat-titulo" className={entradaForm} value={v.titulo} onChange={poner('titulo')} placeholder="Ej. Todo para tu instalación" />
       </CampoAdmin>
@@ -676,13 +690,14 @@ function FormularioPatrocinio({ inicial, onCancelar, onGuardar }) {
 function SeccionPublicidad({ datos, acciones }) {
   const [editando, setEditando] = useState(null);
   const [gestionando, setGestionando] = useState(null);
-  const { patrocinios, hoy, registros, planes } = datos;
+  const { patrocinios, hoy, registros, planes, profesionales = [] } = datos;
 
   if (editando !== null) {
     const inicial = editando === 'nuevo' ? null : patrocinios.find((b) => b.id === editando) ?? null;
     return (
       <FormularioPatrocinio
         inicial={inicial}
+        profesionales={profesionales}
         onCancelar={() => setEditando(null)}
         onGuardar={(v) => acciones.guardarPatrocinio(v, inicial?.id ?? null)}
       />
@@ -1663,6 +1678,7 @@ function MetricasWhatsApp() {
 function FilaServicio({ p, categoria, usuarios, hoy, planes, registros, acciones }) {
   const [confirmando, setConfirmando] = useState(false);
   const [gestionAbierta, setGestionAbierta] = useState(false);
+  const [promocionAbierta, setPromocionAbierta] = useState(false);
   const activo = p.activo === true;
   const premium = p.plan === 'premium';
   const procesandoPremium = acciones.estaProcesando(`premium-${p.id}`);
@@ -1711,6 +1727,16 @@ function FilaServicio({ p, categoria, usuarios, hoy, planes, registros, acciones
         <div className="flex shrink-0">
           <button
             type="button"
+            onClick={() => setPromocionAbierta((actual) => !actual)}
+            aria-expanded={promocionAbierta}
+            aria-label={`Gestionar promoción de ${p.nombre}`}
+            title="Gestionar promoción"
+            className={`${botonIconoAdmin} ${promocionAbierta ? 'bg-rose-50 text-rose-700' : 'text-slate-600 hover:bg-slate-100'}`}
+          >
+            <Tag size={18} aria-hidden />
+          </button>
+          <button
+            type="button"
             onClick={() => acciones.editar('servicio', p.id)}
             aria-label={`Editar ${p.nombre}`}
             title="Editar"
@@ -1733,6 +1759,15 @@ function FilaServicio({ p, categoria, usuarios, hoy, planes, registros, acciones
       <div className="mt-2">
         <AsociarPublicacion clase="servicio" id={p.id} titulo={p.nombre} usuarios={usuarios} acciones={acciones} />
       </div>
+
+      {promocionAbierta && (
+        <EditorPromocionAdmin
+          key={`${p.id}-${p.promocion ?? ''}-${p.promoActiva}-${p.promoHasta ?? ''}`}
+          profesional={p}
+          acciones={acciones}
+          onCerrar={() => setPromocionAbierta(false)}
+        />
+      )}
 
       {confirmando ? (
         <div role="alert" className="mt-3 flex items-center justify-between gap-2 border-t border-gray-100 pt-3">
@@ -1808,6 +1843,66 @@ function FilaServicio({ p, categoria, usuarios, hoy, planes, registros, acciones
         />
       )}
     </li>
+  );
+}
+
+function EditorPromocionAdmin({ profesional, acciones, onCerrar }) {
+  const [promocion, setPromocion] = useState(profesional.promocion ?? '');
+  const [promoActiva, setPromoActiva] = useState(profesional.promoActiva === true);
+  const [promoHasta, setPromoHasta] = useState(String(profesional.promoHasta ?? '').slice(0, 10));
+  const procesando = acciones.estaProcesando(`promo-profesional-${profesional.id}`);
+
+  const guardar = async () => {
+    const guardado = await acciones.guardarPromocionProfesional(profesional.id, {
+      promocion,
+      promoActiva,
+      promoHasta: promoHasta || null,
+    });
+    if (guardado) onCerrar();
+  };
+
+  return (
+    <section aria-label={`Promoción de ${profesional.nombre}`} className="mt-3 space-y-3 rounded-xl border border-rose-100 bg-rose-50/50 p-3">
+      <div>
+        <h3 className="text-sm font-bold text-slate-900">Promoción</h3>
+        <p className="mt-0.5 text-xs text-slate-600">Solo administración puede editarla. La fecha de vencimiento es inclusiva.</p>
+      </div>
+      <label htmlFor={`promo-texto-${profesional.id}`} className="block text-xs font-semibold text-slate-800">
+        Texto (máximo 250 caracteres)
+      </label>
+      <textarea
+        id={`promo-texto-${profesional.id}`}
+        rows={3}
+        maxLength={250}
+        value={promocion}
+        onChange={(evento) => setPromocion(evento.target.value)}
+        className={`${entradaForm} resize-none`}
+        placeholder="Ej. 15% de descuento esta semana"
+      />
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-xs font-semibold text-slate-800">Mostrar promoción</span>
+        <Interruptor activo={promoActiva} onCambio={setPromoActiva} etiqueta={`Mostrar promoción de ${profesional.nombre}`} />
+      </div>
+      <label htmlFor={`promo-hasta-${profesional.id}`} className="block text-xs font-semibold text-slate-800">
+        Válida hasta (opcional)
+      </label>
+      <input
+        id={`promo-hasta-${profesional.id}`}
+        type="date"
+        value={promoHasta}
+        onChange={(evento) => setPromoHasta(evento.target.value)}
+        className={entradaForm}
+      />
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCerrar} disabled={procesando} className={botonSecundario}>Cancelar</button>
+        <button type="button" onClick={() => void guardar()} disabled={procesando} className={botonPrimario}>
+          <span className="inline-flex items-center gap-2">
+            {procesando && <Spinner />}
+            {procesando ? 'Guardando...' : 'Guardar promoción'}
+          </span>
+        </button>
+      </div>
+    </section>
   );
 }
 

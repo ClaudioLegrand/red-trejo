@@ -17,6 +17,7 @@ import {
   leerCategoriasCache, mensajeGuardado, normalizar, seccionesConCategorias, textoBuscable,
 } from '../utils/catalogo';
 import { separarRubroDelTitulo } from '../utils/textoPublicacion';
+import { promocionVigente } from '../utils/promociones';
 import { useEstadoCarga } from '../hooks/useEstadoCarga';
 import useInstalarPwa from '../hooks/useInstalarPwa';
 import useDatosRedTrejo from '../hooks/useDatosRedTrejo';
@@ -30,10 +31,7 @@ const esProfesionalDestacado = (profesional) => (
   profesional?.verificado === true || profesional?.plan === 'premium'
 );
 
-const PROMO_VISTA_PREVIA = 'Promo de prueba: 15% de descuento esta semana. Consultá disponibilidad por WhatsApp.';
-const tienePromocion = (item, promoPruebaActiva) => (
-  (typeof item.promocion === 'string' && item.promocion.trim().length > 0) || promoPruebaActiva
-);
+const tienePromocion = (item) => promocionVigente(item);
 
 function EsqueletoInicio({ esServicios, mostrarAnuncio }) {
   const tarjetas = [0, 1, 2, 3, 4, 5];
@@ -269,7 +267,6 @@ export default function Home() {
     clasificados: { categoria: null, busqueda: '' },
   });
   const [visibles, setVisibles] = useState(POR_PAGINA);
-  const [vistaPromoPrueba, setVistaPromoPrueba] = useState(false);
   const [soloPromos, setSoloPromos] = useState(false);
   // Estado de la plataforma
   const [volverA, setVolverA] = useState(null);
@@ -589,9 +586,9 @@ export default function Home() {
     window.history.replaceState(window.history.state, '', urlCanonica);
   }, [enOtraVista, vistaActual]);
 
-  const abrir = async (tipo, id) => {
+  const abrir = async (tipo, id, bannerOrigen = null) => {
     scrollGuardado.current = window.scrollY;
-    setVistaActual({ tipo, id });
+    setVistaActual({ tipo, id, bannerOrigen: tipo === 'profesional' ? bannerOrigen : null });
     if (tipo === 'profesional' && id != null) {
       try {
         const detalle = await api.obtenerProfesional(id);
@@ -1036,10 +1033,9 @@ export default function Home() {
       });
   }, [tabDatos, profesionales, clasificados, usuarios]);
 
-  const promoPruebaActiva = tabDatos === 'servicios' && import.meta.env.DEV && vistaPromoPrueba;
   const cantidadPromos = useMemo(
-    () => itemsTab.filter((item) => tienePromocion(item, promoPruebaActiva)).length,
-    [itemsTab, promoPruebaActiva],
+    () => itemsTab.filter(tienePromocion).length,
+    [itemsTab],
   );
 
   const patrociniosVisibles = patrocinios.filter((b) => b.activo !== false && (!b.vence || b.vence >= hoyLocal()));
@@ -1047,7 +1043,7 @@ export default function Home() {
   const filtrados = useMemo(() => {
     const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean);
     const base = itemsTab.filter((it) => {
-      if (tabDatos === 'servicios' && soloPromos && !tienePromocion(it, promoPruebaActiva)) return false;
+      if (tabDatos === 'servicios' && soloPromos && !tienePromocion(it)) return false;
       if (categoriaSel && it.categoriaSlug !== categoriaSel) return false;
       if (palabras.length === 0) return true;
       const texto = textoBuscable(tabDatos, it, seccion);
@@ -1057,7 +1053,7 @@ export default function Home() {
       ? (a, b) => Number(esProfesionalDestacado(b)) - Number(esProfesionalDestacado(a))
         || (b.promedio ?? 0) - (a.promedio ?? 0)
       : (a, b) => String(b.fecha ?? '').localeCompare(String(a.fecha ?? '')));
-  }, [itemsTab, tabDatos, soloPromos, promoPruebaActiva, categoriaSel, busqueda, seccion]);
+  }, [itemsTab, tabDatos, soloPromos, categoriaSel, busqueda, seccion]);
 
   const gruposServicios = useMemo(() => {
     if (tabDatos !== 'servicios' || categoriaSel) return [];
@@ -1310,6 +1306,24 @@ export default function Home() {
     }
   };
 
+  const guardarPromocionProfesionalAdmin = (id, datos) => ejecutar(`promo-profesional-${id}`, async () => {
+    try {
+      const promocionActualizada = await api.actualizarPromocionProfesionalAdmin(id, datos);
+      setProfesionales((lista) => lista.map((profesional) => (
+        profesional.id === id ? { ...profesional, ...promocionActualizada } : profesional
+      )));
+      setServiciosPerfil((lista) => lista.map((profesional) => (
+        profesional.id === id ? { ...profesional, ...promocionActualizada } : profesional
+      )));
+      setToast('Promoción actualizada');
+      void cargarDatosAdmin();
+      return true;
+    } catch (error) {
+      setToast(error?.message || 'No se pudo actualizar la promoción');
+      return false;
+    }
+  });
+
   const guardarFarmacia = async (v) => {
     try {
       const guardada = await api.guardarFarmacia(v);
@@ -1496,6 +1510,7 @@ export default function Home() {
     asignarPublicacion: asignarPublicacionAdmin,
     suspender: alternarSuspension, eliminarResena,
     alternarPatrocinio, guardarPatrocinio,
+    guardarPromocionProfesional: guardarPromocionProfesionalAdmin,
     guardarFarmacia, guardarColectivos, guardarSos,
     guardarPlanes,
     guardarCategoria, reordenarCategorias, eliminarCategoria,
@@ -1554,12 +1569,17 @@ export default function Home() {
         {['profesional', 'clasificado', 'publicidad'].includes(tipo) && (
           <DetalleVista
             tipo={tipo}
-            datos={tipo === 'profesional' && import.meta.env.DEV && vistaPromoPrueba
-              ? { ...datosVista, promocion: PROMO_VISTA_PREVIA }
-              : datosVista}
+            datos={datosVista}
+            bannerOrigen={tipo === 'profesional'
+              ? vistaActual.bannerOrigen ?? patrocinios.find((banner) => (
+                  Number(banner.profesionalId) === Number(id)
+                )) ?? null
+              : null}
             onVolver={volver}
             onResena={agregarResena}
-                        usuario={usuario} onIniciarSesion={() => irAPerfil('Iniciá sesión para dejar una reseña.')} />
+            usuario={usuario}
+            onIniciarSesion={() => irAPerfil('Iniciá sesión para dejar una reseña.')}
+          />
         )}
         {planesAbierto && (
           <ModalPlanes planes={planes} onCerrar={() => setPlanesAbierto(false)} />
@@ -1573,11 +1593,8 @@ export default function Home() {
   const esServicios = tabDatos === 'servicios';
   const renderServicio = (item) => {
     const profesional = conCategoria('servicios', item, seccionesCatalogo);
-    const profesionalVista = import.meta.env.DEV && vistaPromoPrueba
-      ? { ...profesional, promocion: PROMO_VISTA_PREVIA }
-      : profesional;
     return (
-      <TarjetaProfesional profesional={profesionalVista} onAbrir={(p) => abrir('profesional', p.id)} />
+      <TarjetaProfesional profesional={profesional} onAbrir={(p) => abrir('profesional', p.id)} />
     );
   };
 
@@ -1697,7 +1714,17 @@ export default function Home() {
           />
         ) : (
           <>
-            <CarruselPatrocinios banners={patrociniosVisibles} onAbrir={(b) => abrir('publicidad', b.id)} />
+            <CarruselPatrocinios
+              banners={patrociniosVisibles}
+              onAbrir={(banner) => {
+                const profesionalId = Number(banner.profesionalId);
+                if (banner.profesionalId != null && Number.isFinite(profesionalId)) {
+                  abrir('profesional', profesionalId, banner);
+                } else {
+                  abrir('publicidad', banner.id);
+                }
+              }}
+            />
             <div className="flex justify-end px-4 pt-1.5">
               <button
                 type="button"
@@ -1707,22 +1734,6 @@ export default function Home() {
                 Anunciá tu comercio · <span className="font-semibold text-slate-700 hover:text-rose-600">Ver planes</span>
               </button>
             </div>
-            {import.meta.env.DEV && esServicios && (
-              <div className="flex justify-end px-4 pt-2">
-                <button
-                  type="button"
-                  aria-pressed={vistaPromoPrueba}
-                  onClick={() => setVistaPromoPrueba((activa) => !activa)}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600 ${
-                    vistaPromoPrueba
-                      ? 'border-rose-200 bg-rose-50 text-rose-700'
-                      : 'border-slate-200 bg-white text-slate-600 hover:border-rose-200 hover:text-rose-700'
-                  }`}
-                >
-                  {vistaPromoPrueba ? 'Ocultar promo de prueba' : 'Probar promo'}
-                </button>
-              </div>
-            )}
             <Buscador valor={busqueda} onCambio={cambiarBusqueda} placeholder={seccion.placeholder} />
             {esServicios && (
               <nav aria-label="Filtros de promociones" className="px-4 pt-3">

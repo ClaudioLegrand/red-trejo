@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BadgeCheck, BriefcaseBusiness, ChevronRight, Images, MessageCircle, Star, Tag } from 'lucide-react';
 import { registrarEventoMetrica } from '../../services/metricas';
+import { promocionVigente } from '../../utils/promociones';
 import { linkWhatsApp } from '../../utils/formatos';
 import { SECCIONES } from '../../utils/catalogo';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
@@ -87,7 +88,7 @@ function EtiquetaPromocion({ visible }) {
 
 function TarjetaGratis({ profesional, onAbrir }) {
   const { nombre = 'Sin nombre', categoria = '', urgencias24, promedio = 0, totalVotos = 0 } = profesional;
-  const promocion = typeof profesional.promocion === 'string' ? profesional.promocion.trim() : '';
+  const promocion = promocionVigente(profesional);
   const textoTitulo = separarRubroDelTitulo(nombre);
   const nombreVisible = textoTitulo.titulo || nombre;
   const categoriaVisible = textoTitulo.rubro || categoria;
@@ -142,7 +143,7 @@ function TarjetaPremium({ profesional, onAbrir }) {
   const categoriaVisible = textoTitulo.rubro || categoria;
   const categoriaPersonalizada = Boolean(textoTitulo.rubro) || !SECCIONES.servicios.porSlug[profesional.categoriaSlug];
   const fotos = fotosDe(profesional);
-  const promocion = typeof profesional.promocion === 'string' ? profesional.promocion.trim() : '';
+  const promocion = promocionVigente(profesional);
   const miniatura = fotos[0] || profesional.imagen;
   const cantTrabajos = Math.max(0, fotos.length - 1);
   const linkWa = linkWhatsApp(whatsapp || telefono, mensajeWa(nombreVisible));

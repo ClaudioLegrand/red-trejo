@@ -6,6 +6,7 @@ import {
 import { registrarEventoMetrica } from '../../services/metricas';
 import { linkWhatsApp } from '../../utils/formatos';
 import { extraerGaleriaPublicidad } from '../../utils/galeriaPublicidad';
+import { promocionVigente } from '../../utils/promociones';
 import { separarRubroDelTitulo } from '../../utils/textoPublicacion';
 import { fondoProfesionalPorId, inicialesProfesional } from '../../utils/visualProfesional';
 import DetalleClasificado from '../clasificados/DetalleClasificado';
@@ -76,6 +77,27 @@ function CalificacionCompacta({ promedio, total }) {
       <Star size={15} aria-hidden className="fill-amber-400 text-amber-400" />
       {texto}
     </span>
+  );
+}
+
+function FranjaBannerVinculado({ banner, onVerDetalles }) {
+  const titulo = banner.titulo || banner.anunciante || 'Promoción vinculada';
+  return (
+    <section aria-label="Publicidad vinculada">
+      <button
+        type="button"
+        onClick={onVerDetalles}
+        className="group flex w-full min-w-0 items-center gap-2 rounded-xl border border-rose-200/80 bg-rose-50/50 px-3 py-2 text-left transition-colors hover:border-rose-300 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+      >
+        <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200/80">
+          Publicidad
+        </span>
+        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{titulo}</span>
+        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-rose-200/80 bg-white px-2 py-1 text-[11px] font-bold text-rose-700 transition-colors group-hover:bg-rose-100">
+          Ver condiciones <ChevronRight size={13} aria-hidden />
+        </span>
+      </button>
+    </section>
   );
 }
 
@@ -875,12 +897,13 @@ function BloqueRedesSociales({ instagram, facebook, compacto = false }) {
   );
 }
 
-export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario, onIniciarSesion }) {
+export default function DetalleVista({ tipo, datos, bannerOrigen = null, onVolver, onResena, usuario, onIniciarSesion }) {
   const [telefonoCopiado, setTelefonoCopiado] = useState(false);
   const [errorCopiar, setErrorCopiar] = useState(false);
   const [avisoCompartir, setAvisoCompartir] = useState('');
   const [portadaFallida, setPortadaFallida] = useState(false);
   const [indiceLightbox, setIndiceLightbox] = useState(null);
+  const [bannerDetallesAbiertos, setBannerDetallesAbiertos] = useState(false);
   const temporizadorCopiado = useRef(null);
   const temporizadorCompartir = useRef(null);
 
@@ -888,6 +911,15 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
     window.clearTimeout(temporizadorCopiado.current);
     window.clearTimeout(temporizadorCompartir.current);
   }, []);
+
+  useEffect(() => {
+    if (!bannerDetallesAbiertos) return undefined;
+    const cerrarConEscape = (evento) => {
+      if (evento.key === 'Escape') setBannerDetallesAbiertos(false);
+    };
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
+  }, [bannerDetallesAbiertos]);
 
   if (!datos || typeof datos !== 'object') return null;
   if (tipo === 'clasificado') {
@@ -910,7 +942,10 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
   const trabajos = imagenes.slice(1);
   const promedio = Number(datos.promedio) || 0;
   const totalVotos = Number(datos.totalVotos) || 0;
-  const promocion = typeof datos.promocion === 'string' ? datos.promocion.trim() : '';
+  const promocion = promocionVigente(datos) ? datos.promocion.trim() : '';
+  const descripcionBanner = bannerOrigen
+    ? extraerGaleriaPublicidad(bannerOrigen.descripcion).descripcion
+    : '';
 
   const linkWa = esDestacado
     ? linkWhatsApp(datos.whatsapp || datos.telefono, `Hola ${nombre}, te encontré en Red Trejo y quería consultarte.`)
@@ -1085,6 +1120,13 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
                 <CalificacionCompacta promedio={promedio} total={totalVotos} />
               </div>
 
+              {bannerOrigen && (
+                <FranjaBannerVinculado
+                  banner={bannerOrigen}
+                  onVerDetalles={() => setBannerDetallesAbiertos(true)}
+                />
+              )}
+
               {linkWa && (
                 <a
                   href={linkWa}
@@ -1187,6 +1229,13 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
             />
 
             <div className="space-y-5 p-4 pb-8">
+              {bannerOrigen && (
+                <FranjaBannerVinculado
+                  banner={bannerOrigen}
+                  onVerDetalles={() => setBannerDetallesAbiertos(true)}
+                />
+              )}
+
               <BloquePromocion texto={promocion} />
 
               {datos.descripcion && (
@@ -1284,6 +1333,84 @@ export default function DetalleVista({ tipo, datos, onVolver, onResena, usuario,
             )}
           </div>
         </footer>
+      )}
+
+      {bannerDetallesAbiertos && bannerOrigen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="banner-vinculado-titulo"
+          onClick={() => setBannerDetallesAbiertos(false)}
+          className="fixed inset-0 z-[110] flex items-end justify-center bg-slate-950/45 sm:items-center sm:p-4"
+        >
+          <section
+            onClick={(evento) => evento.stopPropagation()}
+            className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:max-w-lg sm:rounded-3xl"
+          >
+            <header className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-rose-600">Promoción vinculada</p>
+                <h2 id="banner-vinculado-titulo" className="mt-1 text-lg font-extrabold text-slate-950">
+                  {bannerOrigen.titulo || bannerOrigen.anunciante || 'Detalles de la promoción'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Cerrar detalles de la promoción"
+                onClick={() => setBannerDetallesAbiertos(false)}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-700 transition hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
+              >
+                <X size={18} aria-hidden />
+              </button>
+            </header>
+
+            {bannerOrigen.imagen && (
+              <img
+                src={bannerOrigen.imagen}
+                alt=""
+                className="mt-4 max-h-40 w-full rounded-xl object-cover"
+              />
+            )}
+            {bannerOrigen.anunciante && (
+              <p className="mt-3 text-xs font-semibold text-slate-500">{bannerOrigen.anunciante}</p>
+            )}
+            {bannerOrigen.etiqueta && (
+              <p className="mt-3 inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                <Tag size={13} aria-hidden /> {bannerOrigen.etiqueta} {bannerOrigen.sub}
+              </p>
+            )}
+            {bannerOrigen.detalle && (
+              <section className="mt-4 rounded-xl bg-slate-50 p-3.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">Resumen</h3>
+                <p className="mt-1 text-sm leading-relaxed text-slate-700">{bannerOrigen.detalle}</p>
+              </section>
+            )}
+            {descripcionBanner && (
+              <section className="mt-3 rounded-xl bg-slate-50 p-3.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">Descripción</h3>
+                <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-slate-700">{descripcionBanner}</p>
+              </section>
+            )}
+            {(bannerOrigen.condiciones || bannerOrigen.vence) && (
+              <section className="mt-3 rounded-xl border border-slate-200 p-3.5">
+                <h3 className="text-xs font-bold uppercase tracking-wide text-slate-400">Condiciones</h3>
+                {bannerOrigen.condiciones && <p className="mt-1 text-sm leading-relaxed text-slate-700">{bannerOrigen.condiciones}</p>}
+                {bannerOrigen.vence && (
+                  <p className="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2 text-xs font-medium text-slate-600">
+                    <CalendarDays size={14} aria-hidden /> Válido hasta el {fechaCorta(bannerOrigen.vence)}
+                  </p>
+                )}
+              </section>
+            )}
+            <button
+              type="button"
+              onClick={() => setBannerDetallesAbiertos(false)}
+              className="mt-4 w-full rounded-xl bg-slate-900 py-3 text-sm font-bold text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            >
+              Cerrar
+            </button>
+          </section>
+        </div>
       )}
 
       {indiceLightbox !== null && imagenes.length > 0 && (

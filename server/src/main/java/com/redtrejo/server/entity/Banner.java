@@ -52,4 +52,11 @@ public class Banner {
 
     @Column(nullable = false)
     private LocalDate vence;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(
+            name = "profesional_id",
+            foreignKey = @ForeignKey(name = "fk_banners_profesional")
+    )
+    private Profesional profesional;
 }

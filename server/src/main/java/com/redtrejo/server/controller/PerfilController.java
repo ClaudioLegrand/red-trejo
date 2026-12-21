@@ -83,7 +83,10 @@ public class PerfilController {
                         profesional.getUsuario().getEmail() != null
                                 && profesional.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                         fotosProfesionales.getOrDefault(profesional.getId(), List.of()),
-                        List.of()
+                        List.of(),
+                        profesional.getPromocion(),
+                        Boolean.TRUE.equals(profesional.getPromoActiva()),
+                        profesional.getPromoHasta()
                 ))
                 .toList();
 
