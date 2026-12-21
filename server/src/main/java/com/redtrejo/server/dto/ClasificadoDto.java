@@ -4,6 +4,7 @@ import java.util.List;
 
 public record ClasificadoDto(
         Integer id,
+        String codigoPublico,
         String categoriaSlug,
         String categoria,
         String titulo,

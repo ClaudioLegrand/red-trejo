@@ -115,7 +115,7 @@ public class CategoriaService {
                 .map(tipo -> tipo.equals(tipoAnterior) ? actual
                         : categoriaRepository.findByTipoAndSlug(tipo, slugAnterior).orElse(null))
                 .filter(categoria -> categoria != null)
-                .collect(Collectors.toMap(Categoria::getTipo, Function.identity()));
+                .collect(Collectors.toMap(categoria -> categoria.getTipo(), Function.identity()));
 
         for (String tipo : tiposDeseados) {
             Categoria colision = categoriaRepository.findByTipoAndSlug(tipo, nuevoSlug).orElse(null);
@@ -174,7 +174,7 @@ public class CategoriaService {
 
         List<Categoria> existentes = categoriaRepository.findAllByTipoOrderByOrdenAsc(tipo);
         Map<Integer, Categoria> porId = existentes.stream()
-                .collect(Collectors.toMap(Categoria::getId, Function.identity()));
+                .collect(Collectors.toMap(categoria -> categoria.getId(), Function.identity()));
         if (ids.size() != existentes.size() || !porId.keySet().equals(new HashSet<>(ids))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La lista debe incluir todas las categorías del contexto.");
         }
@@ -505,9 +505,10 @@ public class CategoriaService {
                 .collect(Collectors.toCollection(ArrayList::new));
         lista.add(categoria);
         List<Categoria> generales = lista.stream().filter(this::esCategoriaGeneral)
-                .sorted(Comparator.comparing(Categoria::getOrden)).toList();
+                .sorted(Comparator.comparing(item -> item.getOrden())).toList();
         List<Categoria> normales = lista.stream().filter(item -> !esCategoriaGeneral(item))
-                .sorted(Comparator.comparing(Categoria::getOrden)).collect(Collectors.toCollection(ArrayList::new));
+                .sorted(Comparator.comparing(item -> item.getOrden()))
+                .collect(Collectors.toCollection(ArrayList::new));
 
         if (esCategoriaGeneral(categoria)) {
             generales = new ArrayList<>(generales);
@@ -545,11 +546,12 @@ public class CategoriaService {
 
     private List<Categoria> ordenarGeneralesUltimo(List<Categoria> categorias) {
         return categorias.stream()
-                .sorted(Comparator.comparing(Categoria::getTipo)
+                .sorted(Comparator.comparing((Categoria categoria) -> categoria.getTipo())
                         .thenComparingInt(categoria -> esCategoriaGeneral(categoria) ? 1 : 0)
                         .thenComparingInt(categoria -> esCategoriaVarios(categoria) ? 1 : 0)
-                        .thenComparing(Categoria::getOrden, Comparator.nullsLast(Integer::compareTo))
-                        .thenComparing(Categoria::getId))
+                        .thenComparing(categoria -> categoria.getOrden(),
+                                Comparator.nullsLast((a, b) -> Integer.compare(a, b)))
+                        .thenComparing(categoria -> categoria.getId()))
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
@@ -638,12 +640,14 @@ public class CategoriaService {
     }
 
     private String quitarSubrubro(String titulo) {
-        Matcher matcher = MARCADOR_SUBRUBRO.matcher(titulo == null ? "" : titulo);
+        if (titulo == null) return null;
+        Matcher matcher = MARCADOR_SUBRUBRO.matcher(titulo);
         return matcher.find() ? titulo.substring(0, matcher.start()).stripTrailing() : titulo;
     }
 
     private String reemplazarSubrubro(String titulo, String nombreNuevo) {
-        Matcher matcher = MARCADOR_SUBRUBRO.matcher(titulo == null ? "" : titulo);
+        if (titulo == null) return null;
+        Matcher matcher = MARCADOR_SUBRUBRO.matcher(titulo);
         if (!matcher.find()) return titulo;
         String base = titulo.substring(0, matcher.start()).stripTrailing();
         String actualizado = base + " [Rubro: " + nombreNuevo + "]";
@@ -695,7 +699,7 @@ public class CategoriaService {
         if (nombre == null || nombre.isBlank()) return;
         String clave = normalizar(nombre);
         nombres.putIfAbsent(clave, nombre);
-        cantidades.merge(clave, 1L, Long::sum);
+        cantidades.merge(clave, 1L, (a, b) -> Long.sum(a, b));
     }
 
     private CategoriaContenidoDto contenidoServicio(Profesional servicio) {

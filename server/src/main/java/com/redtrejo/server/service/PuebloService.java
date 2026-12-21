@@ -3,7 +3,6 @@ package com.redtrejo.server.service;
 import com.redtrejo.server.dto.PuebloResponse;
 import com.redtrejo.server.entity.Colectivo;
 import com.redtrejo.server.entity.Farmacia;
-import com.redtrejo.server.entity.TurnoFarmacia;
 import com.redtrejo.server.repository.ColectivoRepository;
 import com.redtrejo.server.repository.EmergenciaRepository;
 import com.redtrejo.server.repository.TurnoFarmaciaRepository;
@@ -39,7 +38,7 @@ public class PuebloService {
         // Busca el turno de hoy; si todavía no se cargó el de hoy, usa el último cargado
         Farmacia farmaciaHoy = turnoFarmaciaRepository.findById(LocalDate.now())
                 .or(turnoFarmaciaRepository::findTopByOrderByFechaDesc)
-                .map(TurnoFarmacia::getFarmacia)
+                .map(turno -> turno.getFarmacia())
                 .orElse(null);
 
         List<Colectivo> todos = colectivoRepository.findAllByOrderByHoraAsc();

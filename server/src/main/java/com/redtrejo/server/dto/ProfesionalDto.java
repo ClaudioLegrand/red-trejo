@@ -7,6 +7,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ProfesionalDto(
         Integer id,
+        String codigoPublico,
         String categoriaSlug,
         String categoria,
         String nombre,
@@ -31,6 +32,7 @@ public record ProfesionalDto(
 ) {
     public ProfesionalDto(
             Integer id,
+            String codigoPublico,
             String categoriaSlug,
             String categoria,
             String nombre,
@@ -53,7 +55,7 @@ public record ProfesionalDto(
             List<ResenaDto> comentarios
     ) {
         this(
-                id, categoriaSlug, categoria, nombre, telefono, whatsapp, descripcion,
+                id, codigoPublico, categoriaSlug, categoria, nombre, telefono, whatsapp, descripcion,
                 direccion, horarios, disponibilidad, urgencias24, plan, verificado,
                 null, promedio, totalVotos, activo, propietario, propietarioId,
                 cuentaGestionada, fotos, comentarios

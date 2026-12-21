@@ -8,7 +8,6 @@ import com.redtrejo.server.dto.CategoriaReordenRequest;
 import com.redtrejo.server.dto.CategoriaRequest;
 import com.redtrejo.server.dto.SubcategoriaConvertirRequest;
 import com.redtrejo.server.dto.SubcategoriaRenombrarRequest;
-import com.redtrejo.server.entity.Usuario;
 import com.redtrejo.server.repository.UsuarioRepository;
 import com.redtrejo.server.service.CategoriaService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -182,7 +181,7 @@ public class AdminCategoriaController {
     private void validarAdmin(HttpServletRequest request) {
         Object usuarioId = request.getAttribute("usuarioId");
         boolean esAdmin = usuarioId instanceof Integer id && usuarioRepository.findById(id)
-                .map(Usuario::getEsAdmin)
+                .map(usuario -> usuario.getEsAdmin())
                 .orElse(false);
         if (!esAdmin) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Requiere permisos de administrador.");

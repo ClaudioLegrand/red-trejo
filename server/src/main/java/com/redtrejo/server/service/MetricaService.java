@@ -2,9 +2,7 @@ package com.redtrejo.server.service;
 
 import com.redtrejo.server.dto.EventoMetricaRequest;
 import com.redtrejo.server.entity.Banner;
-import com.redtrejo.server.entity.Clasificado;
 import com.redtrejo.server.entity.EventoMetrica;
-import com.redtrejo.server.entity.Profesional;
 import com.redtrejo.server.repository.BannerRepository;
 import com.redtrejo.server.repository.ClasificadoRepository;
 import com.redtrejo.server.repository.EventoMetricaRepository;
@@ -126,9 +124,15 @@ public class MetricaService {
         String nombre = switch (origen) {
             case "tarjeta_profesional", "detalle_profesional", "perfil_renovacion",
                     "perfil_destacar", "formulario_renovacion" ->
-                    profesionalRepository.findById(id).map(Profesional::getNombre).orElse(null);
+                    profesionalRepository.findById(id).map(profesional -> {
+                        if (profesional == null) throw new NullPointerException();
+                        return profesional.getNombre();
+                    }).orElse(null);
             case "detalle_clasificado" ->
-                    clasificadoRepository.findById(id).map(Clasificado::getTitulo).orElse(null);
+                    clasificadoRepository.findById(id).map(clasificado -> {
+                        if (clasificado == null) throw new NullPointerException();
+                        return clasificado.getTitulo();
+                    }).orElse(null);
             case "detalle_publicidad" ->
                     bannerRepository.findById(id).map(this::nombreBanner).orElse(null);
             default -> null;

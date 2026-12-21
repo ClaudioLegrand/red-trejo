@@ -8,7 +8,9 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "clasificados")
+@Table(name = "clasificados", indexes = {
+        @Index(name = "uk_clasificados_codigo_publico", columnList = "codigo_publico", unique = true)
+})
 @Getter @Setter
 @NoArgsConstructor 
 public class Clasificado {
@@ -16,6 +18,9 @@ public class Clasificado {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
+
+    @Column(name = "codigo_publico", nullable = false, length = 120)
+    private String codigoPublico;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)

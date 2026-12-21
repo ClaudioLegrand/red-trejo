@@ -6,6 +6,7 @@ import com.redtrejo.server.dto.ResenaRequest;
 import com.redtrejo.server.event.RecursoActualizadoEvent;
 import com.redtrejo.server.entity.*;
 import com.redtrejo.server.repository.*;
+import com.redtrejo.server.util.CodigoPublico;
 import jakarta.persistence.EntityManager;
 
 import org.springframework.cache.annotation.CacheEvict;
@@ -59,20 +60,35 @@ public class ProfesionalService {
                 .stream()
                 .collect(Collectors.groupingBy(
                         f -> f.getProfesional().getId(),
-                        Collectors.mapping(ProfesionalFoto::getUrl, Collectors.toList())
+                        Collectors.mapping(foto -> foto.getUrl(), Collectors.toList())
                 ));
 
         return lista.stream()
-                .map(p -> mapearDto(p, fotosPorProf.getOrDefault(p.getId(), List.of()), null))
+                .map(p -> mapearDto(p, fotosPorProf.getOrDefault(p.getId(), List.of()), null, false))
                 .toList();
     }
 
     public ProfesionalDto obtenerPorId(Integer id) {
-        Profesional p = profesionalRepository.findByIdConRelaciones(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+        return obtenerPorIdentificador(String.valueOf(id));
+    }
+
+    public ProfesionalDto obtenerPorIdentificador(String identificador) {
+        Optional<Profesional> resultado = Optional.empty();
+        if (identificador != null && identificador.matches("\\d+")) {
+            try {
+                resultado = profesionalRepository.findByIdConRelaciones(Integer.valueOf(identificador));
+            } catch (NumberFormatException ignored) {
+                // A numeric identifier outside the integer range cannot match a legacy ID.
+            }
+        } else if (identificador != null && !identificador.isBlank()) {
+            resultado = profesionalRepository.findByCodigoPublicoConRelaciones(identificador);
+        }
+        Profesional p = resultado.orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profesional no encontrado"));
+        Integer id = p.getId();
 
         List<String> fotos = fotoRepository.findByProfesionalIdOrderByPosicionAsc(id)
-                .stream().map(ProfesionalFoto::getUrl).toList();
+                .stream().map(foto -> foto.getUrl()).toList();
 
         List<ProfesionalDto.ResenaDto> comentarios = calificacionRepository
                 .findByProfesionalIdAndEstadoOrderByCreadoEnDesc(id, "aprobada")
@@ -86,7 +102,7 @@ public class ProfesionalService {
                 ))
                 .toList();
 
-        return mapearDto(p, fotos, comentarios);
+        return mapearDto(p, fotos, comentarios, false);
     }
 
     @Transactional
@@ -101,6 +117,8 @@ public class ProfesionalService {
         p.setUsuario(usuario);
         p.setCategoria(cat);
         aplicarDatos(p, req);
+        p.setCodigoPublico(CodigoPublico.generar(
+                p.getNombre(), profesionalRepository::existsByCodigoPublico));
 
         Profesional guardado = profesionalRepository.saveAndFlush(p);
         entityManager.refresh(guardado);
@@ -109,7 +127,7 @@ public class ProfesionalService {
              || Boolean.TRUE.equals(guardado.getVerificado())) ? 6 : 1;
         List<String> fotos = guardarFotos(guardado, req.fotos(), maxFotos);
         publicarCambio();
-        return mapearDto(guardado, fotos, null);
+        return mapearDto(guardado, fotos, null, true);
     }
 
     @Transactional
@@ -127,6 +145,10 @@ public class ProfesionalService {
 
         p.setCategoria(cat);
         aplicarDatos(p, req);
+        if (p.getCodigoPublico() == null || p.getCodigoPublico().isBlank()) {
+            p.setCodigoPublico(CodigoPublico.generar(
+                    p.getNombre(), profesionalRepository::existsByCodigoPublico));
+        }
 
         Profesional guardado = profesionalRepository.save(p);
         int maxFotos = (Boolean.TRUE.equals(actual.getEsAdmin())
@@ -134,7 +156,7 @@ public class ProfesionalService {
              || Boolean.TRUE.equals(guardado.getVerificado())) ? 6 : 1;
         List<String> fotos = guardarFotos(guardado, req.fotos(), maxFotos);
         publicarCambio();
-        return mapearDto(guardado, fotos, null);
+        return mapearDto(guardado, fotos, null, true);
     }
 
     @Transactional
@@ -240,9 +262,15 @@ public class ProfesionalService {
         }
     }
 
-    private ProfesionalDto mapearDto(Profesional p, List<String> fotos, List<ProfesionalDto.ResenaDto> comentarios) {
+    private ProfesionalDto mapearDto(
+            Profesional p,
+            List<String> fotos,
+            List<ProfesionalDto.ResenaDto> comentarios,
+            boolean incluirPropietarioId
+    ) {
         return new ProfesionalDto(
                 p.getId(),
+                p.getCodigoPublico(),
                 p.getCategoria().getSlug(),
                 p.getCategoria().getNombre(),
                 p.getNombre(),
@@ -260,7 +288,7 @@ public class ProfesionalService {
                 p.getTotalCalificaciones() != null ? p.getTotalCalificaciones() : 0,
                 Boolean.TRUE.equals(p.getActivo()),
                 p.getUsuario() != null ? p.getUsuario().getNombre() : null,
-                p.getUsuario() != null ? p.getUsuario().getId() : null,
+                incluirPropietarioId && p.getUsuario() != null ? p.getUsuario().getId() : null,
                 p.getUsuario() != null && p.getUsuario().getEmail() != null
                         && p.getUsuario().getEmail().toLowerCase(java.util.Locale.ROOT).endsWith("@redtrejo.local"),
                 fotos,
@@ -271,13 +299,13 @@ public class ProfesionalService {
     private List<String> guardarFotos(Profesional p, List<String> urls, int maxFotos) {
         if (urls == null) {
             return fotoRepository.findByProfesionalIdOrderByPosicionAsc(p.getId())
-                    .stream().map(ProfesionalFoto::getUrl).toList();
+                    .stream().map(foto -> foto.getUrl()).toList();
         }
         fotoRepository.deleteByProfesionalId(p.getId());
         fotoRepository.flush();
         List<String> limpias = urls.stream()
                 .filter(u -> u != null && !u.isBlank())
-                .map(String::trim)
+                .map(url -> url.trim())
                 .filter(u -> u.startsWith("https://"))
                 .limit(Math.max(1, maxFotos))
                 .toList();

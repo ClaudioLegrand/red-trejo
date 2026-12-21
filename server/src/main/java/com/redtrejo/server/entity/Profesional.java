@@ -10,7 +10,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "profesionales")
+@Table(name = "profesionales", indexes = {
+        @Index(name = "uk_profesionales_codigo_publico", columnList = "codigo_publico", unique = true)
+})
 @Getter @Setter
 @NoArgsConstructor
 public class Profesional {
@@ -18,6 +20,9 @@ public class Profesional {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
+
+    @Column(name = "codigo_publico", nullable = false, length = 120)
+    private String codigoPublico;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "usuario_id")

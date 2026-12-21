@@ -95,7 +95,10 @@ public class AdminService {
 
         Map<Integer, List<String>> fotosProf = profesionalFotoRepository.findAllByOrderByPosicionAsc().stream()
                 .collect(Collectors.groupingBy(f -> f.getProfesional().getId(),
-                        Collectors.mapping(ProfesionalFoto::getUrl, Collectors.toList())));
+                        Collectors.mapping(foto -> {
+                            if (foto == null) throw new NullPointerException();
+                            return foto.getUrl();
+                        }, Collectors.toList())));
 
         Map<Integer, List<ProfesionalDto.ResenaDto>> resenasPorProf = calificacionRepository.findAllByOrderByCreadoEnDesc().stream()
                 .collect(Collectors.groupingBy(c -> c.getProfesional().getId(),
@@ -106,7 +109,7 @@ public class AdminService {
 
         List<ProfesionalDto> profesionales = profesionalRepository.findAllConRelaciones().stream()
                 .map(p -> new ProfesionalDto(
-                        p.getId(), p.getCategoria().getSlug(), p.getCategoria().getNombre(),
+                        p.getId(), p.getCodigoPublico(), p.getCategoria().getSlug(), p.getCategoria().getNombre(),
                         p.getNombre(), p.getTelefono(), p.getWhatsapp(), p.getDescripcion(),
                         p.getDireccion(), p.getHorarios(), p.getDisponibilidad(),
                         Boolean.TRUE.equals(p.getUrgencias24()), p.getPlan(),
@@ -124,7 +127,10 @@ public class AdminService {
 
         Map<Integer, List<String>> fotosClas = clasificadoFotoRepository.findAllByOrderByPosicionAsc().stream()
                 .collect(Collectors.groupingBy(f -> f.getClasificado().getId(),
-                        Collectors.mapping(ClasificadoFoto::getUrl, Collectors.toList())));
+                        Collectors.mapping(foto -> {
+                            if (foto == null) throw new NullPointerException();
+                            return foto.getUrl();
+                        }, Collectors.toList())));
 
         Map<Integer, List<ClasificadoVarianteDto>> variantesClas = clasificadoVarianteRepository.findAllByOrderByOrdenAsc().stream()
                 .collect(Collectors.groupingBy(v -> v.getClasificado().getId(),
@@ -137,7 +143,7 @@ public class AdminService {
                 .map(c -> {
                     List<String> fotos = fotosClas.getOrDefault(c.getId(), List.of());
                     return new ClasificadoDto(
-                            c.getId(), c.getCategoria().getSlug(), c.getCategoria().getNombre(),
+                            c.getId(), c.getCodigoPublico(), c.getCategoria().getSlug(), c.getCategoria().getNombre(),
                             c.getTitulo(), c.getPrecio(), c.getEstado(), c.getBarrio(),
                             c.getDescripcion(), c.getWhatsapp(), Boolean.TRUE.equals(c.getActivo()),
                             c.getCreadoEn() != null ? c.getCreadoEn().format(FECHA_FMT) : null,
@@ -161,10 +167,16 @@ public class AdminService {
         Map<String, Object> resp = new LinkedHashMap<>();
         Map<Integer, List<ProfesionalDto>> serviciosPorUsuario = profesionales.stream()
                 .filter(p -> p.propietarioId() != null)
-                .collect(Collectors.groupingBy(ProfesionalDto::propietarioId));
+                .collect(Collectors.groupingBy(profesional -> {
+                    if (profesional == null) throw new NullPointerException();
+                    return profesional.propietarioId();
+                }));
         Map<Integer, List<ClasificadoDto>> productosPorUsuario = clasificados.stream()
                 .filter(c -> c.vendedorId() != null)
-                .collect(Collectors.groupingBy(ClasificadoDto::vendedorId));
+                .collect(Collectors.groupingBy(clasificado -> {
+                    if (clasificado == null) throw new NullPointerException();
+                    return clasificado.vendedorId();
+                }));
         usuarios.forEach(usuario -> {
             Integer usuarioId = (Integer) usuario.get("id");
             usuario.put("servicios", serviciosPorUsuario.getOrDefault(usuarioId, List.of()));

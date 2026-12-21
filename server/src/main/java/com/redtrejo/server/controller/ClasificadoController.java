@@ -25,6 +25,11 @@ public class ClasificadoController {
         return clasificadoService.listarActivos();
     }
 
+    @GetMapping("/{identificador}")
+    public ClasificadoDto obtenerPorIdentificador(@PathVariable String identificador) {
+        return clasificadoService.obtenerPorIdentificador(identificador);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ClasificadoDto crear(

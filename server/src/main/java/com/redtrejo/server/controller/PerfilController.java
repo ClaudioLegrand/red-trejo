@@ -4,9 +4,7 @@ import com.redtrejo.server.dto.ClasificadoDto;
 import com.redtrejo.server.dto.ClasificadoVarianteDto;
 import com.redtrejo.server.dto.ProfesionalDto;
 import com.redtrejo.server.entity.Clasificado;
-import com.redtrejo.server.entity.ClasificadoFoto;
 import com.redtrejo.server.entity.Profesional;
-import com.redtrejo.server.entity.ProfesionalFoto;
 import com.redtrejo.server.repository.ClasificadoFotoRepository;
 import com.redtrejo.server.repository.ClasificadoRepository;
 import com.redtrejo.server.repository.ClasificadoVarianteRepository;
@@ -57,11 +55,12 @@ public class PerfilController {
                 .stream()
                 .collect(Collectors.groupingBy(
                         foto -> foto.getProfesional().getId(),
-                        Collectors.mapping(ProfesionalFoto::getUrl, Collectors.toList())
+                        Collectors.mapping(foto -> foto.getUrl(), Collectors.toList())
                 ));
         List<ProfesionalDto> servicios = profesionales.stream()
                 .map(profesional -> new ProfesionalDto(
                         profesional.getId(),
+                        profesional.getCodigoPublico(),
                         profesional.getCategoria().getSlug(),
                         profesional.getCategoria().getNombre(),
                         profesional.getNombre(),
@@ -93,7 +92,7 @@ public class PerfilController {
                 .stream()
                 .collect(Collectors.groupingBy(
                         foto -> foto.getClasificado().getId(),
-                        Collectors.mapping(ClasificadoFoto::getUrl, Collectors.toList())
+                        Collectors.mapping(foto -> foto.getUrl(), Collectors.toList())
                 ));
         Map<Integer, List<ClasificadoVarianteDto>> variantesClasificados = clasificadoVarianteRepository.findAllByOrderByOrdenAsc()
                 .stream()
@@ -110,6 +109,7 @@ public class PerfilController {
                     List<String> fotos = fotosClasificados.getOrDefault(clasificado.getId(), List.of());
                     return new ClasificadoDto(
                             clasificado.getId(),
+                            clasificado.getCodigoPublico(),
                             clasificado.getCategoria().getSlug(),
                             clasificado.getCategoria().getNombre(),
                             clasificado.getTitulo(),

@@ -26,9 +26,9 @@ public class ProfesionalController {
         return profesionalService.listarActivos();
     }
 
-    @GetMapping("/{id}")
-    public ProfesionalDto obtenerPorId(@PathVariable Integer id) {
-        return profesionalService.obtenerPorId(id);
+    @GetMapping("/{identificador}")
+    public ProfesionalDto obtenerPorIdentificador(@PathVariable String identificador) {
+        return profesionalService.obtenerPorIdentificador(identificador);
     }
 
     @PostMapping
