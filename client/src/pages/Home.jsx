@@ -1570,12 +1570,19 @@ export default function Home() {
           usuario={usuario}
           onVerPlanes={() => setPlanesAbierto(true)}
           onCancelar={volver}
+          onVolverTipo={!inicial && !usuario?.esAdmin
+            ? () => { volver(); setPublicarAbierto(true); }
+            : undefined}
           onGuardar={(v) => guardarServicio(v, id)}
         />
       )}
         {tipo === 'form-producto' && (
           <FormularioProducto grupos={seccionesCatalogo.clasificados.grupos} inicial={inicial}
-                              onCancelar={volver} onGuardar={(v) => guardarProducto(v, id)} />
+                              onCancelar={volver}
+                              onVolverTipo={!inicial && !usuario?.esAdmin
+                                ? () => { volver(); setPublicarAbierto(true); }
+                                : undefined}
+                              onGuardar={(v) => guardarProducto(v, id)} />
         )}
         {['profesional', 'clasificado', 'publicidad'].includes(tipo) && (
           <DetalleVista

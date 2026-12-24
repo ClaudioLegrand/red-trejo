@@ -103,34 +103,39 @@ export function HojaPublicar({ onElegir, onCerrar }) {
       <section role="dialog" aria-modal="true" aria-label="¿Qué querés publicar?"
                onClick={(event) => event.stopPropagation()}
                className="fixed bottom-0 z-[70] w-full rounded-t-2xl bg-white p-6 md:bottom-auto md:left-1/2 md:top-1/2 md:max-w-lg md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-3xl md:shadow-2xl">
-        <div className="mx-auto max-w-md space-y-3 md:max-w-lg" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+        <div className="mx-auto max-w-md space-y-4 md:max-w-lg" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
           <div className="mx-auto h-1.5 w-10 rounded-full bg-gray-300" aria-hidden />
-          <h2 className="pb-1 text-center text-xl font-bold text-slate-900">¿Qué querés publicar?</h2>
+          <div>
+            <h2 className="text-left text-2xl font-extrabold leading-tight text-slate-900">¿Qué querés publicar?</h2>
+            <p className="mt-1 text-sm text-slate-600">Elegí una opción para empezar.</p>
+          </div>
 
-          <button type="button" onClick={() => onElegir('servicio')} autoFocus className={opcion}>
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white">
-              <Wrench size={26} aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-lg font-bold text-slate-900">Ofrecer un Servicio</span>
-              <span className="block text-sm text-slate-600">Tu oficio o profesión. Es gratis.</span>
-            </span>
-            <ChevronRight size={20} aria-hidden className="shrink-0 text-slate-400" />
-          </button>
+          <div role="group" aria-label="Tipo de publicación" className="space-y-3">
+            <button type="button" onClick={() => onElegir('servicio')} autoFocus className={opcion}>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white">
+                <Wrench size={26} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-bold text-slate-900">Servicio / Comercio</span>
+                <span className="block text-sm leading-relaxed text-slate-600">Ofrecé un oficio, profesión o local.</span>
+              </span>
+              <ChevronRight size={22} aria-hidden className="shrink-0 text-slate-400" />
+            </button>
 
-          <button type="button" onClick={() => onElegir('producto')} className={opcion}>
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white">
-              <Package size={26} aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-lg font-bold text-slate-900">Vender un Producto</span>
-              <span className="block text-sm text-slate-600">Algo que ya no usás: autos, ropa, muebles...</span>
-            </span>
-            <ChevronRight size={20} aria-hidden className="shrink-0 text-slate-400" />
-          </button>
+            <button type="button" onClick={() => onElegir('producto')} className={opcion}>
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-blue-600 text-white">
+                <Package size={26} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-bold text-slate-900">Compra / Venta</span>
+                <span className="block text-sm leading-relaxed text-slate-600">Publicá un producto o clasificado.</span>
+              </span>
+              <ChevronRight size={22} aria-hidden className="shrink-0 text-slate-400" />
+            </button>
+          </div>
 
           <button type="button" onClick={onCerrar}
-                  className="mt-2 w-full rounded-xl py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100">
+                  className="w-full rounded-xl py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-100">
             Cancelar
           </button>
         </div>
