@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Briefcase, ChevronRight, Download, LogOut, MessageCircle, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2, X } from 'lucide-react';
+import { Briefcase, CheckCircle2, ChevronRight, Download, Eye, LogOut, MessageCircle, MoreVertical, Pencil, Share, Shield, Smartphone, Sparkles, Tag, Trash2, X } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { registrarEventoMetrica } from '../../services/metricas';
 import Interruptor from '../common/Interruptor';
@@ -139,22 +139,9 @@ function linkRenovacionWhatsApp(planes, item, esRenovacion) {
   return `https://wa.me/${telefono}?text=${encodeURIComponent(mensaje)}`;
 }
 
-function Resumen({ Icono, numero, etiqueta }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-gray-50 p-3">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-blue-600 shadow-sm">
-        <Icono size={20} aria-hidden />
-      </span>
-      <div className="min-w-0">
-        <p className="text-2xl font-bold leading-none text-slate-900">{numero}</p>
-        <p className="mt-1 truncate text-xs text-slate-500">{etiqueta}</p>
-      </div>
-    </div>
-  );
-}
-
-function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlternar, onMejorarPremium, estaProcesando }) {
+function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlternar, onVerFicha, onMejorarPremium, estaProcesando }) {
   const [confirmando, setConfirmando] = useState(false);
+  const [accionesAbiertas, setAccionesAbiertas] = useState(false);
   if (!item || typeof item !== 'object') return null;
 
   
@@ -165,21 +152,19 @@ function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlter
   const esPremium = esServicio && (item.plan === 'premium' || item.verificado === true);
   const vigencia = esPremium ? calcularVigencia(item.premiumHasta) : null;
   const urlWhatsapp = esServicio ? linkRenovacionWhatsApp(planes, item, esPremium) : null;
-  const botonIcono = 'grid h-10 w-10 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600';
-
   return (
-    <li className={`rounded-2xl border border-gray-200 bg-white p-3 ${activo ? '' : 'opacity-75'}`}>
-      <div className="flex items-center gap-3">
-        <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-gray-100 text-slate-500">
+    <li className={`min-w-0 w-full rounded-2xl border border-slate-200 bg-white p-4 shadow-sm ${activo ? '' : 'opacity-80'}`}>
+      <div className="flex min-w-0 items-start gap-3">
+        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-slate-100 text-slate-500">
           {item.imagen
             ? <img src={item.imagen} alt="" loading="lazy" className="h-full w-full object-cover" />
             : <Icono size={22} aria-hidden />}
         </div>
 
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold text-slate-900">{titulo}</p>
-          {item.detalle && <p className="truncate text-sm text-slate-500">{item.detalle}</p>}
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <p className="line-clamp-2 break-words font-bold leading-snug text-slate-900">{titulo}</p>
+          {item.detalle && <p className="mt-0.5 line-clamp-2 break-words text-sm leading-snug text-slate-500">{item.detalle}</p>}
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1.5">
             {activo
               ? <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-700">Activo</span>
               : <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-500">Pausado</span>}
@@ -189,28 +174,47 @@ function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlter
             {esPremium && (
               <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">Plan Profesional</span>
             )}
+            {item.verificado && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                <CheckCircle2 size={12} aria-hidden /> Verificado
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center">
-          <button type="button" onClick={() => onEditar?.(clase, item.id)} aria-label={`Editar ${titulo}`} title="Editar"
-                  className={`${botonIcono} text-gray-600 hover:bg-gray-100 active:bg-gray-100`}>
-            <Pencil size={18} aria-hidden />
+        <div className="relative shrink-0">
+          <button type="button" onClick={() => setAccionesAbiertas((abiertas) => !abiertas)}
+                  aria-label={`Más acciones para ${titulo}`} aria-expanded={accionesAbiertas}
+                  className="grid h-10 w-10 place-items-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+            <MoreVertical size={20} aria-hidden />
           </button>
-          <button type="button" onClick={() => setConfirmando(true)} aria-label={`Eliminar ${titulo}`} title="Eliminar"
-                  className={`${botonIcono} text-red-500 hover:bg-red-50 active:bg-red-50`}>
-            <Trash2 size={18} aria-hidden />
-          </button>
+          {accionesAbiertas && (
+            <div className="absolute right-0 top-11 z-10 min-w-40 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+              <button type="button" onClick={() => { setAccionesAbiertas(false); onEditar?.(clase, item.id); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                <Pencil size={16} aria-hidden /> Editar publicación
+              </button>
+              <button type="button" onClick={() => { setAccionesAbiertas(false); setConfirmando(true); }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50">
+                <Trash2 size={16} aria-hidden /> Eliminar
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
+      <button type="button" onClick={() => onVerFicha?.(clase, item.id)} disabled={!activo}
+              className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+        <Eye size={17} aria-hidden /> {activo ? 'Ver ficha pública' : 'Pausada · No visible'}
+      </button>
+
       {esPremium && (
-        <div className={`mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+        <div className={`mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
           vigencia?.porVencer
             ? 'border-amber-200 bg-amber-50/80 text-amber-950'
             : 'border-blue-100 bg-blue-50/60 text-slate-700'
         }`}>
-          <span className="font-medium">
+          <span className="min-w-0 flex-1 font-medium leading-snug">
             {vigencia
               ? (vigencia.dias <= 0
                   ? `Tu Plan Profesional vence hoy (${vigencia.fechaTexto})`
@@ -234,31 +238,6 @@ function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlter
             </a>
           ) : (
             <button type="button" onClick={onMejorarPremium} className="font-bold text-blue-700 hover:underline">
-              Ver planes →
-            </button>
-          )}
-        </div>
-      )}
-
-      {esServicio && !esPremium && (
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs">
-          <span className="text-slate-600">Aparecé primero con 6 fotos y WhatsApp</span>
-          {urlWhatsapp ? (
-            <a
-              href={urlWhatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => registrarEventoMetrica({
-                tipo: 'whatsapp_click',
-                destinoId: item.id,
-                origen: 'perfil_destacar',
-              })}
-              className="shrink-0 font-bold text-rose-600 hover:underline"
-            >
-              Destacar →
-            </a>
-          ) : (
-            <button type="button" onClick={onMejorarPremium} className="shrink-0 font-bold text-rose-600 hover:underline">
               Ver planes →
             </button>
           )}
@@ -295,19 +274,15 @@ function TarjetaPublicacion({ item, clase, planes, onEditar, onEliminar, onAlter
   );
 }
 
-function PerfilLogueado({ usuario, servicios, productos, planes, instalacion, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
+function PerfilLogueado({
+  usuario, servicios, productos, planes, instalacion, estadoCarga, errorCarga,
+  onLogout, onEditar, onEliminar, onAlternar, onVerFicha, onPublicar, onReintentarCarga,
+  onMejorarPremium, onAbrirAdmin, estaProcesando,
+}) {
   const [pestana, setPestana] = useState('servicios');
   const lista = (v) => (Array.isArray(v) ? v : []);
   const misServicios = lista(servicios);
   const misProductos = lista(productos);
-
-  const resumen = (items, nombre) => {
-    const activos = items.filter((x) => x?.activo !== false).length;
-    const pausados = items.length - activos;
-    return { numero: activos, etiqueta: `${nombre} activos${pausados > 0 ? ` · ${pausados} pausado${pausados === 1 ? '' : 's'}` : ''}` };
-  };
-  const resServicios = resumen(misServicios, 'Servicios');
-  const resProductos = resumen(misProductos, 'Productos');
 
   const esServicios = pestana === 'servicios';
   const items = esServicios ? misServicios : misProductos;
@@ -317,64 +292,121 @@ function PerfilLogueado({ usuario, servicios, productos, planes, instalacion, on
     const activa = pestana === id;
     return (
       <button type="button" role="tab" id={`perfil-tab-${id}`} aria-selected={activa} aria-controls="perfil-panel"
+              tabIndex={activa ? 0 : -1}
               onClick={() => setPestana(id)}
-              className={`flex-1 rounded-lg py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
-                activa ? 'bg-white font-medium text-slate-900 shadow-sm' : 'text-slate-600'}`}>
-        {texto} ({cantidad})
+            className={`flex-1 rounded-lg px-3 py-3 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
+              activa ? 'bg-white font-bold text-slate-900 shadow-sm' : 'font-medium text-slate-600 hover:text-slate-900'}`}>
+      {texto}<span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${activa ? 'bg-rose-50 text-rose-700' : 'bg-slate-200 text-slate-600'}`}>{cantidad}</span>
       </button>
     );
   };
 
   return (
-    <section className="space-y-4 px-4 pb-4 pt-5">
+    <section className="mx-auto max-w-4xl space-y-5 px-4 pb-6 pt-5">
       <OfertaInstalacion instalacion={instalacion} />
-      <div className="flex items-center justify-between rounded-2xl bg-gray-50 p-4">
+      <header className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           {usuario.avatar
-            ? <img src={usuario.avatar} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
-            : <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-blue-600 text-lg font-bold text-white" aria-hidden>
+            ? <img src={usuario.avatar} alt="" className="h-14 w-14 shrink-0 rounded-2xl object-cover" />
+            : <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-blue-700 text-lg font-bold text-white" aria-hidden>
                 {inicialesDe(usuario.nombre)}
               </span>}
           <div className="min-w-0">
-            <h1 className="truncate font-bold text-slate-900">{usuario.nombre || 'Vecino'}</h1>
+            <h1 className="truncate text-lg font-extrabold text-slate-900">{usuario.nombre || 'Vecino'}</h1>
             {usuario.email && <p className="truncate text-sm text-slate-500">{usuario.email}</p>}
+            <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+              <CheckCircle2 size={13} aria-hidden /> Sesión iniciada
+            </span>
           </div>
         </div>
-        <button type="button" onClick={onLogout} aria-label="Cerrar sesión" title="Cerrar sesión"
-                className="flex shrink-0 flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-gray-600 hover:bg-gray-100 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-          <LogOut size={20} aria-hidden />
-          <span className="text-[10px] font-medium">Salir</span>
+        <button type="button" onClick={onLogout}
+                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
+          <LogOut size={17} aria-hidden />
+          <span>Cerrar sesión</span>
         </button>
-      </div>
+      </header>
 
       {onAbrirAdmin && (
         <button type="button" onClick={onAbrirAdmin}
-                className="flex w-full items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 active:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-          <Shield size={18} aria-hidden className="text-blue-600" /> Panel de Administrador
+                className="flex w-full items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm font-semibold text-blue-900 transition hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+          <Shield size={18} aria-hidden className="text-blue-700" /> Abrir panel de administración
         </button>
       )}
 
-      <div className="space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
-        <div className="grid grid-cols-2 gap-3">
-          <Resumen Icono={Briefcase} numero={resServicios.numero} etiqueta={resServicios.etiqueta} />
-          <Resumen Icono={Tag} numero={resProductos.numero} etiqueta={resProductos.etiqueta} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-extrabold text-slate-900">Mis publicaciones</h2>
+          <p className="mt-1 text-sm text-slate-600">Administrá tus servicios y productos desde acá.</p>
         </div>
-
-        <div role="tablist" aria-label="Mis publicaciones" className="flex rounded-xl bg-gray-100 p-1">
-          {boton('servicios', 'Mis Servicios', misServicios.length)}
-          {boton('productos', 'Mis Productos', misProductos.length)}
-        </div>
+        {onPublicar && (
+          <button type="button" onClick={onPublicar}
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+            <span aria-hidden className="text-lg leading-none">+</span> Publicar
+          </button>
+        )}
       </div>
 
-      <div role="tabpanel" id="perfil-panel" aria-labelledby={`perfil-tab-${pestana}`} className="space-y-3 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
-        {items.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-gray-300 bg-white p-4 text-sm text-slate-600">
-            {esServicios
-              ? 'Todavía no ofrecés ningún servicio. Tocá Publicar para sumar el primero.'
-              : 'Todavía no vendés ningún producto. Tocá Publicar para sumar el primero.'}
-          </p>
+      <div role="tablist" aria-label="Tipo de publicación" className="flex rounded-xl border border-slate-200 bg-slate-100 p-1">
+        {boton('servicios', 'Servicios', misServicios.length)}
+        {boton('productos', 'Productos', misProductos.length)}
+      </div>
+
+      {errorCarga && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+          <p className="text-sm text-amber-950">{errorCarga}</p>
+          <button type="button" onClick={onReintentarCarga}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-bold text-amber-950 hover:bg-amber-100">
+            Volver a intentar
+          </button>
+        </div>
+      )}
+
+      <div role="tabpanel" id="perfil-panel" aria-labelledby={`perfil-tab-${pestana}`} tabIndex={0}>
+        {estadoCarga === 'cargando' ? (
+          <ul aria-label="Cargando tus publicaciones" className="grid gap-3 md:grid-cols-2">
+            {[0, 1].map((item) => (
+              <li key={item} className="animate-pulse rounded-2xl border border-slate-200 bg-white p-4">
+                <div className="flex gap-3">
+                  <div className="h-14 w-14 rounded-2xl bg-slate-100" />
+                  <div className="flex-1 space-y-2 py-1">
+                    <div className="h-4 w-2/3 rounded bg-slate-100" />
+                    <div className="h-3 w-1/2 rounded bg-slate-100" />
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : estadoCarga === 'error' ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
+            <p className="font-bold text-slate-900">No pudimos cargar tus publicaciones</p>
+            <p className="mt-1 text-sm text-slate-600">Probá de nuevo en unos segundos.</p>
+            <button type="button" onClick={onReintentarCarga}
+                    className="mt-4 min-h-11 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+              Reintentar
+            </button>
+          </div>
+        ) : items.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-8 text-center">
+            <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-rose-50 text-rose-600">
+              {esServicios ? <Briefcase size={22} aria-hidden /> : <Tag size={22} aria-hidden />}
+            </span>
+            <h3 className="mt-3 font-bold text-slate-900">
+              {esServicios ? 'Todavía no publicaste un servicio' : 'Todavía no publicaste un producto'}
+            </h3>
+            <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-slate-600">
+              {esServicios
+                ? 'Compartí lo que hacés para que los vecinos puedan encontrarte.'
+                : 'Publicá algo que quieras vender para que otros puedan verlo.'}
+            </p>
+            {onPublicar && (
+              <button type="button" onClick={onPublicar}
+                      className="mt-4 min-h-11 rounded-xl bg-rose-600 px-5 text-sm font-bold text-white hover:bg-rose-700">
+                Publicar ahora
+              </button>
+            )}
+          </div>
         ) : (
-          <ul className="space-y-2 md:col-span-2 md:grid md:grid-cols-2 md:gap-4 md:space-y-0">
+          <ul className="grid gap-3 md:grid-cols-2">
             {items.map((it, i) => (
               <TarjetaPublicacion
                 key={it?.id ?? i}
@@ -384,6 +416,7 @@ function PerfilLogueado({ usuario, servicios, productos, planes, instalacion, on
                 onEditar={onEditar}
                 onEliminar={onEliminar}
                 onAlternar={onAlternar}
+                onVerFicha={onVerFicha}
                 onMejorarPremium={onMejorarPremium}
                 estaProcesando={estaProcesando}
               />
@@ -392,80 +425,30 @@ function PerfilLogueado({ usuario, servicios, productos, planes, instalacion, on
         )}
       </div>
 
-      {!usuario.esAdmin && (() => {
-        const servicioActivo = misServicios.find((s) => s?.plan === 'premium' || s?.verificado === true);
-        const vig = servicioActivo ? calcularVigencia(servicioActivo.premiumHasta) : null;
-        const urlWa = servicioActivo ? linkRenovacionWhatsApp(planes, servicioActivo, true) : null;
+      {esServicios && !usuario.esAdmin && misServicios.length > 0
+        && !misServicios.some((s) => s?.plan === 'premium' || s?.verificado === true) && (
+        <button type="button" onClick={onMejorarPremium}
+                className="flex w-full items-center gap-3 rounded-2xl border border-rose-100 bg-rose-50/50 p-4 text-left transition hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-rose-600 shadow-sm">
+            <Sparkles size={19} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold text-slate-900">Conocé el Plan Profesional</span>
+            <span className="mt-0.5 block text-xs text-slate-600">Una sola opción para destacar tus servicios.</span>
+          </span>
+          <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-500" />
+        </button>
+      )}
 
-        if (servicioActivo) {
-          return (
-            <div className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-sm ${
-              vig?.porVencer
-                ? 'border-amber-200 bg-amber-50/70'
-                : 'border-blue-100 bg-blue-50/60'
-            }`}>
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-blue-600 shadow-2xs">
-                  <Sparkles size={19} aria-hidden />
-                </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-slate-900">Plan Profesional activo</p>
-                  <p className="mt-0.5 text-xs text-slate-600">
-                    {vig
-                      ? (vig.dias <= 0
-                          ? `Vence hoy (${vig.fechaTexto})`
-                          : `Vence el ${vig.fechaTexto} · Quedan ${vig.dias} ${vig.dias === 1 ? 'día' : 'días'}`)
-                      : 'Activo sin vencimiento'}
-                  </p>
-                </div>
-              </div>
-              {urlWa ? (
-                <a
-                  href={urlWa}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => registrarEventoMetrica({
-                    tipo: 'whatsapp_click',
-                    destinoId: servicioActivo.id,
-                    origen: 'perfil_renovacion',
-                  })}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700"
-                >
-                  <MessageCircle size={15} aria-hidden /> Renovar
-                </a>
-              ) : (
-                <button type="button" onClick={onMejorarPremium} className="shrink-0 text-xs font-bold text-blue-700 hover:underline">
-                  Ver plan →
-                </button>
-              )}
-            </div>
-          );
-        }
-
-        return (
-          <button
-            type="button"
-            onClick={onMejorarPremium}
-            className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 text-left shadow-sm transition hover:border-slate-300 hover:bg-slate-50/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
-          >
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
-              <Sparkles size={19} aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-slate-900">Destacá tu servicio o comercio</span>
-              <span className="mt-0.5 block text-xs leading-5 text-slate-500">
-                Aparecé primero en tu rubro o anunciá en el inicio.
-              </span>
-            </span>
-            <ChevronRight size={18} aria-hidden className="shrink-0 text-slate-400" />
-          </button>
-        );
-      })()}
     </section>
   );
 }
 
-export default function VistaPerfil({ usuario, aviso, servicios, productos, planes, instalacion, onLogin, onLogout, onEditar, onEliminar, onAlternar, onMejorarPremium, onAbrirAdmin, estaProcesando }) {
+export default function VistaPerfil({
+  usuario, aviso, servicios, productos, planes, instalacion, estadoCarga, errorCarga,
+  onLogin, onLogout, onEditar, onEliminar, onAlternar, onVerFicha, onPublicar, onReintentarCarga,
+  onMejorarPremium, onAbrirAdmin, estaProcesando,
+}) {
   const [iniciandoSesion, setIniciandoSesion] = useState(false);
   const [servidorDespertando, setServidorDespertando] = useState(false);
   const loginEnCurso = useRef(false);
@@ -551,8 +534,11 @@ export default function VistaPerfil({ usuario, aviso, servicios, productos, plan
 
   return (
     <>
-      <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} planes={planes} instalacion={instalacion} onLogout={onLogout}
-                      onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar} onMejorarPremium={onMejorarPremium} onAbrirAdmin={onAbrirAdmin} estaProcesando={estaProcesando} />
+      <PerfilLogueado usuario={usuario} servicios={servicios} productos={productos} planes={planes} instalacion={instalacion}
+                      estadoCarga={estadoCarga ?? 'listo'} errorCarga={errorCarga}
+                      onLogout={onLogout} onEditar={onEditar} onEliminar={onEliminar} onAlternar={onAlternar}
+                      onVerFicha={onVerFicha} onPublicar={onPublicar} onReintentarCarga={onReintentarCarga}
+                      onMejorarPremium={onMejorarPremium} onAbrirAdmin={onAbrirAdmin} estaProcesando={estaProcesando} />
     </>
   );
 }

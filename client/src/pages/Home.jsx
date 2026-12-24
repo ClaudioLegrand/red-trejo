@@ -177,6 +177,13 @@ export default function Home() {
   const [perfilCacheInicial] = useState(() => leerPerfilCache(usuario?.id));
   const [serviciosPerfil, setServiciosPerfil] = useState(() => perfilCacheInicial?.servicios ?? []);
   const [productosPerfil, setProductosPerfil] = useState(() => perfilCacheInicial?.productos ?? []);
+  const [estadoCargaPerfil, setEstadoCargaPerfil] = useState(() => (
+    Array.isArray(perfilCacheInicial?.servicios) && Array.isArray(perfilCacheInicial?.productos)
+      ? 'listo'
+      : 'cargando'
+  ));
+  const [errorPerfil, setErrorPerfil] = useState('');
+  const [revisionCargaPerfil, setRevisionCargaPerfil] = useState(0);
   const [categoriasIniciales] = useState(() => {
     const cache = leerCategoriasCache();
     return cache.length > 0 ? cache : CATEGORIAS_BASE;
@@ -312,16 +319,23 @@ export default function Home() {
     let vigente = true;
     if (!usuario?.id) return undefined;
 
+    const tieneCache = Array.isArray(perfilCacheInicial?.servicios)
+      && Array.isArray(perfilCacheInicial?.productos);
+
     api.obtenerPerfil()
       .then((perfil) => {
         if (!vigente) return;
-        if (!Array.isArray(perfil?.servicios) || !Array.isArray(perfil?.productos)) return;
+        if (!Array.isArray(perfil?.servicios) || !Array.isArray(perfil?.productos)) {
+          throw new Error('La respuesta del perfil no contiene las publicaciones esperadas.');
+        }
         const serviciosAdaptados = perfil.servicios.map((p) => ({
           ...p,
           disponibilidad: typeof p.disponibilidad === 'string' ? JSON.parse(p.disponibilidad) : p.disponibilidad,
         }));
         setServiciosPerfil(serviciosAdaptados);
         setProductosPerfil(perfil.productos);
+        setEstadoCargaPerfil('listo');
+        setErrorPerfil('');
         guardarPerfilCache(usuario.id, {
           servicios: serviciosAdaptados,
           productos: perfil.productos,
@@ -329,13 +343,14 @@ export default function Home() {
       })
       .catch((err) => {
         console.error('Error cargando publicaciones del perfil:', err);
-        if (vigente && err?.status !== 401) {
-          setToast('No se pudieron cargar tus publicaciones');
+        if (vigente) {
+          setErrorPerfil('No pudimos actualizar tus publicaciones. Revisá tu conexión y volvé a intentar.');
+          if (!tieneCache) setEstadoCargaPerfil('error');
         }
       });
 
     return () => { vigente = false; };
-  }, [usuario]);
+  }, [usuario, revisionCargaPerfil, perfilCacheInicial]);
 
   useEffect(() => {
     const cerrarPorVencimiento = (mensaje = 'Tu sesión venció. Iniciá sesión con Google para continuar.') => {
@@ -566,10 +581,10 @@ export default function Home() {
     }
     if (tipo === 'publicidad') return patrocinios.find((x) => x.id === id) ?? null;
     if (tipo === 'clasificado') {
-      const c = clasificados.find((x) => x.id === id);
+      const c = clasificados.find((x) => x.id === id) ?? productosPerfil.find((x) => x.id === id);
       return c ? conCategoria('clasificados', c, seccionesCatalogo) : null;
     }
-    const p = profesionales.find((x) => x.id === id);
+    const p = profesionales.find((x) => x.id === id) ?? serviciosPerfil.find((x) => x.id === id);
     return p ? conCategoria('servicios', p, seccionesCatalogo) : null;
   }, [vistaActual, profesionales, clasificados, patrocinios, serviciosPerfil, productosPerfil, seccionesCatalogo]);
   const enOtraVista = Boolean(vistaActual && datosVista);
@@ -661,6 +676,8 @@ export default function Home() {
       const data = await api.loginGoogle(credential);
       localStorage.setItem('redtrejo_token', data.token);
       localStorage.setItem('redtrejo_usuario', JSON.stringify(data.usuario));
+      setEstadoCargaPerfil('cargando');
+      setErrorPerfil('');
       setUsuario(data.usuario);
       setAvisoPerfil('');
       setToast(`¡Hola, ${data.usuario.nombre}!`);
@@ -1736,8 +1753,16 @@ export default function Home() {
         <AvisoWebView whatsapp={planes?.whatsappVentas} className="mb-3 mt-2" />
         {esPerfil ? (
           <VistaPerfil usuario={usuario} aviso={avisoPerfil} servicios={filasServicios} productos={filasProductos} planes={planes} instalacion={instalacionPwa}
+                       estadoCarga={estadoCargaPerfil} errorCarga={errorPerfil}
                        onLogin={iniciarSesion} onLogout={cerrarSesion}
                        onEditar={editarPublicacion} onEliminar={eliminarPublicacion} onAlternar={alternarActivo}
+                       onVerFicha={(clase, id) => abrir(clase === 'servicio' ? 'profesional' : 'clasificado', id)}
+                       onPublicar={() => setPublicarAbierto(true)}
+                       onReintentarCarga={() => {
+                         setEstadoCargaPerfil('cargando');
+                         setErrorPerfil('');
+                         setRevisionCargaPerfil((revision) => revision + 1);
+                       }}
                        estaProcesando={estaProcesando}
                        onMejorarPremium={() => setPlanesAbierto(true)}
                        onAbrirAdmin={usuario?.esAdmin ? abrirAdmin : undefined} />
@@ -1828,13 +1853,13 @@ export default function Home() {
                         const Icono = iconoCategoria(grupo.icono, grupo.nombre);
                         return (
                           <li key={grupo.slug}>
-                            <h3 className="sticky top-16 z-20 -mx-4 mb-3 flex items-center gap-3 border-b-2 border-rose-200 bg-white/95 px-4 py-2.5 backdrop-blur-md md:mx-0 md:rounded-xl md:border md:border-b-2 md:border-b-rose-300 md:shadow-sm">
-                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-600">
-                                <Icono size={18} aria-hidden />
-                              </span>
-                              <span className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{grupo.nombre}</span>
-                              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">
-                                {grupo.items.length}
+                            <h3 className="sticky top-16 z-20 mb-3 flex min-w-0 items-center gap-2.5 border-b border-slate-200 bg-white/95 px-1 py-3 backdrop-blur-sm">
+                              <Icono size={17} aria-hidden className="shrink-0 text-rose-600" />
+                              <span className="min-w-0 max-w-[65%] truncate text-sm font-semibold text-slate-800">{grupo.nombre}</span>
+                              <span aria-hidden className="h-px min-w-3 flex-1 bg-slate-200" />
+                              <span aria-label={`${grupo.items.length} ${grupo.items.length === 1 ? 'publicación' : 'publicaciones'}`}
+                                    className="shrink-0 text-xs font-medium tabular-nums text-slate-500">
+                                {grupo.items.length} <span className="hidden sm:inline">{grupo.items.length === 1 ? 'publicación' : 'publicaciones'}</span>
                               </span>
                             </h3>
                             <ul className="space-y-3 md:grid md:grid-cols-2 md:gap-5 md:space-y-0 lg:grid-cols-3">
