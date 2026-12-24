@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../services/api';
 
+const INTERVALO_ROTACION_MS = 2080;
+const PAUSA_INTERACCION_MS = 5000;
+
 function TarjetaTextoBanner({ banner }) {
   return (
     <>
@@ -60,7 +63,7 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
 
     const id = setInterval(() => {
       const el = pista.current;
-      if (!el || pausa.current || window.matchMedia('(min-width: 768px)').matches) return;
+      if (!el || pausa.current || document.hidden || window.matchMedia('(min-width: 768px)').matches) return;
       const items = Array.from(el.children);
       const centro = el.scrollLeft + el.clientWidth / 2;
       let actual = 0;
@@ -71,13 +74,15 @@ export default function CarruselPatrocinios({ banners, onAbrir }) {
       });
       const sig = items[(actual + 1) % items.length];
       el.scrollTo({ left: Math.max(0, sig.offsetLeft + sig.offsetWidth / 2 - el.clientWidth / 2), behavior: 'smooth' });
-    }, 4000);
+    }, INTERVALO_ROTACION_MS);
 
     return () => { clearInterval(id); clearTimeout(reanudarTimer.current); };
   }, [n]);
 
   const pausar = () => { clearTimeout(reanudarTimer.current); pausa.current = true; };
-  const reanudar = () => { reanudarTimer.current = setTimeout(() => { pausa.current = false; }, 5000); };
+  const reanudar = () => {
+    reanudarTimer.current = setTimeout(() => { pausa.current = false; }, PAUSA_INTERACCION_MS);
+  };
 
   if (!n) return null;
 

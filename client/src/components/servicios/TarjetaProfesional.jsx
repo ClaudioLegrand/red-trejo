@@ -167,7 +167,7 @@ function TarjetaPremium({ profesional, onAbrir }) {
         <div className="space-y-2.5 px-4 pb-3.5 pt-3">
           <div className="min-w-0">
             <h3 className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold tracking-tight text-slate-900">
-              <span className="truncate">{nombreVisible}</span>
+              <span className="min-w-0 flex-1 truncate">{nombreVisible}</span>
               {verificado === true && (
                 <BadgeCheck size={18} aria-label="Verificado" className="shrink-0 text-sky-500" />
               )}
