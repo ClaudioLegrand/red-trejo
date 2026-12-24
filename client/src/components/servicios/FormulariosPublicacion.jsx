@@ -65,36 +65,100 @@ function telefonoValido(t) {
   return d.length === 10;
 }
 
-function Marco({ titulo, textoGuardar, onCancelar, onGuardar, guardando, subiendoFotos, error, aviso, children }) {
+function Marco({
+  titulo, subtitulo, paso, onVolver, onSiguiente, onPublicar, textoPublicar, onCancelar,
+  guardando, subiendoFotos, error, aviso, bannerInferior, children,
+}) {
   const ocupado = guardando || subiendoFotos;
-  const textoAccion = subiendoFotos ? 'Subiendo fotos...' : guardando ? 'Guardando...' : textoGuardar;
+  const textoAccion = subiendoFotos ? 'Subiendo fotos...' : guardando ? 'Guardando...' : textoPublicar;
+  const tituloRef = useRef(null);
+
+  useEffect(() => {
+    tituloRef.current?.focus({ preventScroll: true });
+    tituloRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [paso]);
+
   return (
     <div role="dialog" aria-modal="true" aria-label={titulo}
-         className="fixed inset-0 z-[80] overflow-y-auto overscroll-contain bg-white md:flex md:items-center md:justify-center md:bg-slate-950/40 md:p-6">
-      <div className="md:max-h-[90vh] md:w-full md:max-w-3xl md:overflow-y-auto md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-2xl">
+         className="fixed inset-0 z-[80] flex flex-col overflow-y-auto overscroll-contain bg-white md:items-center md:justify-center md:bg-slate-950/40 md:p-6">
+      <div className="flex min-h-full flex-col md:min-h-0 md:max-h-[90vh] md:w-full md:max-w-3xl md:overflow-y-auto md:rounded-3xl md:border md:border-slate-200 md:bg-white md:shadow-2xl">
         <header className="sticky top-0 z-10 border-b border-gray-200 bg-white">
-          <div className="mx-auto grid max-w-md grid-cols-[auto_1fr_auto] items-center gap-2 px-2 py-2 md:max-w-none md:px-5">
+          <div className="mx-auto flex max-w-md items-center justify-between gap-2 px-2 py-2 md:max-w-2xl md:px-5">
             <button type="button" onClick={onCancelar} disabled={ocupado} autoFocus
                     className="h-11 justify-self-start rounded-full px-3 text-base font-semibold text-slate-900 active:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
               Cancelar
             </button>
-            <h1 className="truncate text-center text-base font-bold text-slate-900">{titulo}</h1>
-            <button type="button" onClick={onGuardar} disabled={ocupado}
-                    className="h-11 justify-self-end whitespace-nowrap rounded-full bg-rose-600 px-4 text-base font-bold text-white active:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600">
-              <span className="inline-flex items-center gap-1.5">
-                {ocupado && <Spinner />}
-                {textoAccion}
-              </span>
-            </button>
+            <span className="truncate text-sm font-semibold text-slate-600">{titulo}</span>
           </div>
         </header>
 
-        <div className="mx-auto max-w-md space-y-4 p-4 pb-12 md:max-w-none md:p-6 md:pb-6">
+        <div className="mx-auto flex w-full max-w-md flex-1 flex-col space-y-4 p-4 pb-6 md:max-w-2xl md:p-6 md:pb-6">
+          <section aria-label="Progreso de publicación" className="space-y-3">
+            <div className="flex items-center justify-between text-sm font-bold text-rose-700">
+              <span>Paso {paso} de 3</span>
+              <span>{Math.round((paso / 3) * 100)}%</span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label={`Paso ${paso} de 3`}
+              aria-valuemin={1}
+              aria-valuemax={3}
+              aria-valuenow={paso}
+              className="h-2 overflow-hidden rounded-full bg-slate-100"
+            >
+              <div className="h-full rounded-full bg-rose-600 transition-[width]" style={{ width: `${(paso / 3) * 100}%` }} />
+            </div>
+            <div>
+              <h1 ref={tituloRef} tabIndex={-1} className="text-2xl font-extrabold leading-tight text-slate-900 focus:outline-none">
+                {titulo}
+              </h1>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">{subtitulo}</p>
+            </div>
+          </section>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{error}</p>}
-          <fieldset disabled={ocupado} className="space-y-4 disabled:opacity-70 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
+          <fieldset disabled={ocupado} className="flex flex-1 flex-col space-y-4 disabled:opacity-70">
             {children}
           </fieldset>
         </div>
+        <footer className="sticky bottom-0 z-20 mt-auto border-t border-slate-200 bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur md:rounded-b-3xl">
+          {bannerInferior && (
+            <div className="mx-auto mb-3 w-full max-w-md md:max-w-2xl">
+              {bannerInferior}
+            </div>
+          )}
+          <div className="mx-auto flex max-w-md gap-3 md:max-w-2xl">
+            <button
+              type="button"
+              onClick={onVolver}
+              disabled={ocupado}
+              className="min-h-14 flex-1 rounded-xl border-2 border-slate-300 bg-white px-4 text-base font-bold text-slate-800 transition hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            >
+              Volver
+            </button>
+            {paso < 3 ? (
+              <button
+                type="button"
+                onClick={onSiguiente}
+                disabled={ocupado}
+                className="min-h-14 flex-[1.5] rounded-xl bg-rose-600 px-5 text-lg font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+              >
+                Siguiente
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onPublicar}
+                disabled={ocupado}
+                className="min-h-14 flex-[1.5] rounded-xl bg-rose-600 px-5 text-lg font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:bg-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+              >
+                <span className="inline-flex items-center justify-center gap-2">
+                  {ocupado && <Spinner />}
+                  {textoAccion}
+                </span>
+              </button>
+            )}
+          </div>
+        </footer>
         {aviso && (
           <p role="status" className="fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
             {aviso}
@@ -107,8 +171,8 @@ function Marco({ titulo, textoGuardar, onCancelar, onGuardar, guardando, subiend
 
 function SeccionForm({ numero, titulo, children }) {
   return (
-    <section aria-label={titulo} className="space-y-4 rounded-2xl bg-gray-50 p-4">
-      <h2 className="text-base font-bold text-slate-900">{numero}. {titulo}</h2>
+    <section aria-label={titulo} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <h2 className="text-base font-bold tracking-tight text-slate-900">{numero}. {titulo}</h2>
       {children}
     </section>
   );
@@ -552,12 +616,14 @@ const etiquetaGuardar = (activo, edicion) => (!activo ? 'Guardar pausado' : edic
 
 function SeccionVisibilidad({ activo, onCambio }) {
   return (
-    <section aria-label="Visibilidad" className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4">
+    <section aria-label="Visibilidad" className="flex items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
       <div className="min-w-0">
-        <p className="font-semibold text-slate-900">Mostrar en Red Trejo</p>
-        <p className="text-xs text-slate-600">Si lo desactivás, se guarda como borrador pausado</p>
+        <p className="font-bold text-slate-900">Visible para los vecinos</p>
+        <p className="mt-0.5 text-sm text-slate-600">
+          {activo ? 'Tu publicación se mostrará en Red Trejo.' : 'Quedará guardada, pero no se verá.'}
+        </p>
       </div>
-      <Interruptor activo={activo} onCambio={onCambio} etiqueta="Mostrar en Red Trejo" />
+      <Interruptor activo={activo} onCambio={onCambio} etiqueta="Visible para los vecinos" />
     </section>
   );
 }
@@ -588,7 +654,9 @@ function armarHorarios({ dias, mananaDesde, mananaHasta, tardeDesde, tardeHasta,
     .join(' · ');
 }
 
-export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlanes, onCancelar, onGuardar }) {
+export function FormularioServicio({
+  grupos, inicial, usuario, planes, onVerPlanes, onCancelar, onVolverTipo, onGuardar,
+}) {
   const disp = inicial?.disponibilidad ?? {};
   const categoriasPredefinidas = categoriasDeGrupos(grupos);
   const categoriaInicial = inicial?.categoriaSlug ?? '';
@@ -623,8 +691,10 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
+  const [paso, setPaso] = useState(1);
   const [errorGuardar, setErrorGuardar] = useState('');
   const [intentoGuardar, setIntentoGuardar] = useState(false);
+  const [intentoContacto, setIntentoContacto] = useState(false);
   const [aviso, avisar] = useAvisoValidacion();
 
   const telOk = telefonoValido(telefono);
@@ -636,16 +706,69 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
       ? 'Acortá el nombre para que entre junto al rubro personalizado.'
       : '';
   const errorCategoria = intentoGuardar && !categoriaOk ? 'Elegí una categoría o escribí el nombre del rubro.' : '';
-  const errorTelefono = intentoGuardar && !telOk
+  const errorTelefono = intentoContacto && !telOk
     ? 'Ingresá un teléfono válido con código de área y número.'
     : '';
   const estaDestacado = inicial?.verificado === true || inicial?.destacado === true || inicial?.plan === 'premium';
   const maxDescripcion = estaDestacado ? 500 : 150;
   const puedeSubirTrabajos = estaDestacado || Boolean(usuario?.esAdmin);
+  const whatsappPlanes = String(planes?.whatsappVentas ?? '').replace(/\D/g, '');
+  const bannerPlan = estaDestacado ? (
+    <section aria-label="Estado de tu Plan Profesional" className="flex items-center gap-2.5 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-blue-600 shadow-sm">
+        <Sparkles size={18} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-bold text-slate-900">Plan Profesional activo</h2>
+        <p className="text-xs text-slate-600">
+          {inicial?.premiumHasta
+            ? `Vence el ${new Date(`${String(inicial.premiumHasta).slice(0, 10)}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })}`
+            : 'Consultá por tu plan destacado.'}
+        </p>
+      </div>
+      {whatsappPlanes.length >= 8 ? (
+        <a
+          href={`https://wa.me/${whatsappPlanes}?text=${encodeURIComponent(`Hola! Quiero renovar el Plan Profesional de "${inicial?.nombre || nombre}" (ID #${inicial?.id}) en Red Trejo.`)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => registrarEventoMetrica({
+            tipo: 'whatsapp_click',
+            destinoId: inicial?.id ?? 'plan_profesional',
+            origen: 'formulario_renovacion',
+          })}
+          className="shrink-0 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+        >
+          Consultar
+        </a>
+      ) : onVerPlanes ? (
+        <button type="button" onClick={onVerPlanes}
+                className="shrink-0 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white transition hover:bg-blue-800">
+          Consultar
+        </button>
+      ) : null}
+    </section>
+  ) : onVerPlanes ? (
+    <section aria-label="Destacar perfil" className="flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-amber-600 shadow-sm">
+        <Star size={18} aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-bold text-slate-900">Destacá tu perfil</h2>
+        <p className="text-xs text-slate-600">Aparecé primero y sumá más fotos.</p>
+      </div>
+      <button type="button" onClick={onVerPlanes}
+              className="shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-900 transition hover:bg-amber-100">
+        Ver planes
+      </button>
+    </section>
+  ) : null;
 
-  const faltantes = [
+  const faltantesPrincipales = [
     (!nombre.trim() || nombre.length > maxNombre) && 'srv-nombre',
     !categoriaOk && 'srv-categoria',
+  ].filter(Boolean);
+  const faltantes = [
+    ...faltantesPrincipales,
     !telOk && 'srv-telefono',
   ].filter(Boolean);
 
@@ -679,9 +802,30 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
     setTardeHasta('');
   };
 
+  const siguiente = () => {
+    if (paso === 1) {
+      setIntentoGuardar(true);
+      if (faltantesPrincipales.length) {
+        enfocarPrimerCampo(faltantesPrincipales);
+        return;
+      }
+    }
+    setPaso((actual) => Math.min(3, actual + 1));
+  };
+
+  const volverPaso = () => {
+    if (paso === 1) {
+      if (onVolverTipo) onVolverTipo();
+      else onCancelar();
+      return;
+    }
+    setPaso((actual) => Math.max(1, actual - 1));
+  };
+
   const guardar = async () => {
     if (guardando || subiendoFotos) return;
     setIntentoGuardar(true);
+    setIntentoContacto(true);
     if (faltantes.length) {
       avisar();
       enfocarPrimerCampo(faltantes);
@@ -752,10 +896,15 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
   };
 
   return (
-    <Marco titulo={inicial ? 'Editar Servicio' : 'Nuevo Servicio'} textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
-           onCancelar={onCancelar} onGuardar={guardar} guardando={guardando}
+    <Marco
+           titulo={paso === 1 ? 'Datos principales' : paso === 2 ? 'Descripción y fotos' : 'Contacto'}
+           subtitulo={paso === 1 ? 'Contanos qué ofrecés.' : paso === 2 ? 'Mostrá tu trabajo con tus palabras y algunas fotos.' : 'Dejá un teléfono para que puedan contactarte.'}
+           paso={paso} onVolver={volverPaso} onSiguiente={siguiente} onPublicar={guardar}
+           textoPublicar={etiquetaGuardar(activo, Boolean(inicial))}
+           bannerInferior={bannerPlan}
+           onCancelar={onCancelar} guardando={guardando}
            subiendoFotos={subiendoFotos} error={errorGuardar} aviso={aviso}>
-      <SeccionForm numero={1} titulo="Información básica">
+      {paso === 1 && <SeccionForm numero={1} titulo="Lo que ofrecés">
         <Campo id="srv-nombre" etiqueta="Nombre del profesional o negocio" obligatorio error={errorNombre}>
           <input id="srv-nombre" type="text" value={nombre} maxLength={maxNombre} onChange={(e) => setNombre(e.target.value)}
                  aria-invalid={Boolean(errorNombre)} aria-describedby={errorNombre ? 'srv-nombre-error' : undefined}
@@ -765,6 +914,9 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
           <SelectorCategoria id="srv-categoria" grupos={grupos} valor={categoria}
                              nombrePersonalizado={categoriaNombre} onCambio={cambiarCategoria} error={errorCategoria} />
         </Campo>
+      </SeccionForm>}
+
+      {paso === 2 && <SeccionForm numero={2} titulo="Descripción y fotos">
         <Campo id="srv-descripcion" etiqueta={estaDestacado ? 'Descripción detallada' : 'Breve descripción'}>
           <textarea
             id="srv-descripcion"
@@ -783,17 +935,51 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
             onElegir={agregarFrase}
           />
         </Campo>
-      </SeccionForm>
+        <div className="space-y-2.5">
+          {puedeSubirTrabajos ? (
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm leading-relaxed text-slate-600">
+                Subí hasta 6 fotos de tu trabajo. La primera será la imagen principal.
+              </p>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-600">
+                <Sparkles size={12} aria-hidden /> Premium
+              </span>
+            </div>
+          ) : (
+            <p className="text-sm leading-relaxed text-slate-600">
+              Elegí una foto para que los vecinos reconozcan tu trabajo.
+            </p>
+          )}
+          <ZonaFotos
+            fotos={puedeSubirTrabajos ? fotos : fotos.slice(0, 1)}
+            onCambio={setFotos}
+            max={puedeSubirTrabajos ? 6 : 1}
+            subiendo={subiendoFotos}
+            bloqueado={guardando}
+            pendientesRef={fotosPendientesRef}
+            aspectoInicial="16:9"
+            permitirElegirPortada={puedeSubirTrabajos}
+            textoSubir={puedeSubirTrabajos ? 'Subir fotos (hasta 6)' : 'Subir foto'}
+          />
+        </div>
+      </SeccionForm>}
 
-      <SeccionForm numero={2} titulo="Contacto y redes">
+      {paso === 3 && <>
+      <SeccionForm numero={3} titulo="Tu contacto">
         <Campo id="srv-telefono" etiqueta="Teléfono" obligatorio
-               ayuda={!errorTelefono ? 'Código de área + número, sin 0 ni 15 (ej. 3525412233).' : ''}
+               ayuda={!errorTelefono ? 'Incluí el código de área y el número.' : ''}
                error={errorTelefono}>
           <input id="srv-telefono" type="tel" inputMode="tel" value={telefono} maxLength={20}
                  aria-invalid={Boolean(errorTelefono)} aria-describedby={errorTelefono ? 'srv-telefono-error' : undefined}
                  onChange={(e) => setTelefono(e.target.value)}
-                 placeholder="3525412233" className={clasesEntrada(Boolean(errorTelefono))} />
+                 placeholder="Ej. 3525 412233" className={clasesEntrada(Boolean(errorTelefono))} />
         </Campo>
+      </SeccionForm>
+
+      <details className="rounded-2xl border border-slate-200 bg-white p-4">
+        <summary className="cursor-pointer text-base font-bold text-slate-900">Más datos (opcional)</summary>
+        <div className="mt-4 space-y-4">
+      <SeccionForm numero={4} titulo="Ubicación y redes">
         <Campo id="srv-direccion" etiqueta="Ubicación o barrio (opcional)">
           <input id="srv-direccion" type="text" value={direccion} maxLength={120}
                  onChange={(e) => setDireccion(e.target.value)}
@@ -814,7 +1000,7 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
         </Campo>
       </SeccionForm>
 
-      <SeccionForm numero={3} titulo="Horarios y disponibilidad">
+      <SeccionForm numero={5} titulo="Horarios y disponibilidad">
         <fieldset>
           <legend className="mb-1 text-sm font-semibold text-slate-900">Días de atención</legend>
           <div className="grid grid-cols-4 gap-2">
@@ -900,102 +1086,18 @@ export function FormularioServicio({ grupos, inicial, usuario, planes, onVerPlan
           </p>
         )}
       </SeccionForm>
-
-      <SeccionForm numero={4} titulo={puedeSubirTrabajos ? 'Imágenes y portada' : 'Foto de portada'}>
-        <div className="space-y-2.5">
-          {puedeSubirTrabajos ? (
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-slate-600">
-                Subí hasta 6 fotos de tu trabajo. La marcada como <strong>Portada</strong> será la imagen principal de tu perfil.
-              </p>
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-600">
-                <Sparkles size={12} aria-hidden /> Premium
-              </span>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-600">
-              Ajustá el encuadre panorámico para elegir exactamente qué parte se ve en tu tarjeta y en tu perfil.
-            </p>
-          )}
-
-          <ZonaFotos
-            fotos={puedeSubirTrabajos ? fotos : fotos.slice(0, 1)}
-            onCambio={setFotos}
-            max={puedeSubirTrabajos ? 6 : 1}
-            subiendo={subiendoFotos}
-            bloqueado={guardando}
-            pendientesRef={fotosPendientesRef}
-            aspectoInicial="16:9"
-            permitirElegirPortada={puedeSubirTrabajos}
-            textoSubir={puedeSubirTrabajos ? 'Subir fotos (hasta 6)' : 'Subir foto de portada'}
-          />
         </div>
-      </SeccionForm>
+      </details>
 
-      {!estaDestacado && onVerPlanes && (
-        <section aria-label="Opciones Premium" className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600">
-              <Star size={20} aria-hidden />
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="font-bold text-slate-900">Destacar mi perfil</h2>
-              <p className="mt-0.5 text-sm text-slate-600">
-                Aparecé primero en tu categoría, sumá galería de hasta 6 fotos y botón directo a tu WhatsApp.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onVerPlanes}
-            className="mt-3.5 flex w-full items-center justify-center rounded-xl bg-rose-600 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-rose-700"
-          >
-            Ver planes y contratar →
-          </button>
-        </section>
-      )}
-
-      {estaDestacado && (
-        <section aria-label="Estado de tu Plan Profesional" className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-blue-600 shadow-2xs">
-                <Sparkles size={19} aria-hidden />
-              </span>
-              <div>
-                <h2 className="font-bold text-slate-900">Plan Profesional activo</h2>
-                <p className="mt-0.5 text-sm text-slate-600">
-                  {inicial?.premiumHasta
-                    ? `Vence el ${new Date(`${String(inicial.premiumHasta).slice(0, 10)}T12:00:00`).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' })}`
-                    : 'Tu perfil destacado está activo sin vencimiento.'}
-                </p>
-              </div>
-            </div>
-            {String(planes?.whatsappVentas ?? '').replace(/\D/g, '').length >= 8 && (
-              <a
-                href={`https://wa.me/${String(planes.whatsappVentas).replace(/\D/g, '')}?text=${encodeURIComponent(`Hola! Quiero renovar el Plan Profesional de "${inicial?.nombre || nombre}" (ID #${inicial?.id}) en Red Trejo.`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => registrarEventoMetrica({
-                  tipo: 'whatsapp_click',
-                  destinoId: inicial?.id ?? 'plan_profesional',
-                  origen: 'formulario_renovacion',
-                })}
-                className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-              >
-                Renovar
-              </a>
-            )}
-          </div>
-        </section>
-      )}
-
-      <SeccionVisibilidad activo={activo} onCambio={setActivo} />
+      <div className="mt-auto space-y-3">
+        <SeccionVisibilidad activo={activo} onCambio={setActivo} />
+      </div>
+      </>}
     </Marco>
   );
 }
 
-export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
+export function FormularioProducto({ grupos, inicial, onCancelar, onVolverTipo, onGuardar }) {
   const fotosIniciales = Array.isArray(inicial?.fotos) && inicial.fotos.length
     ? inicial.fotos : [inicial?.imagen].filter(Boolean);
   const categoriasPredefinidas = categoriasDeGrupos(grupos);
@@ -1028,12 +1130,17 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
+  const [paso, setPaso] = useState(1);
   const [errorGuardar, setErrorGuardar] = useState('');
   const [intentoGuardar, setIntentoGuardar] = useState(false);
+  const [intentoContacto, setIntentoContacto] = useState(false);
   const [aviso, avisar] = useAvisoValidacion();
 
   const categoriaOk = Boolean(categoria) && (categoria !== OTRA_CATEGORIA || Boolean(categoriaNombre.trim()));
   const maxTitulo = longitudMaximaTitulo(categoria === OTRA_CATEGORIA ? categoriaNombre : '', 70);
+  const errorTelefono = intentoContacto && !telefonoValido(telefono)
+    ? 'Ingresá un teléfono válido para que puedan contactarte.'
+    : '';
   const errores = {
     titulo: intentoGuardar && !titulo.trim()
       ? 'Completá el título del producto.'
@@ -1043,13 +1150,15 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
     precio: intentoGuardar && precio === '' ? 'Ingresá un precio; si es gratis, indicá 0.' : '',
     estado: intentoGuardar && !estado ? 'Elegí si el producto es nuevo o usado.' : '',
     categoria: intentoGuardar && !categoriaOk ? 'Elegí una categoría o escribí el nombre del rubro.' : '',
+    telefono: errorTelefono,
   };
-  const faltantes = [
+  const faltantesPrincipales = [
     (!titulo.trim() || titulo.length > maxTitulo) && 'prd-titulo',
     precio === '' && 'prd-precio',
     !estado && 'prd-estado',
     !categoriaOk && 'prd-categoria',
   ].filter(Boolean);
+  const faltantesContacto = !telefonoValido(telefono) ? ['prd-telefono'] : [];
 
   const cambiarCategoria = (slug, nombrePersonalizado) => {
     setCategoria(slug);
@@ -1070,12 +1179,38 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
     setVariantes((actual) => actual.filter((_, i) => i !== indice));
   };
 
+  const siguiente = () => {
+    if (paso === 1) {
+      setIntentoGuardar(true);
+      if (faltantesPrincipales.length) {
+        enfocarPrimerCampo(faltantesPrincipales);
+        return;
+      }
+    }
+    setPaso((actual) => Math.min(3, actual + 1));
+  };
+
+  const volverPaso = () => {
+    if (paso === 1) {
+      if (onVolverTipo) onVolverTipo();
+      else onCancelar();
+      return;
+    }
+    setPaso((actual) => Math.max(1, actual - 1));
+  };
+
   const guardar = async () => {
     if (guardando || subiendoFotos) return;
     setIntentoGuardar(true);
-    if (faltantes.length) {
+    setIntentoContacto(true);
+    if (faltantesPrincipales.length) {
+      setPaso(1);
       avisar();
-      enfocarPrimerCampo(faltantes);
+      return;
+    }
+    if (faltantesContacto.length) {
+      avisar();
+      enfocarPrimerCampo(faltantesContacto);
       return;
     }
     const variantesLimpias = variantes
@@ -1120,10 +1255,14 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
   };
 
   return (
-    <Marco titulo={inicial ? 'Editar Producto' : 'Nuevo Producto'} textoGuardar={etiquetaGuardar(activo, Boolean(inicial))}
-           onCancelar={onCancelar} onGuardar={guardar} guardando={guardando}
+    <Marco
+           titulo={paso === 1 ? 'Datos principales' : paso === 2 ? 'Descripción y fotos' : 'Contacto'}
+           subtitulo={paso === 1 ? 'Contanos qué producto querés publicar.' : paso === 2 ? 'Agregá algunos detalles y fotos.' : 'Dejá un teléfono para que puedan contactarte.'}
+           paso={paso} onVolver={volverPaso} onSiguiente={siguiente} onPublicar={guardar}
+           textoPublicar={etiquetaGuardar(activo, Boolean(inicial))}
+           onCancelar={onCancelar} guardando={guardando}
            subiendoFotos={subiendoFotos} error={errorGuardar} aviso={aviso}>
-      <SeccionForm numero={1} titulo="Lo que vendés">
+      {paso === 1 && <SeccionForm numero={1} titulo="Lo que vendés">
         <Campo id="prd-titulo" etiqueta="Título del producto" obligatorio error={errores.titulo}>
           <input id="prd-titulo" type="text" value={titulo} maxLength={maxTitulo} onChange={(e) => setTitulo(e.target.value)}
                  aria-invalid={Boolean(errores.titulo)} aria-describedby={errores.titulo ? 'prd-titulo-error' : undefined}
@@ -1140,11 +1279,18 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
           </div>
         </Campo>
 
-        <div>
+        <Campo id="prd-categoria" etiqueta="Categoría" obligatorio error={errores.categoria}>
+          <SelectorCategoria id="prd-categoria" grupos={grupos} valor={categoria}
+                             nombrePersonalizado={categoriaNombre} onCambio={cambiarCategoria} error={errores.categoria} />
+        </Campo>
+
+        <details className="rounded-xl border border-slate-200 px-3 py-3">
+          <summary className="cursor-pointer text-sm font-semibold text-slate-800">
+            Opciones o variantes <span className="font-normal text-slate-500">(opcional)</span>
+          </summary>
+          <div className="mt-3">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-slate-900">
-              Opciones o variantes <span className="font-normal text-slate-500">(opcional)</span>
-            </span>
+            <span className="text-sm font-semibold text-slate-900">Presentaciones</span>
             {variantes.length < 20 && (
               <button
                 type="button"
@@ -1202,7 +1348,8 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
               </p>
             </div>
           )}
-        </div>
+          </div>
+        </details>
 
         <div>
           <p id="prd-estado-label" className="mb-1 text-sm font-semibold text-slate-900">
@@ -1221,52 +1368,65 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onGuardar }) {
           </div>
           {errores.estado && <p id="prd-estado-error" role="alert" className="mt-1 text-xs text-rose-600">{errores.estado}</p>}
         </div>
-      </SeccionForm>
+      </SeccionForm>}
 
-      <SeccionForm numero={2} titulo="Categoría y detalles">
-        <Campo id="prd-categoria" etiqueta="Categoría" obligatorio error={errores.categoria}>
-          <SelectorCategoria id="prd-categoria" grupos={grupos} valor={categoria}
-                             nombrePersonalizado={categoriaNombre} onCambio={cambiarCategoria} error={errores.categoria} />
-        </Campo>
+      {paso === 2 && <SeccionForm numero={2} titulo="Descripción y fotos">
         <Campo id="prd-descripcion" etiqueta="Descripción detallada" ayuda="Contá el estado, el uso, medidas o características.">
           <textarea id="prd-descripcion" rows={5} value={descripcion} maxLength={400} onChange={(e) => setDescripcion(e.target.value)}
-                    placeholder="Ej: 21 velocidades, frenos a disco, usada pocas veces." className={`${entrada} resize-none`} />
+                    placeholder="Ej: Tiene 21 velocidades y frenos a disco. Se usó pocas veces."
+                    className={`${entrada} resize-none`} />
           <p className="mt-1 text-right text-xs text-slate-600">{descripcion.length}/400</p>
           <AyudasDescripcion
             frases={['En excelente estado', 'Precio conversable', 'Se retira por el centro', 'Pocas unidades disponibles']}
             onElegir={agregarFrase}
           />
         </Campo>
-        <Campo id="prd-telefono" etiqueta="Teléfono para contactarte (opcional)"
-               ayuda="Sin teléfono, los interesados no podrán escribirte por WhatsApp.">
+        <div>
+          <p className="text-sm font-semibold text-slate-900">Fotos (opcional)</p>
+          <p className="mb-2 text-sm text-slate-600">Las fotos ayudan a que más personas se interesen.</p>
+          <ZonaFotos
+            fotos={fotos}
+            onCambio={setFotos}
+            max={3}
+            subiendo={subiendoFotos}
+            bloqueado={guardando}
+            pendientesRef={fotosPendientesRef}
+            aspectoInicial="1:1"
+            textoSubir="Subir fotos (hasta 3)"
+          />
+        </div>
+      </SeccionForm>}
+
+      {paso === 3 && <>
+      <SeccionForm numero={3} titulo="Tu contacto">
+        <Campo id="prd-telefono" etiqueta="WhatsApp o teléfono" obligatorio
+               ayuda={!errores.telefono ? 'Incluí el código de área y el número.' : ''}
+               error={errores.telefono}>
           <input id="prd-telefono" type="tel" inputMode="tel" value={telefono} maxLength={20}
-                 onChange={(e) => setTelefono(e.target.value)} placeholder="3525412233" className={entrada} />
+                 aria-invalid={Boolean(errores.telefono)}
+                 aria-describedby={errores.telefono ? 'prd-telefono-error' : undefined}
+                 onChange={(e) => setTelefono(e.target.value)} placeholder="Ej. 3525 412233"
+                 className={clasesEntrada(Boolean(errores.telefono))} />
         </Campo>
       </SeccionForm>
 
-      <SeccionForm numero={3} titulo="Ubicación">
-        <Campo id="prd-barrio" etiqueta="Ubicación o barrio (opcional)">
-          <input id="prd-barrio" type="text" value={barrio} maxLength={80}
-                 onChange={(e) => setBarrio(e.target.value)}
-                 placeholder="Ej: Barrio Centro, Av. San Martín..."
-                 className={entrada} />
-        </Campo>
-      </SeccionForm>
-
-      <SeccionForm numero={4} titulo="Fotos">
-        <ZonaFotos
-          fotos={fotos}
-          onCambio={setFotos}
-          max={3}
-          subiendo={subiendoFotos}
-          bloqueado={guardando}
-          pendientesRef={fotosPendientesRef}
-          aspectoInicial="1:1"
-          textoSubir="Subir fotos (hasta 3)"
-        />
-      </SeccionForm>
-
-      <SeccionVisibilidad activo={activo} onCambio={setActivo} />
+      <details className="rounded-2xl border border-slate-200 bg-white p-4">
+        <summary className="cursor-pointer text-base font-bold text-slate-900">Más datos (opcional)</summary>
+        <div className="mt-4 space-y-4">
+          <SeccionForm numero={4} titulo="Ubicación">
+            <Campo id="prd-barrio" etiqueta="Ubicación o barrio (opcional)">
+              <input id="prd-barrio" type="text" value={barrio} maxLength={80}
+                     onChange={(e) => setBarrio(e.target.value)}
+                     placeholder="Ej: Barrio Centro, Av. San Martín..."
+                     className={entrada} />
+            </Campo>
+          </SeccionForm>
+        </div>
+      </details>
+      <div className="mt-auto">
+        <SeccionVisibilidad activo={activo} onCambio={setActivo} />
+      </div>
+      </>}
     </Marco>
   );
 }
