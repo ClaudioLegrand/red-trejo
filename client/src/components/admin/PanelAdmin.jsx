@@ -19,11 +19,69 @@ import {
 const entradaForm = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600';
 const botonPrimario = 'rounded-xl bg-rose-600 px-4 py-3 font-semibold text-white shadow-sm shadow-rose-600/25 transition-colors hover:bg-rose-700 disabled:bg-gray-200 disabled:text-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600';
 const botonSecundario = 'rounded-xl border border-gray-300 bg-white px-4 py-3 font-semibold text-slate-800 active:bg-gray-100';
+const ORIGENES_METRICAS = {
+  tarjeta_profesional: {
+    etiqueta: 'Tarjeta del listado',
+    descripcion: 'Clic en WhatsApp desde una tarjeta de profesional.',
+  },
+  detalle_profesional: {
+    etiqueta: 'Perfil del profesional',
+    descripcion: 'Clic en WhatsApp desde el detalle del perfil.',
+  },
+  aviso_webview_rescate: {
+    etiqueta: 'Ayuda para abrir la app',
+    descripcion: 'Clic en WhatsApp desde el aviso del navegador integrado.',
+  },
+  detalle_clasificado: {
+    etiqueta: 'Detalle del clasificado',
+    descripcion: 'Clic en WhatsApp desde una publicación de Compra / Venta.',
+  },
+  detalle_publicidad: {
+    etiqueta: 'Detalle de publicidad',
+    descripcion: 'Clic en WhatsApp desde el detalle de un auspicio.',
+  },
+  perfil_renovacion: {
+    etiqueta: 'Renovación desde el perfil',
+    descripcion: 'Consulta para renovar un servicio desde el perfil propio.',
+  },
+  perfil_destacar: {
+    etiqueta: 'Destacar desde el perfil',
+    descripcion: 'Consulta para destacar un servicio desde el perfil propio.',
+  },
+  formulario_renovacion: {
+    etiqueta: 'Formulario de renovación',
+    descripcion: 'Consulta de renovación desde el formulario del servicio.',
+  },
+  modal_planes_premium: {
+    etiqueta: 'Planes · profesional',
+    descripcion: 'Consulta por WhatsApp desde la ventana de planes.',
+  },
+  modal_planes_publicidad: {
+    etiqueta: 'Planes · publicidad',
+    descripcion: 'Consulta por WhatsApp desde la ventana de planes.',
+  },
+};
+const GRUPOS_DESTINO_METRICAS = {
+  tarjeta_profesional: 'profesional',
+  detalle_profesional: 'profesional',
+  perfil_renovacion: 'profesional',
+  perfil_destacar: 'profesional',
+  formulario_renovacion: 'profesional',
+  detalle_clasificado: 'clasificado',
+  detalle_publicidad: 'publicidad',
+};
 
 const fechaLarga = (iso) => {
   const [y, m, d] = String(iso ?? '').slice(0, 10).split('-').map(Number);
   return y ? new Date(y, (m || 1) - 1, d || 1).toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 };
+
+function datosOrigenMetrica(origen) {
+  return ORIGENES_METRICAS[origen] ?? {
+    etiqueta: String(origen || 'Origen no disponible').replaceAll('_', ' '),
+    descripcion: 'Lugar desde donde se inició el contacto por WhatsApp.',
+  };
+}
 
 const esSinVencimiento = (fechaIso) => {
   const anio = Number(String(fechaIso ?? '').slice(0, 4));
@@ -707,6 +765,10 @@ function SeccionPublicidad({ datos, acciones }) {
   const [editando, setEditando] = useState(null);
   const [gestionando, setGestionando] = useState(null);
   const { patrocinios, hoy, registros, planes, profesionales = [] } = datos;
+  const clicsTotales = patrocinios.reduce((total, banner) => total + Math.max(0, Number(banner.clics) || 0), 0);
+  const patrociniosVigentes = patrocinios.filter((banner) => (
+    banner.activo !== false && !infoVencimiento(banner.vence, hoy)?.vencido
+  )).length;
 
   if (editando !== null) {
     const inicial = editando === 'nuevo' ? null : patrocinios.find((b) => b.id === editando) ?? null;
@@ -729,6 +791,20 @@ function SeccionPublicidad({ datos, acciones }) {
       >
         <Plus size={18} aria-hidden /> Agregar patrocinio
       </button>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-2xl border border-rose-100 bg-rose-50/70 p-4">
+          <p className="text-3xl font-extrabold leading-none tabular-nums text-rose-950">{clicsTotales}</p>
+          <p className="mt-2 text-xs font-semibold text-rose-800">Clics acumulados</p>
+          <p className="mt-1 text-[11px] text-rose-700">Todos los auspicios</p>
+        </div>
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+          <p className="text-3xl font-extrabold leading-none tabular-nums text-emerald-950">{patrociniosVigentes}</p>
+          <p className="mt-2 text-xs font-semibold text-emerald-800">Patrocinios vigentes</p>
+          <p className="mt-1 text-[11px] text-emerald-700">Activos y no vencidos</p>
+        </div>
+      </div>
+      <p className="text-xs text-slate-500">Se registran clics, no impresiones; por eso no se calcula CTR.</p>
 
       <ul className="space-y-2">
         {patrocinios.map((b, indice) => {
@@ -784,7 +860,9 @@ function SeccionPublicidad({ datos, acciones }) {
                       </span>
                     )}
 
-                    <span className="text-xs font-medium text-blue-600">· {b.clics ?? 0} clics</span>
+                    <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-blue-700">
+                      {Number(b.clics) || 0} {Number(b.clics) === 1 ? 'clic' : 'clics'}
+                    </span>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
@@ -1616,6 +1694,32 @@ function MetricasWhatsApp() {
     }
   };
   const destinos = resumen?.porDestino ?? resumen?.topDestinos ?? [];
+  const totalClicks = Math.max(0, Number(resumen?.totalWhatsappClicks) || 0);
+  const origenes = [...(resumen?.porOrigen ?? [])].sort(
+    (a, b) => (Number(b.total) || 0) - (Number(a.total) || 0)
+  );
+  const destinosOrdenados = [...destinos.reduce((grupos, fila) => {
+    const origen = fila.origen || 'sin_origen';
+    const grupo = GRUPOS_DESTINO_METRICAS[origen] || `origen:${origen}`;
+    const clave = `${grupo}:${fila.destinoId}`;
+    const clics = Math.max(0, Number(fila.total) || 0);
+    const destino = grupos.get(clave) || {
+      destinoId: fila.destinoId,
+      nombre: fila.nombre,
+      total: 0,
+      origenes: [],
+    };
+    destino.total += clics;
+    destino.origenes.push({ origen, total: clics });
+    grupos.set(clave, destino);
+    return grupos;
+  }, new Map()).values()].sort((a, b) => b.total - a.total);
+  const origenPrincipal = origenes[0];
+  const clicsOrigenPrincipal = Math.max(0, Number(origenPrincipal?.total) || 0);
+  const participacionOrigenPrincipal = totalClicks > 0
+    ? Math.round((clicsOrigenPrincipal / totalClicks) * 100)
+    : 0;
+  const origenPrincipalVisible = datosOrigenMetrica(origenPrincipal?.origen);
 
   useEffect(() => {
     let vigente = true;
@@ -1641,7 +1745,7 @@ function MetricasWhatsApp() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900">Métricas de WhatsApp</h2>
-          <p className="text-sm text-slate-500">Clics registrados por publicación y punto de entrada.</p>
+          <p className="text-sm text-slate-500">Clics registrados por publicación y punto de entrada; no se miden impresiones.</p>
         </div>
         <button
           type="button"
@@ -1662,60 +1766,71 @@ function MetricasWhatsApp() {
       {cargando && <p role="status" className="text-sm text-slate-500">Cargando métricas...</p>}
       {!cargando && !error && resumen && (
         <>
-          <div className="rounded-xl bg-emerald-50 p-4">
-            <p className="text-sm font-medium text-emerald-900">Clics totales en WhatsApp</p>
-            <p className="mt-1 text-3xl font-extrabold text-emerald-950">
-              {Number(resumen.totalWhatsappClicks) || 0}
-            </p>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/70 p-4">
+              <p className="text-3xl font-extrabold leading-none tabular-nums text-emerald-950">{totalClicks}</p>
+              <p className="mt-2 text-sm font-semibold text-emerald-900">Clics totales en WhatsApp</p>
+              <p className="mt-1 text-xs text-emerald-800">Interacciones registradas</p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <p className="truncate text-sm font-semibold text-slate-800">
+                {origenPrincipal ? origenPrincipalVisible.etiqueta : 'Sin datos todavía'}
+              </p>
+              <p className="mt-1 text-3xl font-extrabold leading-none tabular-nums text-slate-950">
+                {origenPrincipal ? clicsOrigenPrincipal : '—'}
+              </p>
+              <p className="mt-2 text-xs text-slate-600">
+                Canal con más clics{origenPrincipal ? ` · ${participacionOrigenPrincipal}% del total` : ''}
+              </p>
+            </div>
           </div>
-          {Number(resumen.totalWhatsappClicks) === 0 ? (
+          {totalClicks === 0 ? (
             <p className="text-sm text-slate-500">Todavía no hay clics registrados.</p>
           ) : (
-            <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <div>
-                <h3 className="mb-2 text-sm font-bold text-slate-800">Por origen</h3>
-                {resumen.porOrigen?.length ? (
-                  <ul className="divide-y divide-slate-100">
-                    {resumen.porOrigen.map((fila) => (
-                      <li key={fila.origen} className="flex justify-between gap-3 py-2 text-sm">
-                        <span className="break-all text-slate-700">{fila.origen}</span>
-                        <strong className="text-slate-900">{fila.total}</strong>
+                <h3 className="mb-2 text-sm font-bold text-slate-800">¿Desde dónde contactaron?</h3>
+                {origenes.length ? (
+                  <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 px-3">
+                    {origenes.map((fila) => (
+                      <li key={fila.origen} className="flex items-center justify-between gap-3 py-2">
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-slate-800">{datosOrigenMetrica(fila.origen).etiqueta}</span>
+                          <span className="block text-xs text-slate-500">{datosOrigenMetrica(fila.origen).descripcion}</span>
+                        </span>
+                        <strong className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 tabular-nums text-slate-900">{fila.total}</strong>
                       </li>
                     ))}
                   </ul>
                 ) : <p className="text-sm text-slate-500">Sin desglose disponible.</p>}
               </div>
-            </div>
-          )}
-          {Number(resumen.totalWhatsappClicks) > 0 && (
-            <div>
-              <h3 className="mb-2 text-sm font-bold text-slate-800">Clics por servicio / publicación</h3>
-              {destinos.length ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[32rem] text-left text-sm">
-                    <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                      <tr>
-                        <th scope="col" className="py-2 pr-4">Servicio / publicación</th>
-                        <th scope="col" className="py-2 pr-4">Origen</th>
-                        <th scope="col" className="py-2 text-right">Clics</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {destinos.map((fila) => (
-                        <tr key={`${fila.destinoId}-${fila.origen ?? 'sin-origen'}`}>
-                          <td className="py-2.5 pr-4 font-medium text-slate-800">
+              <div>
+                <h3 className="mb-2 text-sm font-bold text-slate-800">Publicaciones con más clics</h3>
+                {destinosOrdenados.length ? (
+                  <ul className="max-h-56 divide-y divide-slate-100 overflow-y-auto overscroll-contain rounded-xl border border-slate-100 px-3">
+                    {destinosOrdenados.map((fila) => (
+                      <li key={`${fila.destinoId}-${fila.origenes[0]?.origen ?? 'sin-origen'}`} className="flex items-center justify-between gap-3 py-2">
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-slate-800">
                             {fila.nombre || `ID #${fila.destinoId}`}
-                          </td>
-                          <td className="py-2.5 pr-4 text-slate-600">{fila.origen || 'Origen no disponible'}</td>
-                          <td className="py-2.5 text-right font-bold tabular-nums text-slate-900">{fila.total}</td>
-                        </tr>
+                          </span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {fila.origenes
+                              .sort((a, b) => b.total - a.total)
+                              .map((item) => `${datosOrigenMetrica(item.origen).etiqueta}: ${item.total}`)
+                              .join(' · ')}
+                          </span>
+                        </span>
+                        <strong className="shrink-0 rounded-full bg-emerald-50 px-2.5 py-1 text-sm tabular-nums text-emerald-800">
+                          {fila.total} {fila.total === 1 ? 'clic' : 'clics'}
+                        </strong>
+                      </li>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <p className="text-sm text-slate-500">Todavía no hay clics asociados a servicios o publicaciones.</p>
-              )}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-slate-500">Todavía no hay clics asociados a servicios o publicaciones.</p>
+                )}
+              </div>
             </div>
           )}
         </>

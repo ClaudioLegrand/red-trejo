@@ -147,16 +147,29 @@ function FranjaBannerVinculado({
   mostrarDetalles,
   textoAccion = 'Ver condiciones',
 }) {
+  const [imagenFallida, setImagenFallida] = useState(false);
   const titulo = banner.titulo || banner.anunciante || 'Promoción vinculada';
+  const anunciante = banner.anunciante && banner.anunciante !== titulo ? banner.anunciante : '';
   const contenido = (
     <>
-      <span className="shrink-0 rounded-full bg-white px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500 ring-1 ring-slate-200/80">
-        Publicidad
+      {banner.imagen && !imagenFallida && (
+        <img
+          src={banner.imagen}
+          alt=""
+          onError={() => setImagenFallida(true)}
+          className="h-12 w-12 shrink-0 rounded-lg object-cover"
+        />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500">
+          <Tag size={12} aria-hidden className="shrink-0 text-rose-600" />
+          <span className="truncate">{anunciante || 'Promoción asociada'}</span>
+        </span>
+        <span className="mt-1 block truncate text-sm font-semibold text-slate-900">{titulo}</span>
       </span>
-      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-slate-800">{titulo}</span>
       {mostrarDetalles && (
-        <span className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-rose-200/80 bg-white px-2 py-1 text-[11px] font-bold text-rose-700 transition-colors group-hover:bg-rose-100">
-          {textoAccion} <ChevronRight size={13} aria-hidden />
+        <span className="inline-flex shrink-0 items-center gap-0.5 text-xs font-semibold text-rose-700 group-hover:text-rose-800">
+          {textoAccion} <ChevronRight size={15} aria-hidden />
         </span>
       )}
     </>
@@ -164,18 +177,18 @@ function FranjaBannerVinculado({
 
   if (!mostrarDetalles) {
     return (
-      <div aria-label="Publicidad vinculada" className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+      <div aria-label="Publicidad asociada" className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
         {contenido}
       </div>
     );
   }
 
   return (
-    <section aria-label="Publicidad vinculada">
+    <section aria-label="Publicidad asociada">
       <button
         type="button"
         onClick={onVerDetalles}
-        className="group flex w-full min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-left transition-colors hover:border-rose-200 hover:bg-rose-50/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+        className="group flex w-full min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
       >
         {contenido}
       </button>
@@ -434,7 +447,7 @@ function VisorGaleriaPantallaCompleta({ imagenes, indiceInicial, nombre, onCerra
   );
 }
 
-function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onIniciarSesion, moderno = false }) {
+function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onIniciarSesion }) {
   const [escribiendo, setEscribiendo] = useState(false);
   const [puntaje, setPuntaje] = useState(0);
   const [hover, setHover] = useState(0);
@@ -444,6 +457,9 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
   const [enviando, setEnviando] = useState(false);
 
   const lista = Array.isArray(comentarios) ? comentarios.filter((c) => c && typeof c === 'object') : [];
+  const promedioResenas = lista.length
+    ? lista.reduce((total, resena) => total + Math.max(0, Math.min(5, Number(resena.calificacion) || 0)), 0) / lista.length
+    : 0;
 
   const limpiar = () => { setPuntaje(0); setHover(0); setTexto(''); setError(''); };
   const abrir = () => { setAviso(''); setEscribiendo(true); };
@@ -470,26 +486,36 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
   };
 
   return (
-    <section aria-labelledby="titulo-resenas">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id="titulo-resenas" className="text-base font-bold text-slate-900">Reseñas de Vecinos</h2>
+    <section aria-labelledby="titulo-resenas" className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-slate-100 pb-3">
+        <div className="min-w-0">
+          <h2 id="titulo-resenas" className="text-base font-bold text-slate-900">Reseñas</h2>
+          <p className="mt-1 inline-flex flex-wrap items-center gap-x-1.5 text-xs text-slate-500">
+            {lista.length
+              ? (
+                <>
+                  <Star size={12} aria-hidden className="fill-amber-400 text-amber-400" />
+                  <span className="font-semibold text-slate-700">{promedioResenas.toFixed(1)}</span>
+                  <span>·</span>
+                  <span>{lista.length} {lista.length === 1 ? 'opinión' : 'opiniones'}</span>
+                </>
+              )
+              : 'Opiniones de la comunidad'}
+          </p>
+        </div>
         {!escribiendo && (
           <button
             type="button"
             onClick={usuario ? abrir : onIniciarSesion}
-            className={`shrink-0 rounded-full px-4 py-2 text-center text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600 ${
-              moderno
-                ? 'border border-slate-200 bg-slate-900 text-white hover:bg-slate-800'
-                : 'border border-slate-800 text-slate-900 active:bg-gray-100'
-            }`}
+            className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
           >
-            {usuario ? 'Dejar una reseña' : 'Iniciá sesión para reseñar'}
+            {usuario ? 'Escribir reseña' : 'Iniciar sesión'}
           </button>
         )}
       </div>
 
       {escribiendo ? (
-        <div className="space-y-4 rounded-2xl border border-gray-200 bg-gray-50 p-4">
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4">
           <p className="text-sm text-slate-600">
             Publicando como <span className="font-semibold text-slate-900">{usuario?.nombre}</span>
           </p>
@@ -559,31 +585,36 @@ function ResenasVecinos({ profesionalId, comentarios, onResena, usuario, onInici
           {aviso && <p role="status" className="mb-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800">{aviso}</p>}
 
           {lista.length === 0 ? (
-            <p className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 text-sm text-slate-600">
-              Todavía no hay reseñas. ¡Sé el primero en opinar!
+            <p className="py-3 text-sm text-slate-500">
+              Todavía no hay reseñas. Sé el primero en compartir tu experiencia.
             </p>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="divide-y divide-slate-100">
               {lista.map((c, i) => (
                 <li
                   key={c.id ?? i}
-                  className={`rounded-2xl border bg-white p-3.5 ${
-                    moderno ? 'border-slate-200/80 shadow-2xs' : 'border-gray-200 rounded-xl'
-                  }`}
+                  className="py-3.5 first:pt-1 last:pb-1"
                 >
                   <div className="flex items-start gap-3">
-                    {moderno && (
-                      <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-700">
-                        {inicialesProfesional(c.nombre || 'Vecino anónimo')}
-                      </span>
-                    )}
+                    <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-semibold text-slate-600">
+                      {inicialesProfesional(c.nombre || 'Vecino anónimo')}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <span className="truncate font-semibold text-slate-900">{c.nombre || 'Vecino anónimo'}</span>
-                        {fechaCorta(c.fecha) && <span className="shrink-0 text-xs text-slate-500">{fechaCorta(c.fecha)}</span>}
+                        {fechaCorta(c.fecha) && (
+                          <time dateTime={c.fecha} className="shrink-0 text-[11px] text-slate-400">{fechaCorta(c.fecha)}</time>
+                        )}
                       </div>
-                      <EstrellasFijas valor={c.calificacion} size={15} />
-                      {c.texto && <p className="mt-1.5 text-sm leading-relaxed text-slate-700">{c.texto}</p>}
+                      <div className="mt-1 flex items-center gap-1.5">
+                        <EstrellasFijas valor={c.calificacion} size={14} />
+                        <span className="text-[11px] font-medium text-slate-500">{Number(c.calificacion) || 0}/5</span>
+                      </div>
+                      {c.texto ? (
+                        <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed text-slate-700">{c.texto}</p>
+                      ) : (
+                        <p className="mt-2 text-xs text-slate-400">Sin comentario escrito</p>
+                      )}
                     </div>
                   </div>
                 </li>
@@ -1325,10 +1356,10 @@ export default function DetalleVista({
                   )}
                 </div>
 
-                <h1 className="flex min-w-0 items-center gap-1.5 text-2xl font-extrabold tracking-tight text-slate-950">
-                  <span className="truncate">{nombre}</span>
+                <h1 className="flex min-w-0 items-start gap-1.5 text-2xl font-extrabold tracking-tight text-slate-950">
+                  <span className="line-clamp-2 min-w-0 flex-1">{nombre}</span>
                   {datos.verificado === true && (
-                    <BadgeCheck size={20} role="img" aria-label="Perfil verificado" className="shrink-0 text-sky-500" />
+                    <BadgeCheck size={20} role="img" aria-label="Perfil verificado" className="mt-1 shrink-0 text-sky-500" />
                   )}
                 </h1>
 
@@ -1430,7 +1461,6 @@ export default function DetalleVista({
                 onResena={onResena}
                 usuario={usuario}
                 onIniciarSesion={onIniciarSesion}
-                moderno
               />
 
               {datos.cuentaGestionada === true && (
