@@ -13,11 +13,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -61,6 +64,25 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<ErrorResponse> manejarFormatoInvalido(Exception ex) {
         return respuesta(HttpStatus.BAD_REQUEST, MENSAJE_FORMATO);
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> manejarTipoDeContenidoNoSoportado(HttpMediaTypeNotSupportedException ex) {
+        logger.warn("Solicitud rechazada: el tipo de contenido no es compatible con los endpoints JSON");
+        return respuesta(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "El formato enviado no está soportado. Enviá los datos como JSON.");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> manejarArchivoDemasiadoGrande(MaxUploadSizeExceededException ex) {
+        logger.warn("Solicitud de archivo rechazada por superar el límite configurado de {} bytes",
+                ex.getMaxUploadSize());
+        return respuesta(HttpStatus.CONTENT_TOO_LARGE, "El archivo supera el tamaño máximo permitido.");
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> manejarParteFaltante(MissingServletRequestPartException ex) {
+        logger.warn("Solicitud multipart rechazada: falta la parte '{}'", ex.getRequestPartName());
+        return respuesta(HttpStatus.BAD_REQUEST, "La solicitud no incluye el archivo requerido.");
     }
 
     @ExceptionHandler({

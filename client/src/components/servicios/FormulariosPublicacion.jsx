@@ -398,6 +398,12 @@ function ZonaFotos({
     const previewUrl = URL.createObjectURL(archivoRecortado);
 
     const siguiente = new Map(archivosOriginales);
+    if (urlAReemplazar) {
+      const entradaAnterior = siguiente.get(urlAReemplazar);
+      const previewAnterior = entradaAnterior?.previewUrl ?? urlAReemplazar;
+      if (previewAnterior.startsWith('blob:')) URL.revokeObjectURL(previewAnterior);
+      siguiente.delete(urlAReemplazar);
+    }
     siguiente.set(previewUrl, {
       archivo: archivoRecortado,
       original: archivoOriginal ?? null,
@@ -429,8 +435,8 @@ function ZonaFotos({
   };
 
 useEffect(() => {
-  pendientesRef.current = archivosOriginales;
-}, [archivosOriginales, pendientesRef]);
+  setArchivosOriginales(new Map(pendientesRef.current));
+}, [pendientesRef]);
 
 const quitar = (i) => {
   const urlQuitada = fotos[i];
@@ -447,8 +453,6 @@ const quitar = (i) => {
   }
   onCambio(fotos.filter((_, k) => k !== i));
 };
-
-useEffect(() => () => limpiarFotosPendientes(pendientesRef), [pendientesRef]);
 
   const activarConTeclado = (e, urlReemplazo = null) => {
     if (ocupado) return;
@@ -688,6 +692,7 @@ export function FormularioServicio({
   const [abierto24, setAbierto24] = useState(abierto24Inicial);
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 6));
   const fotosPendientesRef = useRef(new Map());
+  useEffect(() => () => limpiarFotosPendientes(fotosPendientesRef), []);
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);
   const [subiendoFotos, setSubiendoFotos] = useState(false);
@@ -1126,6 +1131,7 @@ export function FormularioProducto({ grupos, inicial, onCancelar, onVolverTipo, 
   const [barrio, setBarrio] = useState(inicial?.barrio ?? '');
   const [fotos, setFotos] = useState(fotosIniciales.slice(0, 3));
   const fotosPendientesRef = useRef(new Map());
+  useEffect(() => () => limpiarFotosPendientes(fotosPendientesRef), []);
   const [variantes, setVariantes] = useState(variantesIniciales);
   const [activo, setActivo] = useState(inicial ? inicial.activo !== false : true);
   const [guardando, setGuardando] = useState(false);

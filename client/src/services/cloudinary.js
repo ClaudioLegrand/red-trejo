@@ -31,7 +31,7 @@ export async function subirImagen(archivo) {
   });
 
   if (!res.ok) {
-    throw new Error('No se pudo subir la imagen a Cloudinary');
+    throw new Error(`No se pudo subir la imagen (Cloudinary respondió HTTP ${res.status}).`);
   }
 
   const data = await res.json();
@@ -50,8 +50,18 @@ export async function subirFotosPendientes(fotos, pendientes) {
 
   return Promise.all((Array.isArray(fotos) ? fotos : []).map(async (url) => {
     const entrada = mapa.get(url);
-    if (!entrada?.pendienteSubida) return url;
-    if (entrada.urlSubida) return entrada.urlSubida;
+    if (!entrada?.pendienteSubida) {
+      if (typeof url !== 'string' || !url.startsWith('https://')) {
+        throw new Error('Una foto no tiene una URL definitiva. Volvé a seleccionarla antes de guardar.');
+      }
+      return url;
+    }
+    if (entrada.urlSubida) {
+      if (!entrada.urlSubida.startsWith('https://')) {
+        throw new Error('Cloudinary no devolvió una URL definitiva válida. Volvé a subir la foto.');
+      }
+      return entrada.urlSubida;
+    }
 
     entrada.urlSubida = await subirImagen(entrada.archivo);
     return entrada.urlSubida;

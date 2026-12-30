@@ -2,6 +2,7 @@ package com.redtrejo.server.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 
@@ -39,7 +40,7 @@ public record ProfesionalRequest(
         Boolean activo,
 
         @Size(max = 6)
-        List<@Size(max = 500) String> fotos,
+        List<@Size(max = 255) @Pattern(regexp = "^https://.+$", message = "Las fotos deben tener una URL HTTPS") String> fotos,
 
         @Size(max = 60)
         String categoriaNombre

@@ -13,7 +13,7 @@ public record ClasificadoRequest(
         @Size(max = 2000) String descripcion,
         @Size(max = 20) String whatsapp,
         Boolean activo,
-        @Size(max = 5) List<String> fotos,
+        @Size(max = 5) List<@Size(max = 255) @Pattern(regexp = "^https://.+$", message = "Las fotos deben tener una URL HTTPS") String> fotos,
         @Size(max = 60) String categoriaNombre,
         @Valid @Size(max = 20) List<ClasificadoVarianteDto> variantes
 ) {}
